@@ -68,6 +68,7 @@ const FIXED_STARS_CATALOG = [
     { nome: "Regulus", sub: "Coração do Leão · Estrela Real / Beheniana", natureza: "Marte e Júpiter", mag: 1, lon2000: dms(4, 29, 50), constelacao: "Leão", influencia: "Guardiã do Norte: um dos testemunhos mais célebres de honra, liderança e projeção pública, sustentado pela magnanimidade." },
     { nome: "Zosma", sub: "Dorso do Leão", natureza: "Saturno e Vênus", mag: 2, lon2000: dms(5, 11, 19), constelacao: "Leão", influencia: "Senso de serviço, alerta mental e superação de provas por meio da paciência." },
     { nome: "Denebola", sub: "Cauda do Leão", natureza: "Saturno e Vênus", mag: 2, lon2000: dms(5, 21, 37), constelacao: "Leão", influencia: "Julgamento rápido, originalidade e independência; pede calma contra decisões bruscas." },
+    { nome: "Alkaid", sub: "Ponta da Cauda da Ursa Maior · Beheniana", natureza: "Marte e Vênus", mag: 2, lon2000: dms(5, 26, 56), constelacao: "Ursa Maior", influencia: "Traz resiliência em travessias, vigilância estratégica e superação de provas." },
     { nome: "Labrum", sub: "A Taça", natureza: "Vênus e Mercúrio", mag: 4, lon2000: dms(5, 26, 41), constelacao: "Taça", influencia: "Idealismo, honra, inspiração espiritual e riqueza obtida com retidão." },
     { nome: "Zavijava", sub: "Cabeça da Virgem", natureza: "Mercúrio e Marte", mag: 4, lon2000: dms(5, 27, 10), constelacao: "Virgem", influencia: "Força de caráter, clareza estratégica e habilidade para organizar e planejar." },
     { nome: "Markeb", sub: "Casco do Navio Argo", natureza: "Saturno e Júpiter", mag: 3, lon2000: dms(5, 28, 53), constelacao: "Vela", influencia: "Piedade, amplitude de estudos, viagens instrutivas e sabedoria prática." },
@@ -172,7 +173,55 @@ function findFixedStarConjunctions(calculo, dateUtcStr) {
     return hits.sort((a, b) => a.orb - b.orb);
 }
 
+/**
+ * Estrelas fixas de 1ª e 2ª magnitude ativadas pelos planetas em trânsito hoje
+ * (conjunção, sextil, trígono e quadratura estreitos para a aba Céu de Hoje)
+ */
+function findDailyFixedStarContacts(transitChart, dateUtcStr) {
+    const brightStars = FIXED_STARS_CATALOG.filter((s) => s.mag <= 2);
+    const aspectDefs = [
+        { angle: 0, nome: "Conjunção", favoravel: true, maxOrb: 2.2 },
+        { angle: 60, nome: "Sextil", favoravel: true, maxOrb: 1.8 },
+        { angle: 120, nome: "Trígono", favoravel: true, maxOrb: 2.0 },
+        { angle: 90, nome: "Quadratura", favoravel: false, maxOrb: 1.5 }
+    ];
+
+    const contacts = [];
+    for (const p of Object.values(transitChart.planetas)) {
+        for (const star of brightStars) {
+            const starLon = getPrecessedLonFrom2000(star.lon2000, dateUtcStr);
+            const diff = angularDiff(p.lon, starLon);
+            for (const asp of aspectDefs) {
+                const orb = Math.abs(diff - asp.angle);
+                if (orb <= asp.maxOrb) {
+                    const futDiff = angularDiff(p.lon + (p.speed || 0) * (1 / 24), starLon);
+                    const applying = Math.abs(futDiff - asp.angle) < orb;
+                    contacts.push({
+                        planeta: p.nome,
+                        planetaArabe: p.arabe,
+                        estrela: star.nome,
+                        subtitulo: star.sub,
+                        constelacao: star.constelacao,
+                        natureza: star.natureza,
+                        posicao: fmtLon(starLon),
+                        aspecto: asp.nome,
+                        favoravel: asp.favoravel,
+                        orb: Number(orb.toFixed(2)),
+                        applying,
+                        texto: star.influencia
+                    });
+                    break;
+                }
+            }
+        }
+    }
+
+    return contacts.sort((a, b) => a.orb - b.orb).slice(0, 12);
+}
+
 module.exports = {
     FIXED_STARS_CATALOG,
-    findFixedStarConjunctions
+    getPrecessedLonFrom2000,
+    findFixedStarConjunctions,
+    findDailyFixedStarContacts
 };

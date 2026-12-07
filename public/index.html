@@ -7,12 +7,11 @@
     <link rel="icon" href="/enif.ico" type="image/x-icon" />
     <title>Pégasus — Astrologia Árabe &amp; Medieval</title>
     <link rel="stylesheet" href="/css/styles.css" />
-    <!-- Fontes disponíveis no Modo Editor -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
         href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Cormorant+Garamond:ital,wght@0,500;0,700;1,500&family=EB+Garamond:ital,wght@0,400;0,600;1,400&family=Inter:wght@400;500;600;700&family=Lora:ital,wght@0,400;0,600;1,400&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap"
-        rel="stylesheet">
+        rel="stylesheet" />
 </head>
 
 <body>
@@ -21,7 +20,8 @@
             <div class="navbar-inner">
                 <div class="navbar-top">
                     <button type="button" class="brand brand-btn" id="btn-scroll-top" title="Voltar ao topo">
-                        <img src="/enif.png" alt="Logo Pégasus – Enif" class="brand-logo" data-cms-img="brand_logo" />
+                        <img src="/images/enif.png" onerror="this.onerror=null;this.src='/enif.png';"
+                            alt="Logo Pégasus — Enif" class="brand-logo" data-cms-img="brand_logo" />
                         <div class="brand-text">
                             <span class="kicker" data-cms-global="brand_kicker">ASTROLOGIA ÁRABE &amp; MEDIEVAL</span>
                             <h1 data-cms-global="brand_title">Pégasus</h1>
@@ -64,20 +64,78 @@
                     <div class="active-map-meta" id="active-map-meta"></div>
                 </div>
 
-                <!-- Barra do Modo Editor (exibida apenas quando ativada) -->
-                <!-- Barra do Modo Editor -->
+                <!-- Barra Unificada do Modo Editor (Textos, Imagens, Fontes e Tamanhos) -->
                 <div class="editor-banner hidden" id="editor-banner">
-                    <div class="editor-banner-info">
-                        <span><strong>✎ Modo Editor Ativo:</strong> clique em qualquer menu, título, subtítulo, coluna,
-                            texto ou imagem.</span>
-                        <span id="editor-save-status" class="pill pill-ok">Sincronizado com db/cms.json</span>
+                    <div class="editor-banner-row">
+                        <div class="editor-banner-info">
+                            <span><strong>✎ Modo Editor:</strong> clique em qualquer texto, tabela, título ou imagem
+                                para editar.</span>
+                            <span id="editor-save-status" class="pill pill-ok">Sincronizado</span>
+                        </div>
+                        <div class="editor-banner-actions">
+                            <button type="button" class="btn btn-sm btn-ghost" id="btn-reset-cms-mapa">↺ Restaurar
+                                Mapa</button>
+                            <button type="button" class="btn btn-sm btn-danger-ghost" id="btn-reset-cms-global">↺
+                                Restaurar Tudo</button>
+                            <button type="button" class="btn btn-sm btn-primary" id="btn-sair-editor">✓
+                                Concluir</button>
+                        </div>
                     </div>
-                    <div class="editor-banner-actions">
-                        <button type="button" class="btn btn-sm btn-ghost" id="btn-reset-cms-mapa">↺ Restaurar
-                            Mapa</button>
-                        <button type="button" class="btn btn-sm btn-danger-ghost" id="btn-reset-cms-global">↺ Restaurar
-                            Menus</button>
-                        <button type="button" class="btn btn-sm btn-primary" id="btn-sair-editor">✓ Concluir</button>
+
+                    <div class="editor-tools-row" id="editor-rich-tools">
+                        <div class="editor-tool-group">
+                            <button type="button" class="btn btn-sm btn-ghost" data-cmd="bold"
+                                title="Negrito"><strong>B</strong></button>
+                            <button type="button" class="btn btn-sm btn-ghost" data-cmd="italic"
+                                title="Itálico"><em>I</em></button>
+                            <button type="button" class="btn btn-sm btn-ghost" data-cmd="underline"
+                                title="Sublinhado"><u>U</u></button>
+                            <button type="button" class="btn btn-sm btn-ghost" data-cmd="foreColor" data-val="#e5a93c"
+                                title="Destaque Dourado"><strong style="color:var(--accent);">A</strong></button>
+                            <button type="button" class="btn btn-sm btn-ghost" data-cmd="removeFormat"
+                                title="Limpar Formatação">Tx</button>
+                        </div>
+
+                        <label class="editor-control">
+                            <span>Títulos:</span>
+                            <select id="cms-font-heading">
+                                <option value="Georgia, 'Palatino Linotype', serif">Georgia (Clássica)</option>
+                                <option value="'Cinzel', Georgia, serif">Cinzel</option>
+                                <option value="'Cormorant Garamond', Georgia, serif">Cormorant Garamond</option>
+                                <option value="'Playfair Display', Georgia, serif">Playfair Display</option>
+                                <option value="'EB Garamond', Georgia, serif">EB Garamond</option>
+                                <option value="'Inter', system-ui, sans-serif">Inter</option>
+                            </select>
+                        </label>
+
+                        <label class="editor-control">
+                            <span>Escala:</span>
+                            <input type="range" id="cms-title-scale" min="0.85" max="1.3" step="0.05" value="1" />
+                            <span id="cms-title-scale-lbl">100%</span>
+                        </label>
+
+                        <label class="editor-control">
+                            <span>Texto:</span>
+                            <select id="cms-font-body">
+                                <option value="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">Sistema (Leve)
+                                </option>
+                                <option value="'Lora', Georgia, serif">Lora</option>
+                                <option value="'EB Garamond', Georgia, serif">EB Garamond</option>
+                                <option value="'Cormorant Garamond', Georgia, serif">Cormorant Garamond</option>
+                                <option value="'Inter', system-ui, sans-serif">Inter</option>
+                            </select>
+                        </label>
+
+                        <label class="editor-control">
+                            <span>Tamanho:</span>
+                            <select id="cms-base-size">
+                                <option value="14px">14px</option>
+                                <option value="15px">15px</option>
+                                <option value="16px" selected>16px</option>
+                                <option value="17px">17px</option>
+                                <option value="18px">18px</option>
+                            </select>
+                        </label>
                     </div>
                 </div>
             </div>
@@ -87,6 +145,8 @@
             <div class="dashboard-grid" id="main-content"></div>
         </main>
     </div>
+
+    <input type="file" id="input-trocar-img-global" accept="image/*" style="display:none;" />
 
     <!-- Modal: Criar / Editar Mapa Natal -->
     <div class="modal-backdrop hidden" id="modal-mapa">
@@ -202,7 +262,7 @@
                             Ângulos-Chave</label>
                         <label><input type="checkbox" value="dignidades" checked /> Dignidades, Almuten e
                             Temperamento</label>
-                        <label><input type="checkbox" value="partes" checked /> Partes Arábigas e Duodécimas</label>
+                        <label><input type="checkbox" value="partes" checked /> Partes Árabes e Duodécimas</label>
                         <label><input type="checkbox" value="interpretacoes" checked /> Interpretações Clássicas</label>
                     </div>
                 </div>
@@ -214,13 +274,13 @@
         </div>
     </div>
 
-    <!-- Modal: Detalhes Completos da Eleição -->
+    <!-- Modal: Detalhes (Eleições, Talismãs, Trânsitos e Cartões Diários) -->
     <div class="modal-backdrop hidden" id="modal-eleicao-detalhe">
         <div class="modal-box modal-lg">
             <div class="modal-header">
                 <div>
-                    <span class="kicker" id="det-kicker">DETALHES DA ELEIÇÃO</span>
-                    <h2 class="serif-title" id="det-titulo">Eleição Astrológica</h2>
+                    <span class="kicker" id="det-kicker">DETALHES</span>
+                    <h2 class="serif-title" id="det-titulo">Análise Tradicional</h2>
                 </div>
                 <button type="button" class="btn-close" data-close="modal-eleicao-detalhe">&times;</button>
             </div>
@@ -230,7 +290,6 @@
 
     <script src="/js/chart-wheel.js"></script>
     <script src="/js/main.js"></script>
-    <script src="/js/cms-editor.js"></script>
 </body>
 
 </html>

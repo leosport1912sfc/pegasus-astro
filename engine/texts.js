@@ -510,11 +510,11 @@ function enrichChartWithTexts(calculo, mapa, refDate = new Date()) {
         cap3: "Mercúrio, Vênus e Marte compõem os planetas pessoais inferiores e executivos: revelam como a mente organiza o conhecimento e a comunicação, como o coração constrói alianças e concórdia, e como a vontade age, protege limites e enfrenta desafios.",
         cap4: "Júpiter e Saturno — os dois planetas superiores clássicos — estruturam os grandes ciclos de expansão, justiça, disciplina e amadurecimento. Somados aos Nodos Lunares (Cabeça e Cauda do Dragão), apontam onde a vida tende a se ampliar e onde pede sobriedade.",
         cap5: "As doze casas por Signos Inteiros distribuem a experiência humana em áreas concretas, governadas pelo signo que as ocupa e pela condição de seu regente. Antes da leitura casa por casa, a tabela abaixo sintetiza a força essencial, acidental e as condições de cada um dos sete planetas.",
-        estrelas: "Na astronomia árabe (al-Ṣūfī e al-Bīrūnī), as estrelas fixas em conjunção corporal estreita com planetas ou ângulos conferem brilho, testes ou vocações específicas. As posições abaixo já consideram a precessão exata dos equinócios (50,29''/ano) para o ano do nascimento.",
-        partes: "As Partes Árabes (al-Sihām) são pontos sensíveis calculados pela distância entre dois planetas projetada a partir do Ascendente, com inversão por Seita. Elas funcionam como lentes de precisão sobre temas como prosperidade, vocação, desejo, casamento e conquistas.",
+        estrelas: "Na tradição astrológica árabe, as estrelas fixas em conjunção corporal estreita com planetas ou ângulos conferem brilho, testes ou vocações específicas. As posições abaixo já consideram a precessão exata dos equinócios (50,29''/ano) para o ano do nascimento.",
+        partes: "As Partes Árabes são pontos sensíveis calculados pela distância entre dois planetas projetada a partir do Ascendente, com inversão por Seita. Elas funcionam como lentes de precisão sobre temas como prosperidade, vocação, desejo, casamento e conquistas.",
         cap6: "Os aspectos ptolemaicos revelam como os planetas cooperam ou se contrastam na natividade — tanto entre si quanto ao projetar raios sobre o Ascendente e o Meio do Céu pela mediedade clássica. Avaliamos aqui a orbe, o movimento aplicativo ou separativo, a direção (Dextro/Sinistro) e a presença de Recepção.",
         cap7: "Este capítulo integra os principais testemunhos clássicos sobre três pilares da vida prática: os relacionamentos afetivos e parcerias (Casa 7, seu regente, Vênus e os Lotes de Eros e do Casamento), a vocação e carreira (Meio do Céu, Almuten e Lote do Espírito) e as raízes familiares e patrimônio imóvel (Casa 4 e seu regente).",
-        cap8: "Na astrologia árabe e medieval, a análise da aparência física e da constituição corporal é feita por meio de um conjunto específico de testemunhos ligados à Casa 1, ao Temperamento e aos Planetas que afetam o corpo.",
+        cap8: "Na astrologia árabe e medieval, a análise da aparência física e da constituição corporal é feita por meio de um conjunto específico de testemunhos ligados à Casa 1, ao Temperamento e aos Planetas que afetam o corpo. Já para questões de Saúde, as partes do corpo que merecem mais atenção são aquelas ligadas ao Ascendente, à Lua e à Sexta Casa. Para manter o vigor, convém equilibrar e os excessos contrários ao seu temperamento e pontos vitais do mapa.",
         cap9: "Além das camadas visíveis do mapa, a tradição árabe preservou três instrumentos sutis de refinamento: a Mansão Lunar natal (Manāzil al-Qamar), a Natureza Perfeita ou Daemon (Ghāyat al-Ḥakīm) e o diálogo entre as Duodécimas Partes e as Faces Caldeias de cada planeta."
     };
 
@@ -538,138 +538,90 @@ function enrichChartWithTexts(calculo, mapa, refDate = new Date()) {
         raizes: `A Quarta Casa — o Fundo do Céu em ${icMeta.nome} (${calculo.angulos.ic.formatado}) — é regida por ${icRuler.nome} na Casa ${icRuler.house} em ${icRuler.signo}. Na astrologia árabe, este setor governa a linhagem paterna, as raízes familiares, a moradia, o patrimônio imóvel e o desfecho dos grandes ciclos da vida (finis rei). A dinâmica doméstica apoia-se em ${icMeta.resumo}, conectando o lar e a construção patrimonial aos temas de ${HOUSE_META[icRuler.house].tema}. Investir em bases sólidas, preservar a paz no ambiente privado e planejar aquisições imobiliárias com prudência fortalecem diretamente toda a estrutura da carta.`
     };
 
-    // 8. Capítulo 8 — Forma e Figura do Corpo (Método de Abraham Ibn Ezra)
+    // 8. Capítulo 8 — Fisionomia e Porte Físico (Tabela Didática + 5 Testemunhos + Regras de Estatura)
+    const ascTermRuler = getEgyptianTermRuler(calculo.angulos.asc.lon);
     const ascDecan = getDecanByLon(calculo.angulos.asc.lon);
     const tempProf = getTemperamentProfile(calculo.temperamento.principal);
-    const ascDegInSign = calculo.angulos.asc.lon % 30;
     const casa6Meta = getSignMeta((calculo.angulos.asc.signIndex + 5) % 12);
     const casa6Ruler = calculo.planetas[casa6Meta.regente];
 
-    // Retrato físico dos planetas segundo "O Começo da Sabedoria" (Ibn Ezra)
     const PLANET_PHYS = {
-        Saturno: {
-            estrutura: "corpo magro, seco ou anguloso, ombros estreitos e postura levemente curvada",
-            rosto: "olhos pequenos e voltados para baixo, dentes irregulares",
-            tezCabelo: "pele escura, amarelada ou pálida, cabelos pretos ou ralos"
-        },
-        Júpiter: {
-            estrutura: "boa estatura, porte nobre e tendência a encorpar com a idade",
-            rosto: "rosto largo, testa ampla e olhos grandes e expressivos",
-            tezCabelo: "pele clara com tom rosado e cabelos castanhos ou ondulados"
-        },
-        Marte: {
-            estrutura: "estatura mediana a alta, corpo seco, musculoso e ágil",
-            rosto: "olhos penetrantes e amarelados, propensão a sinais ou cicatrizes no rosto",
-            tezCabelo: "pele avermelhada ou sardenta, cabelos ruivos ou castanho-avermelhados"
-        },
-        Sol: {
-            estrutura: "porte digno, bem-estruturado, movimentos firmes e voz ressonante",
-            rosto: "rosto redondo ou largo e olhos grandes e brilhantes",
-            tezCabelo: "pele clara ou dourada e cabelos fartos (claros ou castanho-claros)"
-        },
-        Vênus: {
-            estrutura: "estatura mediana, corpo harmonioso e bem-proporcionado",
-            rosto: "rosto simétrico, olhos grandes e escuros, lábios bem-desenhados e voz suave",
-            tezCabelo: "pele macia e clara, cabelos castanhos e agradáveis"
-        },
-        Mercúrio: {
-            estrutura: "corpo esguio, ágil, ossatura fina e dedos longos",
-            rosto: "rosto alongado, testa alta, olhos vivos e voz rápida",
-            tezCabelo: "tez clara ou olivácea e cabelos escuros e finos"
-        },
-        Lua: {
-            estrutura: "estatura mediana a baixa, corpo arredondado e tendência à umidade",
-            rosto: "rosto redondo, olhos grandes e úmidos, com leve assimetria nos traços",
-            tezCabelo: "pele pálida e macia, cabelos finos em tons claros ou castanhos"
-        }
+        Saturno: { estrutura: "estatura média, corpo seco, magro e frio, com ombros largos", rosto: "rosto comprido e magro, olhos pequenos e escuros, testa larga e sobrancelhas marcadas", tezCabelo: "cabelos pretos ou castanho-escuros, mais secos ou ralos, e pele pálida, terrosa ou oliva" },
+        Júpiter: { estrutura: "estatura alta, ereta e bem proporcionada, com tendência a encorpar com a idade", rosto: "rosto oval e cheio, testa alta, olhos grandes e expressivos e dentes bem alinhados", tezCabelo: "cabelos castanhos abundantes e macios e pele corada e saudável" },
+        Marte: { estrutura: "estatura média, forte, musculosa e ossuda, com peito largo e postura firme", rosto: "rosto redondo ou anguloso, olhar penetrante e audacioso", tezCabelo: "cabelos avermelhados, ruivos ou castanhos crespos e tez avermelhada ou corada" },
+        Sol: { estrutura: "estatura bem formada, nem muito alta nem baixa, com porte nobre e firme", rosto: "rosto grande e arredondado, testa ampla, olhos grandes e brilhantes e expressão digna", tezCabelo: "cabelos loiros, dourados ou castanho-claros e pele clara e corada" },
+        Vênus: { estrutura: "estatura mediana ou um pouco abaixo, corpo bem torneado, proporcionado e gracioso", rosto: "rosto oval e harmonioso, olhos expressivos e brilhantes, com propensão a covinhas", tezCabelo: "cabelos abundantes e macios e pele clara, macia e atraente" },
+        Mercúrio: { estrutura: "estatura alta, esguia, magra e ágil, com membros compridos e mãos finas", rosto: "rosto oval ou fino, testa alta, nariz longo e reto e olhos vivos e rápidos", tezCabelo: "cabelos castanho-escuros ou pretos, lisos ou finos, e pele oliva, pálida ou morena clara" },
+        Lua: { estrutura: "estatura mediana, corpo macio e úmido, com tendência natural à retenção de líquidos", rosto: "rosto redondo e cheio, com olhos grandes, suaves e expressivos", tezCabelo: "cabelos abundantes, castanhos ou claros e finos, e pele muito clara e macia" }
     };
 
     const SIGN_PHYS = {
-        Áries: { estrutura: "corpo seco, enxuto e vigoroso", rosto: "rosto alongado e sobrancelhas marcadas" },
-        Touro: { estrutura: "porte firme, sólido e pescoço forte", rosto: "testa larga e olhos grandes" },
-        Gêmeos: { estrutura: "porte ereto, esguio e membros ágeis", rosto: "rosto oval e olhar vivo" },
-        Câncer: { estrutura: "constituição mediana e macia", rosto: "rosto arredondado e feições suaves" },
-        Leão: { estrutura: "porte imponente e ombros largos", rosto: "cabeça ampla e olhos brilhantes" },
-        Virgem: { estrutura: "constituição proporcional e enxuta", rosto: "rosto oval e olhar atento" },
-        Libra: { estrutura: "silhueta harmônica e bem-proporcionada", rosto: "rosto oval e feições agradáveis" },
-        Escorpião: { estrutura: "constituição compacta e resistente", rosto: "rosto largo e olhar intenso" },
-        Sagitário: { estrutura: "porte alongado e acima da média", rosto: "rosto comprido e testa alta" },
-        Capricórnio: { estrutura: "constituição magra, ossuda e seca", rosto: "rosto fino e queixo estreito" },
-        Aquário: { estrutura: "porte firme, bem formado e esguio", rosto: "rosto comprido e harmônico" },
-        Peixes: { estrutura: "corpo macio e propenso à retenção", rosto: "rosto suave e olhos úmidos" }
-    };
-
-    // Classificação dos signos segundo Ibn Ezra
-    const getNaturezaSignoEzra = (signo, grau = 0) => {
-        if (["Gêmeos", "Virgem", "Libra", "Aquário"].includes(signo) || (signo === "Sagitário" && grau < 15)) {
-            return { classe: "Forma Humana", efeito: "proporção estética, feições harmônicas e porte mediano a esguio" };
-        }
-        if (["Áries", "Touro", "Leão", "Capricórnio"].includes(signo) || (signo === "Sagitário" && grau >= 15)) {
-            return { classe: "Quadrúpede/de Voz", efeito: "corpo mais rústico, forte, ossudo ou de traços acentuados" };
-        }
-        return { classe: "Mudo/Aquático", efeito: "corpo mais macio, tendência a reter líquidos e estatura compacta" };
+        Áries: { estrutura: "corpo seco, enxuto e forte, ombros largos e pescoço comprido", rosto: "rosto alongado e sobrancelhas marcadas", tezCabelo: "cabelos castanhos ou avermelhados e tez morena ou corada" },
+        Touro: { estrutura: "estatura mediana, estrutura firme, ombros bem formados e pescoço curto ou forte", rosto: "testa larga, nariz curto e olhos grandes", tezCabelo: "cabelos escuros e grossos e tez firme ou morena" },
+        Gêmeos: { estrutura: "estatura alta, ereta e esguia, com braços, pernas e mãos ágeis e expressivas", rosto: "rosto oval e expressivo, com olhar vivo, rápido e curioso", tezCabelo: "cabelos castanho-escuros e tez clara ou levemente corada" },
+        Câncer: { estrutura: "estatura baixa ou mediana, parte superior do corpo mais larga que a inferior", rosto: "rosto redondo, feições suaves e olhos arredondados", tezCabelo: "cabelos castanhos ou claros e pele clara e macia" },
+        Leão: { estrutura: "estatura grande, ombros largos e tronco forte afinando na cintura", rosto: "cabeça grande e olhos grandes e vivos", tezCabelo: "cabelos loiros ou dourados e pele corada" },
+        Virgem: { estrutura: "estatura média e bem proporcionada, corpo magro e ágil", rosto: "rosto oval e agradável, nariz longo e expressão atenta", tezCabelo: "cabelos castanho-escuros ou pretos e pele morena clara ou oliva" },
+        Libra: { estrutura: "estatura alta ou mediana, corpo muito bem proporcionado", rosto: "rosto redondo ou oval harmonioso e feições suaves", tezCabelo: "cabelos castanho-claros ou loiros e pele clara e corada" },
+        Escorpião: { estrutura: "estatura média, corpo robusto, atarracado e forte", rosto: "rosto largo ou quadrado e feições intensas", tezCabelo: "cabelos escuros e abundantes e tez morena ou oliva" },
+        Sagitário: { estrutura: "estatura alta e bem formada", rosto: "rosto um pouco comprido, testa alta, nariz bem delineado e olhos vivos", tezCabelo: "cabelos castanhos e pele corada" },
+        Capricórnio: { estrutura: "estatura baixa ou mediana, corpo magro, ossudo e seco", rosto: "rosto fino e alongado e queixo estreito", tezCabelo: "cabelos pretos ou castanho-escuros mais ralos e pele pálida ou escura" },
+        Aquário: { estrutura: "estatura mediana, corpo robusto, bem formado, firme e porte elegante", rosto: "rosto comprido e agradável", tezCabelo: "cabelos claros ou castanho-claros e pele clara e corada" },
+        Peixes: { estrutura: "estatura baixa ou mediana, tecidos macios e tendência natural a reter líquidos", rosto: "rosto grande e suave, com olhos grandes e úmidos", tezCabelo: "cabelos castanhos macios e pele clara" }
     };
 
     const ascPhys = SIGN_PHYS[ascMeta.nome];
-    const natAsc = getNaturezaSignoEzra(ascMeta.nome, ascDegInSign);
-    const planetasCasa1 = Object.values(calculo.planetas).filter((p) => p.house === 1);
-    const almutenNome = calculo.almuten.vencedor;
+    const luaPhys = SIGN_PHYS[moon.signo];
+    const solPhys = SIGN_PHYS[sun.signo];
+    const regPhys = PLANET_PHYS[ascRuler.nome];
+    const almPhys = PLANET_PHYS[calculo.almuten.vencedor];
+    const segundoAlmuten = calculo.almuten.ranking?.[1]?.planeta || "Júpiter";
 
-    // 1. Hierarquia de Ibn Ezra: Planeta na Casa 1 tem primazia; se vazia, Decanato (Face) + Regente/Almuten
-    const significadorPrincipal = planetasCasa1.length
-        ? planetasCasa1[0]
-        : calculo.planetas[ascRuler.nome];
-
-    const sigPhys = PLANET_PHYS[significadorPrincipal.nome];
-    const decanPhys = PLANET_PHYS[ascDecan.regente];
-    const regSignPhys = SIGN_PHYS[ascRuler.signo];
-    const almPhys = PLANET_PHYS[almutenNome];
-
-    const aberturaHierarquia = planetasCasa1.length
-        ? `Com primazia na Casa 1, ${planetasCasa1.map((p) => p.nome).join(" e ")} imprimem ${planetasCasa1.map((p) => PLANET_PHYS[p.nome].estrutura).join(" e ")}, sobrepondo-se ao molde de ${ascMeta.nome} (${natAsc.classe}).`
-        : `Com a Casa 1 vazia, o Ascendente em ${ascMeta.nome} (${natAsc.classe}: ${natAsc.efeito}) e sua ${ascDecan.face}ª Face (${ascDecan.regente}) definem a base: ${ascPhys.estrutura}, refinada por ${decanPhys.estrutura}.`;
-
-    // 2. Orientalidade, Fase Lunar e Latitude Eclíptica
-    const diffRegSol = norm360(sun.lon - significadorPrincipal.lon);
-    const sigOriental = significadorPrincipal.nome === "Sol" ? true : (diffRegSol > 0 && diffRegSol < 180);
+    // Estatura: Orientalidade/Quadrante do Regente do ASC + Fase da Lua + Ascensão do Signo
+    const diffRegSol = norm360(sun.lon - ascRuler.lon);
+    const regenteOriental = ascRuler.nome === "Sol" ? true : (diffRegSol > 0 && diffRegSol < 180);
+    const regenteQuadranteOriental = [10, 11, 12, 4, 5, 6].includes(ascRuler.house);
     const diffLuaSol = norm360(moon.lon - sun.lon);
     const luaCrescente = diffLuaSol >= 0 && diffLuaSol < 180;
+    const ascCurta = ["Capricórnio", "Aquário", "Peixes", "Áries", "Touro", "Gêmeos"].includes(ascMeta.nome);
 
-    // Checagem segura de latitude eclíptica (caso o objeto do planeta possua `lat`)
-    const notaLatitude = typeof significadorPrincipal.lat === "number" && Math.abs(significadorPrincipal.lat) >= 0.5
-        ? ` Em latitude ${significadorPrincipal.lat > 0 ? "norte" : "sul"}, ${significadorPrincipal.nome} tende a ${significadorPrincipal.lat > 0 ? "elevar a estatura" : "compactar o porte"} frente à média familiar.`
+    const dirTxt = `${ascRuler.nome === "Sol"
+        ? "Sendo o Sol o próprio regente do Ascendente, favorece porte firme e estatura média a alta."
+        : `${ascRuler.nome} está ${regenteOriental ? "oriental ao Sol" : "ocidental ao Sol"} (${regenteQuadranteOriental ? "quadrante oriental" : "quadrante ocidental"}), o que ${regenteOriental && regenteQuadranteOriental ? "favorece maior estatura" : !regenteOriental && !regenteQuadranteOriental ? "tende a moderar a estatura" : "equilibra a estatura em padrão intermediário"}.`} A Lua em fase ${luaCrescente ? "crescente" : "minguante"} e o Ascendente em signo de ${ascCurta ? "ascensão curta" : "ascensão longa"} complementam esse ajuste.`;
+
+    const planetasCasa1 = Object.values(calculo.planetas).filter((p) => p.house === 1);
+    const aspectosAsc = aspectosDetalhados.filter((a) => a.isAngle && a.p2 === "ASC");
+    const maleficosNoAscOuTenso = [
+        ...planetasCasa1.filter((p) => ["Marte", "Saturno"].includes(p.nome)).map((p) => `${p.nome} na Casa 1`),
+        ...aspectosAsc.filter((a) => ["Marte", "Saturno"].includes(a.p1) && [0, 90, 180].includes(a.angle)).map((a) => `${a.p1} ${a.aspecto} ASC (${a.orb}°)`)
+    ];
+
+    const notaPlanetasCasa1 = planetasCasa1.length
+        ? ` Presença corporal na Casa 1 de ${planetasCasa1.map((p) => `${p.nome} (${PLANET_PHYS[p.nome].estrutura})`).join("; ")}.`
         : "";
-
-    // Aspectos estreitos ao Ascendente ou ao Regente
-    const aspectosRelevantes = aspectosDetalhados
-        .filter((a) => (a.isAngle && a.p2 === "ASC") || (!a.isAngle && (a.p1 === ascRuler.nome || a.p2 === ascRuler.nome)))
-        .map((a) => (a.isAngle ? a.p1 : (a.p1 === ascRuler.nome ? a.p2 : a.p1)))
-        .filter((nome) => nome && nome !== significadorPrincipal.nome);
-    const aspectosUnicos = [...new Set(aspectosRelevantes)].slice(0, 2);
-
-    const notaAspectos = aspectosUnicos.length
-        ? ` Aspectos de ${aspectosUnicos.join(" e ")} modulam o formato base.`
-        : "";
-
+    const notaMarcas = maleficosNoAscOuTenso.length
+        ? ` Regra de Marcas e Cicatrizes: o contato de ${maleficosNoAscOuTenso.join(" e ")} pode deixar uma marca física, pinta ou cicatriz na região corporal regida pelo signo envolvido.`
+        : " Sem maléficos (Marte ou Saturno) afligindo diretamente o grau do Ascendente, o que favorece traços mais íntegros e sem marcas acentuadas.";
     const fisionomiaTabela = [
+
         {
-            dimensao: "Hierarquia do Corpo e Estatura",
-            testemunhos: `${planetasCasa1.length ? `Casa 1: ${planetasCasa1.map((p) => p.nome).join(", ")}` : `ASC ${ascMeta.nome} · ${ascDecan.face}ª Face (${ascDecan.regente})`} · Regente ${ascRuler.nome} em ${ascRuler.signo}`,
-            leitura: `${aberturaHierarquia} O regente ${ascRuler.nome} em ${ascRuler.signo} acrescenta ${regSignPhys.estrutura}. ${significadorPrincipal.nome} ${sigOriental ? "oriental ao Sol (maior vigor e estrutura)" : "ocidental ao Sol (constituição mais contida)"} e a Lua ${luaCrescente ? "crescente (maior volume e umidade)" : "minguante (corpo mais enxuto)"} ajustam a estatura.${notaLatitude}${notaAspectos}`
+            dimensao: "Compleição Física e Estatura",
+            testemunhos: `ASC em ${ascMeta.nome} (${fmtDegMinOnly(calculo.angulos.asc.lon)}) · Regente ${ascRuler.nome} · Lua em ${moon.signo} · Sol em ${sun.signo}`,
+            leitura: `O Ascendente em ${ascMeta.nome} (Termo de ${ascTermRuler}, ${ascDecan.face}ª Face de ${ascDecan.regente}) dá o molde de base: ${ascPhys.estrutura}. Seu regente ${ascRuler.nome} traz ${regPhys.estrutura}. ${dirTxt} A Lua em ${moon.signo} (${luaPhys.estrutura}) e o temperamento ${calculo.temperamento.principal} (${tempProf.subtitulo}) modulam a leveza e o porte, enquanto o Sol em ${sun.signo} acrescenta ${solPhys.estrutura}.${notaPlanetasCasa1}`
         },
+
         {
-            dimensao: "Rosto, Olhos e Traços",
-            testemunhos: `${significadorPrincipal.nome} · ${ascMeta.nome} · ${ascDecan.face}ª Face (${ascDecan.regente})`,
-            leitura: `As feições combinam ${ascMeta.nome} (${ascPhys.rosto}) com a assinatura de ${significadorPrincipal.nome} (${sigPhys.rosto}). ${!planetasCasa1.length ? `Pela ${ascDecan.face}ª Face de ${ascDecan.regente}, somam-se nuances de ${decanPhys.rosto}.` : `O regente ${ascRuler.nome} em ${ascRuler.signo} matiza o semblante com ${regSignPhys.rosto}.`}`
+            dimensao: "Rosto, Olhos e Expressão",
+            testemunhos: `${ascMeta.nome} · ${ascRuler.nome} · Lua em ${moon.signo} · Sol em ${sun.signo}`,
+            leitura: `As feições combinam ${ascPhys.rosto} (${ascMeta.nome}) com ${regPhys.rosto} (${ascRuler.nome}). O olhar une a marca do Ascendente à expressividade de ${luaPhys.rosto} (Lua) e ${solPhys.rosto} (Sol).${ascRuler.essentialScore < 0 || ascRuler.retrograde ? ` Como ${ascRuler.nome} está em condição mais exigente, os traços tendem a ser mais marcantes ou levemente assimétricos.` : ""}${notaMarcas}`
         },
+
         {
-            dimensao: "Tez, Cabelos e Almuten",
-            testemunhos: `Almuten ${almutenNome} (${calculo.almuten.pontos} pts) · Temperamento ${calculo.temperamento.principal} · Lua ${luaCrescente ? "Crescente" : "Minguante"}`,
-            leitura: `A tez e os cabelos refletem ${sigPhys.tezCabelo}, em acordo com o temperamento ${calculo.temperamento.principal} (${tempProf.subtitulo.toLowerCase()}). ${almutenNome === significadorPrincipal.nome
-                ? `Como Almuten da carta, ${almutenNome} consolida esses traços como dominantes.`
-                : `Como Almuten da carta, ${almutenNome} atua como temperador final, somando ${almPhys.tezCabelo}.`
-                } Seguindo o princípio de Ibn Ezra, todos esses testemunhos ajustam-se à linhagem familiar e à origem geográfica do nativo.`
+            dimensao: "Tez, Cabelos e Vitalidade",
+            testemunhos: `Temperamento ${calculo.temperamento.principal} · Seita ${calculo.seita} · Almuten ${calculo.almuten.vencedor}`,
+            leitura: `A tez e os cabelos seguem a assinatura de ${ascRuler.nome} e do temperamento ${calculo.temperamento.principal}: ${regPhys.tezCabelo}, com fios matizados por ${solPhys.tezCabelo}. Como Almuten da carta (${calculo.almuten.pontos} pts), ${calculo.almuten.vencedor} atua como temperador final da aparência (${almPhys.estrutura}). ${isDiurna ? `Na Seita Diurna, o Sol na Casa ${sun.house} favorece o calor vital e a resistência física` : `Na Seita Noturna, a Lua na Casa ${moon.house} sustenta o ritmo orgânico e a recuperação diária`}, com apoio de ${segundoAlmuten}.`
         }
+
     ];
 
     const capitulo8 = {

@@ -2,38 +2,50 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 
-const DATA_DIR = path.join(__dirname, "data");
-const DATA_FILE = path.join(DATA_DIR, "mapas.json");
+const SOURCE_DIR = path.join(__dirname, "data");
+const SOURCE_FILE = path.join(SOURCE_DIR, "mapas.json");
+const DATA_FILE = process.env.VERCEL ? "/tmp/mapas.json" : SOURCE_FILE;
+
+function buildSeed() {
+    return [
+        {
+            id: crypto.randomUUID(),
+            nome: "Mapa de Exemplo",
+            sexo: "masculino",
+            seitaModo: "auto",
+            dataNascimento: "1995-03-08",
+            horaNascimento: "09:05:01",
+            cidade: "Belo Horizonte, MG, Brasil",
+            latitude: -19.9167,
+            longitude: -43.9345,
+            fusoHorario: "-03:00",
+            notas: "Zodíaco Tropical · Casas de Signo Inteiro",
+            criadoEm: new Date().toISOString(),
+            atualizadoEm: new Date().toISOString()
+        }
+    ];
+}
 
 function ensureStorage() {
-    if (!fs.existsSync(DATA_DIR)) {
-        fs.mkdirSync(DATA_DIR, { recursive: true });
+    if (!process.env.VERCEL && !fs.existsSync(SOURCE_DIR)) {
+        fs.mkdirSync(SOURCE_DIR, { recursive: true });
     }
     if (!fs.existsSync(DATA_FILE)) {
-        const seed = [
-            {
-                id: crypto.randomUUID(),
-                nome: "Mapa de Exemplo",
-                sexo: "masculino",
-                seitaModo: "auto",
-                dataNascimento: "1995-03-08",
-                horaNascimento: "09:05",
-                cidade: "Belo Horizonte, MG, Brasil",
-                latitude: -19.9167,
-                longitude: -43.9345,
-                fusoHorario: "-03:00",
-                notas: "Zodíaco Tropical · Casas de Signo Inteiro",
-                criadoEm: new Date().toISOString(),
-                atualizadoEm: new Date().toISOString()
-            }
-        ];
-        fs.writeFileSync(DATA_FILE, JSON.stringify(seed, null, 2), "utf-8");
+        if (process.env.VERCEL && fs.existsSync(SOURCE_FILE)) {
+            fs.copyFileSync(SOURCE_FILE, DATA_FILE);
+        } else {
+            fs.writeFileSync(DATA_FILE, JSON.stringify(buildSeed(), null, 2), "utf-8");
+        }
     }
 }
 
 function readAll() {
     ensureStorage();
-    return JSON.parse(fs.readFileSync(DATA_FILE, "utf-8"));
+    try {
+        return JSON.parse(fs.readFileSync(DATA_FILE, "utf-8"));
+    } catch (_) {
+        return buildSeed();
+    }
 }
 
 function writeAll(mapas) {
@@ -63,32 +75,24 @@ module.exports = {
     listarMapas() {
         return readAll().sort((a, b) => b.atualizadoEm.localeCompare(a.atualizadoEm));
     },
-
     buscarPorId(id) {
         return readAll().find((m) => m.id === id) || null;
     },
-
     criarMapa(dados) {
         const mapas = readAll();
-        const novo = {
-            id: crypto.randomUUID(),
-            ...normalizeRecord(null, dados)
-        };
+        const novo = { id: crypto.randomUUID(), ...normalizeRecord(null, dados) };
         mapas.push(novo);
         writeAll(mapas);
         return novo;
     },
-
     atualizarMapa(id, dados) {
         const mapas = readAll();
         const idx = mapas.findIndex((m) => m.id === id);
         if (idx === -1) return null;
-
         mapas[idx] = normalizeRecord(mapas[idx], dados);
         writeAll(mapas);
         return mapas[idx];
     },
-
     excluirMapa(id) {
         const mapas = readAll();
         const filtrados = mapas.filter((m) => m.id !== id);

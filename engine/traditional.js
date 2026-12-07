@@ -25,11 +25,12 @@ const EXALTATION = {
     Saturno: { sign: 6, deg: 21 }
 };
 
+/* Triplicidades de Doroteu / Abū Maʿshar / Al-Bīrūnī */
 const TRIPLICITY = {
     Fogo: { day: "Sol", night: "Júpiter", part: "Saturno" },
     Terra: { day: "Vênus", night: "Lua", part: "Marte" },
     Ar: { day: "Saturno", night: "Mercúrio", part: "Júpiter" },
-    Água: { day: "Vênus", night: "Lua", part: "Marte" }
+    Água: { day: "Vênus", night: "Marte", part: "Lua" }
 };
 
 const EGYPTIAN_TERMS = [
@@ -88,6 +89,11 @@ const PLANET_NATURE = {
     Vênus: ["frio", "umido"], Marte: ["quente", "seco"], Júpiter: ["quente", "umido"], Saturno: ["frio", "seco"]
 };
 
+function isAboveHorizon(planetLon, ascLon) {
+    const diff = norm360(ascLon - planetLon);
+    return diff >= 0 && diff < 180;
+}
+
 function decomposeLon(lon) {
     const n = norm360(lon);
     const signIndex = Math.floor(n / 30);
@@ -117,6 +123,7 @@ function getDignityRulersAt(lon, isDiurnal) {
         domicilio: sign.regente,
         exaltacao: exaltPlanet,
         triplicidade: isDiurnal ? trip.day : trip.night,
+        triplicidadeParticipante: trip.part,
         termo: term,
         face
     };
@@ -133,6 +140,7 @@ function evaluatePlanet(planet, sunLon, ascSignIndex, isDiurnal) {
     if (rulers.domicilio === planet.nome) { dignidades.push("Domicílio (+5)"); essentialScore += 5; }
     if (rulers.exaltacao === planet.nome) { dignidades.push("Exaltação (+4)"); essentialScore += 4; }
     if (rulers.triplicidade === planet.nome) { dignidades.push("Triplicidade (+3)"); essentialScore += 3; }
+    else if (rulers.triplicidadeParticipante === planet.nome) { dignidades.push("Triplicidade Part. (+2)"); essentialScore += 2; }
     if (rulers.termo === planet.nome) { dignidades.push("Termo (+2)"); essentialScore += 2; }
     if (rulers.face === planet.nome) { dignidades.push("Face (+1)"); essentialScore += 1; }
 
@@ -305,6 +313,7 @@ function analyzeTraditionalChart(raw, options = {}) {
             dsc: decomposeLon(raw.angles.dsc),
             ic: decomposeLon(raw.angles.ic),
             vertex: decomposeLon(raw.angles.vertex),
+            antivertex: decomposeLon(norm360(raw.angles.vertex + 180)),
             nodoNorte: decomposeLon(raw.nodes.north),
             nodoSul: decomposeLon(raw.nodes.south)
         },
@@ -317,4 +326,13 @@ function analyzeTraditionalChart(raw, options = {}) {
     };
 }
 
-module.exports = { analyzeTraditionalChart };
+module.exports = {
+    analyzeTraditionalChart,
+    SIGNS,
+    TRIPLICITY,
+    EGYPTIAN_TERMS,
+    CHALDEAN_FACES,
+    decomposeLon,
+    getDignityRulersAt,
+    isAboveHorizon
+};

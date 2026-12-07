@@ -1,12 +1,16 @@
 /**
  * engine/predictive.js
- * Módulo Preditivo Clássico Árabe-Medieval:
- * - Capítulo 10: Firdarias e Subfirdarias (Fardārāt) + Retornos de Saturno e Júpiter
- * - Capítulo 11: Profecções Anuais e Mensais (al-Intihāʾ) + Revolução Solar (Taḥwīl al-Sana)
+ * Módulo Preditivo Clássico Árabe-Medieval Integrado:
+ * - Firdarias & Subfirdarias (Fardārāt — Passado, Presente e Futuro)
+ * - Direções Primárias / Tasyīr do Ascendente e Divisor (al-Qāsim)
+ * - Profecções Anuais e Mensais (al-Intihāʾ)
+ * - Revolução Solar (Taḥwīl al-Sana — precisão de segundos e fuso real)
+ * - Retornos de Saturno & Júpiter (datas refinadas)
+ * - Síntese Integrada pela Regra da Repetição
  */
 
-const { calculateChartPositions, norm360 } = require("./ephemeris");
-const { analyzeTraditionalChart } = require("./traditional");
+const { calculateChartPositions, norm360, signedDiff, toUtcDate } = require("./ephemeris");
+const { analyzeTraditionalChart, SIGNS, EGYPTIAN_TERMS, decomposeLon } = require("./traditional");
 
 const CHALDEAN_ORDER = ["Sol", "Vênus", "Mercúrio", "Lua", "Saturno", "Júpiter", "Marte"];
 
@@ -34,21 +38,6 @@ const FIRDARIA_NOCTURNAL = [
     { planeta: "Nodo Sul", anos: 2, isNode: true }
 ];
 
-const SIGNS_PROFECTION = [
-    { nome: "Áries", regente: "Marte" },
-    { nome: "Touro", regente: "Vênus" },
-    { nome: "Gêmeos", regente: "Mercúrio" },
-    { nome: "Câncer", regente: "Lua" },
-    { nome: "Leão", regente: "Sol" },
-    { nome: "Virgem", regente: "Mercúrio" },
-    { nome: "Libra", regente: "Vênus" },
-    { nome: "Escorpião", regente: "Marte" },
-    { nome: "Sagitário", regente: "Júpiter" },
-    { nome: "Capricórnio", regente: "Saturno" },
-    { nome: "Aquário", regente: "Saturno" },
-    { nome: "Peixes", regente: "Júpiter" }
-];
-
 const HOUSE_THEMES_SHORT = {
     1: "identidade pessoal, vitalidade, aparência e iniciativas próprias",
     2: "finanças, sustento material, bens móveis e segurança prática",
@@ -65,18 +54,18 @@ const HOUSE_THEMES_SHORT = {
 };
 
 const PROFECTION_HOUSE_TEXTS = {
-    1: "Ano de reinício pessoal: o foco recai sobre identidade, saúde física, aparência, autonomia e novas iniciativas que definem o próximo ciclo de 12 anos.",
-    2: "Ano de finanças e sustento: destaca renda, organização patrimonial, valorização de recursos próprios e decisões práticas sobre ganhos e despesas.",
-    3: "Ano de estudos, comunicação e movimento: evidencia escrita, aprendizado técnico, contratos cotidianos, deslocamentos curtos e relação com irmãos ou próximos.",
-    4: "Ano de raízes, lar e patrimônio: concentra a atenção em família, residência, imóveis, base emocional e encerramento ou fundação de estruturas duradouras.",
-    5: "Ano de criação, prazer e afetos: favorece projetos autorais, romances, lazer honesto, filhos e expressão espontânea de talentos.",
-    6: "Ano de rotina, trabalho e saúde: pede disciplina no serviço diário, ajustes de hábitos físicos, organização de processos e resolução de pendências práticas.",
-    7: "Ano de parcerias e compromissos: coloca em evidência relacionamentos afetivos, sociedades, contratos formais, negociações abertas e vida a dois.",
-    8: "Ano de recursos compartilhados e transição: envolve finanças conjuntas, dívidas ou heranças, acordos de terceiros e encerramento de ciclos antigos.",
-    9: "Ano de horizonte amplo e saber superior: favorece estudos avançados, concursos, leis, filosofia, viagens longas e revisão de princípios de vida.",
-    10: "Ano de carreira, honra e visibilidade: ativa diretamente a profissão, reputação pública, metas de longo prazo, liderança e reconhecimento por mérito.",
-    11: "Ano de alianças, redes e colheita: destaca amizades estratégicas, apoio de grupos, realizações de projetos antigos e proteção por contatos influentes.",
-    12: "Ano de recolhimento, bastidores e preparo: convida à revisão silenciosa, proteção da privacidade, superação de desgastes ocultos e preparação para o novo ciclo da Casa 1."
+    1: "Ano de reinício pessoal: o foco recai sobre identidade, saúde física, aparência, autonomia e novas iniciativas.",
+    2: "Ano de finanças e sustento: destaca renda, organização patrimonial e decisões práticas sobre ganhos e despesas.",
+    3: "Ano de estudos, comunicação e movimento: evidencia escrita, aprendizado técnico, contratos cotidianos e irmãos.",
+    4: "Ano de raízes, lar e patrimônio: concentra a atenção em família, residência, imóveis e fundações duradouras.",
+    5: "Ano de criação, prazer e afetos: favorece projetos autorais, romances, lazer honesto e filhos.",
+    6: "Ano de rotina, trabalho e saúde: pede disciplina no serviço diário, ajustes físicos e organização de processos.",
+    7: "Ano de parcerias e compromissos: coloca em evidência relacionamentos afetivos, sociedades e contratos formais.",
+    8: "Ano de recursos compartilhados e transição: envolve finanças conjuntas, heranças, acordos e encerramento de ciclos.",
+    9: "Ano de horizonte amplo e saber superior: favorece estudos avançados, concursos, leis, filosofia e viagens longas.",
+    10: "Ano de carreira, honra e visibilidade: ativa profissão, reputação pública, liderança e reconhecimento por mérito.",
+    11: "Ano de alianças, redes e colheita: destaca amizades estratégicas, apoio de grupos e realização de projetos.",
+    12: "Ano de recolhimento, bastidores e preparo: convida à revisão silenciosa, proteção da privacidade e preparo para o novo ciclo."
 };
 
 const MS_PER_YEAR = 365.2425 * 86400000;
@@ -86,51 +75,43 @@ function addYearsExact(dateObj, years) {
 }
 
 function fmtDateBR(d) {
-    return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
+    return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" });
 }
 
 function parseBirthDate(mapa) {
-    const hora = mapa.horaNascimento && /^\d{2}:\d{2}/.test(mapa.horaNascimento)
-        ? mapa.horaNascimento
-        : "12:00";
-    const iso = `${mapa.dataNascimento}T${hora.length === 5 ? `${hora}:00` : hora}`;
-    const dt = new Date(iso);
-    return Number.isNaN(dt.getTime()) ? new Date(`${mapa.dataNascimento}T12:00:00`) : dt;
+    const dt = toUtcDate(mapa.dataNascimento, mapa.horaNascimento, mapa.fusoHorario);
+    return Number.isNaN(dt.getTime()) ? new Date(`${mapa.dataNascimento}T12:00:00Z`) : dt;
 }
 
 function getCompletedAge(birthDate, refDate) {
     let age = refDate.getUTCFullYear() - birthDate.getUTCFullYear();
     const mDiff = refDate.getUTCMonth() - birthDate.getUTCMonth();
-    if (mDiff < 0 || (mDiff === 0 && refDate.getUTCDate() < birthDate.getUTCDate())) {
-        age--;
-    }
+    if (mDiff < 0 || (mDiff === 0 && refDate.getUTCDate() < birthDate.getUTCDate())) age--;
     return Math.max(0, age);
 }
 
-function signedAngularDiff(targetLon, currentLon) {
-    let d = norm360(targetLon) - norm360(currentLon);
-    if (d > 180) d -= 360;
-    if (d < -180) d += 360;
-    return d;
+function getEgyptianTermRulerAt(lon) {
+    const pos = decomposeLon(lon);
+    const entry = EGYPTIAN_TERMS[pos.signIndex].find(([limit]) => pos.degInSign < limit);
+    return entry ? entry[1] : EGYPTIAN_TERMS[pos.signIndex][4][1];
 }
 
 function findExactReturnDate(mapa, planetKey, natalLon, approxDate, degPerDay) {
     let ts = approxDate.getTime();
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 9; i++) {
         const dt = new Date(ts);
         const testMap = {
             ...mapa,
             dataNascimento: dt.toISOString().slice(0, 10),
-            horaNascimento: dt.toISOString().slice(11, 16),
+            horaNascimento: dt.toISOString().slice(11, 19),
             fusoHorario: "+00:00"
         };
         const raw = calculateChartPositions(testMap);
-        const chart = raw?.planetas ? raw : analyzeTraditionalChart(raw, { seitaModo: "auto" });
-        const curLon = chart?.planetas?.[planetKey]?.lon;
+        const curLon = raw?.planets?.[planetKey]?.lon;
         if (curLon === undefined) break;
 
-        const diff = signedAngularDiff(natalLon, curLon);
-        if (Math.abs(diff) < 0.001) break;
+        const diff = signedDiff(natalLon, curLon);
+        if (Math.abs(diff) < 0.0008) break;
         ts += (diff / degPerDay) * 86400000;
     }
     return new Date(ts);
@@ -149,8 +130,7 @@ function describePlanetInNatal(calculo, planetName) {
 }
 
 /* ==========================================================================
-   FIRDARIA (FARDĀRĀT · CICLO DE 75 ANOS)
-   Com Firdaria Anterior + Última Sub, Vigente + Sub Vigente, Próxima Sub + Próxima Firdaria
+   1) FIRDARIA & SUBFIRDARIAS COMPLETAS (CICLO DE 75 ANOS)
    ========================================================================== */
 function calculateFirdaria(calculo, mapa, refDate = new Date()) {
     const birthDate = parseBirthDate(mapa);
@@ -194,6 +174,7 @@ function calculateFirdaria(calculo, mapa, refDate = new Date()) {
                     anoInicio: subIni.getUTCFullYear(),
                     anoFim: subFim.getUTCFullYear(),
                     ativo: isCurrentSub,
+                    status: subFim <= refDate ? "passado" : isCurrentSub ? "ativo" : "futuro",
                     leitura: `Sub-regência de ${subPlaneta}: ${describePlanetInNatal(calculo, subPlaneta)}.`
                 });
                 subCursor = subFim;
@@ -208,7 +189,10 @@ function calculateFirdaria(calculo, mapa, refDate = new Date()) {
             fim: fmtDateBR(fim),
             anoInicio: inicio.getUTCFullYear(),
             anoFim: fim.getUTCFullYear(),
+            idadeInicio: Math.round((inicio - birthDate) / MS_PER_YEAR),
+            idadeFim: Math.round((fim - birthDate) / MS_PER_YEAR),
             ativo: isCurrentMajor,
+            status: fim <= refDate ? "passado" : isCurrentMajor ? "ativo" : "futuro",
             leitura: `Período maior de ${item.planeta} (${item.anos} anos): ${describePlanetInNatal(calculo, item.planeta)}.`,
             subperiodos
         });
@@ -217,34 +201,22 @@ function calculateFirdaria(calculo, mapa, refDate = new Date()) {
 
     const ativo = periodos[ativoIdx] || periodos[0];
     const subAtivo = subAtivoIdx >= 0 ? ativo.subperiodos[subAtivoIdx] : null;
-
-    // Firdaria Anterior e Última Subfirdaria antes da Firdaria vigente
     const anterior = ativoIdx > 0 ? periodos[ativoIdx - 1] : null;
-    const ultimaSubAnterior = anterior && anterior.subperiodos.length
-        ? anterior.subperiodos[anterior.subperiodos.length - 1]
-        : null;
-
-    // Próxima Firdaria e Próxima Subfirdaria
+    const ultimaSubAnterior = anterior && anterior.subperiodos.length ? anterior.subperiodos[anterior.subperiodos.length - 1] : null;
     const proximaFirdaria = ativoIdx < periodos.length - 1 ? periodos[ativoIdx + 1] : null;
+
     let proximaSub = null;
-    if (subAtivoIdx >= 0 && subAtivoIdx < ativo.subperiodos.length - 1) {
-        proximaSub = ativo.subperiodos[subAtivoIdx + 1];
-    } else if (proximaFirdaria && proximaFirdaria.subperiodos.length) {
-        proximaSub = proximaFirdaria.subperiodos[0];
-    }
+    if (subAtivoIdx >= 0 && subAtivoIdx < ativo.subperiodos.length - 1) proximaSub = ativo.subperiodos[subAtivoIdx + 1];
+    else if (proximaFirdaria && proximaFirdaria.subperiodos.length) proximaSub = proximaFirdaria.subperiodos[0];
 
-    const explicacaoTecnica = `A Firdaria (do persa Fardārāt, sistematizada por Abū Maʿshar e Al-Bīrūnī) divide a vida em um grande ciclo de 75 anos governado sequencialmente pelos sete planetas clássicos e pelos Nodos Lunares. A ordem depende da Seita da carta: em natividades diurnas começa pelo Sol; em noturnas, pela Lua. Cada período planetário maior atua como o "rei" daquela estação da vida e se subdivide em sete subperíodos iguais (Subfirdarias) em ordem caldeia, que atuam como "ministros" executando os assuntos prometidos pelo planeta no mapa natal.`;
+    const explicacaoTecnica = `A Firdaria (Fardārāt — Abū Maʿshar e Al-Bīrūnī) divide a vida em ciclos de 75 anos regidos pelos 7 planetas e Nodos Lunares conforme a Seita da carta. Cada período planetário maior atua como "rei" da estação e divide-se em 7 Subfirdarias em ordem caldeia ("ministros" que executam os assuntos natais).`;
 
-    let leituraAtual = `Você atravessa o período maior de ${ativo.planeta} (${ativo.inicio} a ${ativo.fim})`;
-    if (subAtivo) {
-        leituraAtual += `, sob a sub-regência de ${subAtivo.subRegente} (${subAtivo.inicio} a ${subAtivo.fim}). `;
-    } else {
-        leituraAtual += ` (os períodos nodais não possuem sub-regentes). `;
-    }
-    leituraAtual += `No mapa natal, ${ativo.planeta} ${describePlanetInNatal(calculo, ativo.planeta)}. `;
-    if (subAtivo) {
-        leituraAtual += `Como ministro imediato, ${subAtivo.subRegente} ${describePlanetInNatal(calculo, subAtivo.subRegente)}.`;
-    }
+    let leituraAtual = `Na data selecionada (${fmtDateBR(refDate)}), vigora o período maior de ${ativo.planeta} (${ativo.inicio} a ${ativo.fim})`;
+    leituraAtual += subAtivo
+        ? `, sob a sub-regência de ${subAtivo.subRegente} (${subAtivo.inicio} a ${subAtivo.fim}). `
+        : ` (períodos nodais não possuem sub-regentes). `;
+    leituraAtual += `No mapa natal, ${ativo.planeta} ${describePlanetInNatal(calculo, ativo.planeta)}.`;
+    if (subAtivo) leituraAtual += ` Como ministro imediato, ${subAtivo.subRegente} ${describePlanetInNatal(calculo, subAtivo.subRegente)}.`;
 
     const casaFocoAtual = calculo.planetas?.[ativo.planeta]?.house || 1;
 
@@ -267,7 +239,87 @@ function calculateFirdaria(calculo, mapa, refDate = new Date()) {
 }
 
 /* ==========================================================================
-   PROFECÇÕES ANUAIS E MENSAIS (AL-INTIHĀʾ)
+   2) DIREÇÕES PRIMÁRIAS / TASYĪR DO ASCENDENTE & DIVISOR (AL-QĀSIM)
+   ========================================================================== */
+function calculatePrimaryDirections(calculo, mapa, refDate = new Date()) {
+    const birthDate = parseBirthDate(mapa);
+    const ageFloat = Math.max(0, (refDate.getTime() - birthDate.getTime()) / MS_PER_YEAR);
+    const chaveNaibod = 0.985647; // arco solar médio clássico (graus por ano)
+
+    const dirAscLon = norm360(calculo.angulos.asc.lon + ageFloat * chaveNaibod);
+    const dirMcLon = norm360(calculo.angulos.mc.lon + ageFloat * chaveNaibod);
+    const ascDirPos = decomposeLon(dirAscLon);
+    const mcDirPos = decomposeLon(dirMcLon);
+    const divisor = getEgyptianTermRulerAt(dirAscLon);
+    const divisorNatal = calculo.planetas[divisor];
+
+    // Contatos do ASC e MC dirigidos com planetas natais (janela de -3 a +5 anos)
+    const aspectDefs = [
+        { deg: 0, nome: "Conjunção" },
+        { deg: 60, nome: "Sextil" },
+        { deg: 90, nome: "Quadratura" },
+        { deg: 120, nome: "Trígono" },
+        { deg: 180, nome: "Oposição" }
+    ];
+
+    const eventos = [];
+    for (const [pontoNome, baseLon] of [["Ascendente Dirigido", calculo.angulos.asc.lon], ["Meio do Céu Dirigido", calculo.angulos.mc.lon]]) {
+        for (const p of Object.values(calculo.planetas)) {
+            for (const asp of aspectDefs) {
+                for (const dir of asp.deg === 0 || asp.deg === 180 ? [1] : [-1, 1]) {
+                    const targetLon = norm360(p.lon + dir * asp.deg);
+                    const arc = norm360(targetLon - baseLon);
+                    const idadeEvento = arc / chaveNaibod;
+                    if (idadeEvento >= Math.max(0, ageFloat - 3) && idadeEvento <= ageFloat + 5) {
+                        const dtEv = addYearsExact(birthDate, idadeEvento);
+                        eventos.push({
+                            ponto: pontoNome,
+                            aspecto: asp.nome,
+                            planeta: p.nome,
+                            idade: Number(idadeEvento.toFixed(1)),
+                            dataAprox: fmtDateBR(dtEv),
+                            status: idadeEvento < ageFloat - 0.35 ? "passado" : idadeEvento <= ageFloat + 0.35 ? "ativo" : "futuro",
+                            texto: `${pontoNome} em ${asp.nome.toLowerCase()} com ${p.nome} natal (Casa ${p.house}): ativa ${HOUSE_THEMES_SHORT[p.house]}.`
+                        });
+                    }
+                }
+            }
+        }
+    }
+
+    // Linha do tempo dos Divisores (Termos Egípcios atravessados pelo ASC dirigido)
+    const mudancasDivisor = [];
+    let prevDiv = getEgyptianTermRulerAt(calculo.angulos.asc.lon);
+    for (let yr = 1; yr <= 75; yr++) {
+        const lonYr = norm360(calculo.angulos.asc.lon + yr * chaveNaibod);
+        const curDiv = getEgyptianTermRulerAt(lonYr);
+        if (curDiv !== prevDiv) {
+            const dtChange = addYearsExact(birthDate, yr);
+            mudancasDivisor.push({
+                idade: yr,
+                data: fmtDateBR(dtChange),
+                divisor: curDiv,
+                grauDirigido: decomposeLon(lonYr).formatado,
+                ativo: yr <= Math.floor(ageFloat) && (yr + 8 > Math.floor(ageFloat))
+            });
+            prevDiv = curDiv;
+        }
+    }
+
+    return {
+        explicacaoTecnica: `As Direções (Tasyīr — Al-Bīrūnī e Abū Maʿshar) avançam os pontos vitais da carta (especialmente Ascendente e Meio do Céu) segundo a chave clássica de ~0°59'08'' por ano. O regente do Termo Egípcio em que o Ascendente dirigido se encontra torna-se o Divisor (al-Qāsim), definindo o tom estrutural daquele bloco de anos.`,
+        ascDirigido: ascDirPos.formatado,
+        mcDirigido: mcDirPos.formatado,
+        divisor,
+        divisorCasaNatal: divisorNatal?.house || 1,
+        leituraAtual: `Aos ${Math.floor(ageFloat)} anos, o Ascendente dirigido alcança ${ascDirPos.formatado} (Termo Egípcio de ${divisor}), elegendo ${divisor} como Divisor (al-Qāsim) do período. No mapa natal, ${divisor} ${describePlanetInNatal(calculo, divisor)}.`,
+        eventos: eventos.sort((a, b) => a.idade - b.idade).slice(0, 10),
+        mudancasDivisor: mudancasDivisor.slice(0, 12)
+    };
+}
+
+/* ==========================================================================
+   3) PROFECÇÕES ANUAIS E MENSAIS (PASSADO, PRESENTE E FUTURO)
    ========================================================================== */
 function calculateProfections(calculo, mapa, refDate = new Date()) {
     const birthDate = parseBirthDate(mapa);
@@ -277,7 +329,7 @@ function calculateProfections(calculo, mapa, refDate = new Date()) {
     const buildYearObj = (ageVal) => {
         const casa = (ageVal % 12) + 1;
         const signIndex = (ascSignIndex + casa - 1) % 12;
-        const signMeta = SIGNS_PROFECTION[signIndex];
+        const signMeta = SIGNS[signIndex];
         const senhorAno = calculo.planetas?.[signMeta.regente];
         const ocupantes = Object.values(calculo.planetas || {}).filter((p) => p.house === casa);
 
@@ -288,10 +340,10 @@ function calculateProfections(calculo, mapa, refDate = new Date()) {
 
         let leitura = PROFECTION_HOUSE_TEXTS[casa];
         if (senhorAno) {
-            leitura += ` O Senhor do Ano (Chronokratōr) é ${senhorAno.nome}, que no mapa natal ${describePlanetInNatal(calculo, senhorAno.nome)}, conectando o tema anual diretamente a essa área.`;
+            leitura += ` O Senhor do Ano (Chronokratōr) é ${senhorAno.nome}, que no mapa natal ${describePlanetInNatal(calculo, senhorAno.nome)}.`;
         }
         if (ocupantes.length) {
-            leitura += ` Planetas natais residentes na casa ativada: ${ocupantes.map((o) => `${o.nome} (${o.formatado})`).join(", ")}.`;
+            leitura += ` Planetas natais residentes nesta casa: ${ocupantes.map((o) => `${o.nome} (${o.formatado})`).join(", ")}.`;
         }
 
         return {
@@ -304,12 +356,14 @@ function calculateProfections(calculo, mapa, refDate = new Date()) {
             ocupantes: ocupantes.map((o) => o.nome),
             inicio: fmtDateBR(anoInicio),
             fim: fmtDateBR(anoFim),
+            status: ageVal < idade ? "passado" : ageVal === idade ? "ativo" : "futuro",
             leitura
         };
     };
 
     const atual = buildYearObj(idade);
-    const proximosAnos = [1, 2, 3].map((offset) => buildYearObj(idade + offset));
+    const anosPassados = [-3, -2, -1].map((off) => idade + off).filter((a) => a >= 0).map(buildYearObj);
+    const proximosAnos = [1, 2, 3].map((off) => buildYearObj(idade + off));
 
     const inicioAnoAtual = new Date(birthDate.getTime());
     inicioAnoAtual.setUTCFullYear(birthDate.getUTCFullYear() + idade);
@@ -317,7 +371,7 @@ function calculateProfections(calculo, mapa, refDate = new Date()) {
     const mensais = Array.from({ length: 12 }, (_, m) => {
         const casaMes = ((atual.casa - 1 + m) % 12) + 1;
         const signIdxMes = (ascSignIndex + casaMes - 1) % 12;
-        const sMeta = SIGNS_PROFECTION[signIdxMes];
+        const sMeta = SIGNS[signIdxMes];
         const dtMes = new Date(inicioAnoAtual.getTime());
         dtMes.setUTCMonth(inicioAnoAtual.getUTCMonth() + m);
         const dtFim = new Date(dtMes.getTime());
@@ -335,19 +389,18 @@ function calculateProfections(calculo, mapa, refDate = new Date()) {
         };
     });
 
-    const explicacaoTecnica = `As Profecções Anuais (al-Intihāʾ) constituem um dos relógios mais antigos e precisos da tradição helenística e árabe-medieval (Doroteu, Abū Maʿshar). A cada aniversário (retorno solar), o Ascendente avança exatamente um signo inteiro (30°), ativando uma nova Casa do mapa natal e elegendo o regente desse signo como o Senhor do Ano (Chronokratōr). As Profecções Mensais seguem o mesmo princípio em escala reduzida: avançam um signo a cada mês a partir do signo anual, marcando os períodos exatos em que os eventos prometidos pelo ano se manifestam.`;
-
     return {
         idadeAtual: idade,
-        explicacaoTecnica,
+        explicacaoTecnica: `As Profecções Anuais (al-Intihāʾ — Doroteu e Abū Maʿshar) avançam o Ascendente um signo por ano de vida, elegendo a Casa em destaque e o Senhor do Ano (Chronokratōr). As Profecções Mensais avançam um signo a cada mês a partir da casa anual, marcando os gatilhos no calendário.`,
         atual,
+        anosPassados,
         proximosAnos,
         mensais
     };
 }
 
 /* ==========================================================================
-   REVOLUÇÃO SOLAR (TAḤWĪL AL-SANA — ABŪ MAʿSHAR)
+   4) REVOLUÇÃO SOLAR (TAḤWĪL AL-SANA — COM POSIÇÕES COMPLETAS DO ANO)
    ========================================================================== */
 function calculateSolarReturn(calculo, mapa, profecAtual, refDate = new Date()) {
     const birthDate = parseBirthDate(mapa);
@@ -359,7 +412,7 @@ function calculateSolarReturn(calculo, mapa, profecAtual, refDate = new Date()) 
     const srMap = {
         ...mapa,
         dataNascimento: exactSRDate.toISOString().slice(0, 10),
-        horaNascimento: exactSRDate.toISOString().slice(11, 16),
+        horaNascimento: exactSRDate.toISOString().slice(11, 19),
         fusoHorario: "+00:00"
     };
 
@@ -369,15 +422,25 @@ function calculateSolarReturn(calculo, mapa, profecAtual, refDate = new Date()) 
     const senhorNaSR = chartSR.planetas[senhorAnoNome];
     const ascSRNoNatal = ((chartSR.angulos.asc.signIndex - calculo.angulos.asc.signIndex + 12) % 12) + 1;
 
-    const explicacaoTecnica = `A Revolução Solar (Taḥwīl al-Sana) é a carta levantada para o instante exato em que o Sol em trânsito retorna ao mesmo grau e minuto que ocupava no nascimento. Na obra de Abū Maʿshar (Taḥāwīl Sinī al-Mawālīd), a Revolução Solar nunca é lida isoladamente: ela funciona como o espelho anual da Profecção. Primeiro identifica-se a Casa profectada e o Senhor do Ano; em seguida, examina-se a condição desse Senhor do Ano na carta da Revolução Solar (sua dignidade, casa e se está livre de aflições) e qual Casa do mapa natal ascende no horizonte da Revolução.`;
+    const planetasSR = Object.values(chartSR.planetas).map((p) => ({
+        nome: p.nome,
+        formatado: p.formatado,
+        casaSR: p.house,
+        casaNoNatal: ((p.signIndex - calculo.angulos.asc.signIndex + 12) % 12) + 1,
+        dignidades: p.dignidades.join(", "),
+        retrograde: p.retrograde
+    }));
 
-    const sinteseIntegrada = `Como as técnicas se articulam neste ciclo: a Profecção Anual ativa a Casa ${profecAtual.casa} (${profecAtual.signo}) e entrega o governo do ano a ${senhorAnoNome}. Na Revolução Solar de ${exactSRDate.getUTCFullYear()}, ${senhorAnoNome} posiciona-se na Casa ${senhorNaSR?.house || 1} em ${senhorNaSR?.signo || ""} (${senhorNaSR?.dignidades?.join(", ") || "Peregrino"}${senhorNaSR?.retrograde ? ", Retrógrado" : ""}), enquanto o Ascendente anual (${chartSR.angulos.asc.formatado}) traz para o primeiro plano os temas da Casa ${ascSRNoNatal} natal (${HOUSE_THEMES_SHORT[ascSRNoNatal]}). Ao acompanhar as Profecções Mensais, os meses em que o signo mensal ativa a Casa ${profecAtual.casa}, a Casa ${ascSRNoNatal} ou a casa ocupada por ${senhorAnoNome} tendem a concentrar as decisões e viradas mais visíveis do ano.`;
+    const explicacaoTecnica = `A Revolução Solar (Taḥwīl al-Sana — Abū Maʿshar) levanta a carta do retorno exato do Sol ao grau natal. Deve ser lida em conjunto com a Profecção Anual: avalia-se a força do Senhor do Ano na carta anual e qual Casa do mapa natal ascende no horizonte da Revolução.`;
+
+    const sinteseIntegrada = `A Profecção ativa a Casa ${profecAtual.casa} (${profecAtual.signo}) sob comando de ${senhorAnoNome}. Na Revolução Solar de ${exactSRDate.getUTCFullYear()}, ${senhorAnoNome} ocupa a Casa ${senhorNaSR?.house || 1} em ${senhorNaSR?.signo || ""} (${senhorNaSR?.dignidades?.join(", ") || "Peregrino"}${senhorNaSR?.retrograde ? ", Retrógrado" : ""}), enquanto o Ascendente anual (${chartSR.angulos.asc.formatado}) traz os temas da Casa ${ascSRNoNatal} natal (${HOUSE_THEMES_SHORT[ascSRNoNatal]}) ao centro do ano.`;
 
     return {
         ano: exactSRDate.getUTCFullYear(),
         dataExataUtc: exactSRDate.toISOString(),
         dataFormatada: fmtDateBR(exactSRDate),
         ascendenteSR: chartSR.angulos.asc.formatado,
+        mcSR: chartSR.angulos.mc.formatado,
         ascSRNaCasaNatal: ascSRNoNatal,
         temaAscSRNatal: HOUSE_THEMES_SHORT[ascSRNoNatal],
         seitaSR: chartSR.seita,
@@ -389,33 +452,34 @@ function calculateSolarReturn(calculo, mapa, profecAtual, refDate = new Date()) 
             dignidades: senhorNaSR.dignidades,
             retrograde: senhorNaSR.retrograde
         } : null,
+        planetasSR,
         explicacaoTecnica,
         sinteseIntegrada,
-        leitura: `A Revolução Solar de ${exactSRDate.getUTCFullYear()} (${fmtDateBR(exactSRDate)}) traz o Ascendente anual em ${chartSR.angulos.asc.formatado}, projetando os assuntos da Casa ${ascSRNoNatal} natal (${HOUSE_THEMES_SHORT[ascSRNoNatal]}) como cenário imediato do ano. O Senhor do Ano (${senhorAnoNome}) ocupa na carta solar a Casa ${senhorNaSR?.house || 1} em ${senhorNaSR?.signo || ""} (${senhorNaSR?.dignidades?.join(", ") || "Peregrino"}).`
+        leitura: `A Revolução Solar de ${exactSRDate.getUTCFullYear()} (${fmtDateBR(exactSRDate)}) traz o Ascendente em ${chartSR.angulos.asc.formatado}, projetando os assuntos da Casa ${ascSRNoNatal} natal (${HOUSE_THEMES_SHORT[ascSRNoNatal]}). O Senhor do Ano (${senhorAnoNome}) encontra-se na Casa ${senhorNaSR?.house || 1} em ${senhorNaSR?.signo || ""} (${senhorNaSR?.dignidades?.join(", ") || "Peregrino"}).`
     };
 }
 
 /* ==========================================================================
-   RETORNOS DE SATURNO (~29,46 ANOS) E JÚPITER (~11,86 ANOS)
+   5) RETORNOS DE SATURNO E JÚPITER (COM REFINAMENTO)
    ========================================================================== */
 function calculatePlanetaryReturns(calculo, mapa, refDate = new Date()) {
     const birthDate = parseBirthDate(mapa);
     const isDiurna = calculo.seita === "Diurna";
-
     const saturnCycle = 29.457;
     const jupiterCycle = 11.862;
 
     const satDesc = [
-        "1º Retorno (~29–30 anos): marco clássico de transição para a maturidade plena, cobrança de responsabilidades concretas, consolidação de carreira e revisão de estruturas frágeis.",
-        "2º Retorno (~58–60 anos): estação de colheita do legado construído, redefinição de autoridade, sabedoria prática e organização patrimonial para a etapa madura.",
-        "3º Retorno (~88–89 anos): fechamento de grandes ciclos de vida, sobriedade e transmissão de memória e valores às gerações seguintes."
+        "1º Retorno (~29–30 anos): marco de transição para a maturidade plena, consolidação de carreira e revisão de estruturas frágeis.",
+        "2º Retorno (~58–60 anos): estação de colheita do legado construído, autoridade madura e organização patrimonial.",
+        "3º Retorno (~88–89 anos): fechamento de grandes ciclos de vida e transmissão de memória e valores."
     ];
 
     const saturnReturns = [1, 2, 3].map((n, i) => {
-        const dt = addYearsExact(birthDate, saturnCycle * n);
+        const approx = addYearsExact(birthDate, saturnCycle * n);
+        const dt = n <= 2 ? findExactReturnDate(mapa, "Saturno", calculo.planetas.Saturno.lon, approx, 0.0334) : approx;
         return {
             ciclo: `${n}º Retorno de Saturno`,
-            idadeAprox: Math.round(saturnCycle * n),
+            idadeAprox: Math.round((dt - birthDate) / MS_PER_YEAR),
             dataAprox: fmtDateBR(dt),
             passado: dt < refDate,
             descricao: satDesc[i]
@@ -423,10 +487,11 @@ function calculatePlanetaryReturns(calculo, mapa, refDate = new Date()) {
     });
 
     const jupiterReturns = [1, 2, 3, 4, 5, 6].map((n) => {
-        const dt = addYearsExact(birthDate, jupiterCycle * n);
+        const approx = addYearsExact(birthDate, jupiterCycle * n);
+        const dt = n <= 4 ? findExactReturnDate(mapa, "Júpiter", calculo.planetas.Júpiter.lon, approx, 0.0831) : approx;
         return {
             ciclo: `${n}º Retorno de Júpiter`,
-            idadeAprox: Math.round(jupiterCycle * n),
+            idadeAprox: Math.round((dt - birthDate) / MS_PER_YEAR),
             dataAprox: fmtDateBR(dt),
             passado: dt < refDate
         };
@@ -436,29 +501,88 @@ function calculatePlanetaryReturns(calculo, mapa, refDate = new Date()) {
     const jup = calculo.planetas.Júpiter;
 
     return {
-        explicacaoTecnica: `Na astrologia tradicional árabe-medieval, os retornos dos dois planetas superiores — Saturno (ciclo de ~29,5 anos) e Júpiter (ciclo de ~11,9 anos) — funcionam como marcos estruturais do amadurecimento humano. Diferente de leituras genéricas, o juízo clássico avalia o retorno a partir de três critérios: (1) a Seita da carta (Saturno é mais construtivo em cartas diurnas e mais exigente em noturnas; Júpiter é o grande benéfico diurno), (2) a Dignidade Essencial natal do planeta e (3) a Casa de signo inteiro onde ele reside e as casas que governa.`,
+        explicacaoTecnica: `Os retornos dos planetas superiores — Saturno (~29,5 anos) e Júpiter (~11,9 anos) — marcam grandes estágios de amadurecimento, julgados segundo a Seita da carta, a Dignidade Essencial natal e a Casa onde residem.`,
         saturno: {
             natal: `${sat.formatado} · Casa ${sat.house} (${sat.dignidades.join(", ")})`,
             casaTema: HOUSE_THEMES_SHORT[sat.house],
             notaSeita: isDiurna
-                ? `Em carta diurna, Saturno pertence à seita em favor: seus retornos tendem a consolidar estrutura, autoridade e maturidade com menos peso destrutivo, exigindo constância especialmente nos assuntos da Casa ${sat.house} (${HOUSE_THEMES_SHORT[sat.house]}).`
-                : `Em carta noturna, Saturno atua fora de seita: seus retornos funcionam como testes rigorosos que podam excessos e cobram disciplina paciente nos temas da Casa ${sat.house} (${HOUSE_THEMES_SHORT[sat.house]}).`,
+                ? `Em carta diurna, Saturno atua em seita: seus retornos consolidam estrutura e autoridade com mais equilíbrio na Casa ${sat.house} (${HOUSE_THEMES_SHORT[sat.house]}).`
+                : `Em carta noturna, Saturno atua fora de seita: seus retornos funcionam como testes rigorosos que cobram disciplina paciente na Casa ${sat.house} (${HOUSE_THEMES_SHORT[sat.house]}).`,
             retornos: saturnReturns
         },
         jupiter: {
             natal: `${jup.formatado} · Casa ${jup.house} (${jup.dignidades.join(", ")})`,
             casaTema: HOUSE_THEMES_SHORT[jup.house],
             notaSeita: isDiurna
-                ? `Em carta diurna, Júpiter é o grande benéfico em seita: seus retornos a cada ~12 anos abrem janelas claras de expansão, proteção, estudos e oportunidades ligadas à Casa ${jup.house} (${HOUSE_THEMES_SHORT[jup.house]}).`
-                : `Em carta noturna, Júpiter mantém sua natureza benéfica, renovando a confiança e trazendo crescimento concreto especialmente nos temas da Casa ${jup.house} (${HOUSE_THEMES_SHORT[jup.house]}).`,
+                ? `Em carta diurna, Júpiter é o grande benéfico em seita: abre janelas de expansão, estudos e proteção ligadas à Casa ${jup.house} (${HOUSE_THEMES_SHORT[jup.house]}).`
+                : `Em carta noturna, Júpiter renova a confiança e traz crescimento concreto especialmente nos temas da Casa ${jup.house} (${HOUSE_THEMES_SHORT[jup.house]}).`,
             retornos: jupiterReturns
         }
     };
 }
 
+/* ==========================================================================
+   6) SÍNTESE INTEGRADA (REGRA DA REPETIÇÃO — TODOS OS MÉTODOS JUNTOS)
+   ========================================================================== */
+function buildIntegratedPredictiveSynthesis(calculo, firdaria, direcoes, profeccoes, revolucaoSolar) {
+    const planetCounts = {};
+    const addPlanet = (p, fonte) => {
+        if (!p || p.includes("Nodo")) return;
+        if (!planetCounts[p]) planetCounts[p] = [];
+        planetCounts[p].push(fonte);
+    };
+
+    addPlanet(firdaria.ativo.planeta, "Firdaria Maior");
+    if (firdaria.subAtivo) addPlanet(firdaria.subAtivo.subRegente, "Subfirdaria");
+    addPlanet(direcoes.divisor, "Divisor (Direção Primária)");
+    addPlanet(profeccoes.atual.senhorAno, "Senhor do Ano (Profecção)");
+
+    const convergenciasPlanetarias = Object.entries(planetCounts)
+        .filter(([, fontes]) => fontes.length >= 2)
+        .map(([planeta, fontes]) => ({
+            planeta,
+            fontes,
+            texto: `${planeta} converge simultaneamente como ${fontes.join(" + ")} — forte confirmação pela Regra da Repetição, ativando a Casa ${calculo.planetas[planeta]?.house || 1} natal.`
+        }));
+
+    const houseCounts = {};
+    const addHouse = (h, fonte) => {
+        if (!h) return;
+        if (!houseCounts[h]) houseCounts[h] = [];
+        houseCounts[h].push(fonte);
+    };
+    addHouse(firdaria.casaFocoAtual, `Firdaria (${firdaria.ativo.planeta})`);
+    addHouse(direcoes.divisorCasaNatal, `Divisor (${direcoes.divisor})`);
+    addHouse(profeccoes.atual.casa, "Profecção Anual");
+    addHouse(revolucaoSolar.ascSRNaCasaNatal, "ASC da Revolução Solar");
+
+    const convergenciasCasas = Object.entries(houseCounts)
+        .sort((a, b) => b[1].length - a[1].length)
+        .slice(0, 3)
+        .map(([casa, fontes]) => ({
+            casa: Number(casa),
+            fontes,
+            tema: HOUSE_THEMES_SHORT[Number(casa)],
+            destaque: fontes.length >= 2
+        }));
+
+    const resumoIntegrado = `Na convergência das quatro camadas temporais: o cenário de fundo é regido pela Firdaria de ${firdaria.ativo.planeta}${firdaria.subAtivo ? ` / ${firdaria.subAtivo.subRegente}` : ""} e pelo Divisor ${direcoes.divisor} (${direcoes.ascDirigido}); o tema anual corre pela Profecção da Casa ${profeccoes.atual.casa} (${profeccoes.atual.signo}, Senhor do Ano ${profeccoes.atual.senhorAno}); e a lupa da Revolução Solar (${revolucaoSolar.ano}) coloca a Casa ${revolucaoSolar.ascSRNaCasaNatal} natal no Ascendente. ${convergenciasPlanetarias.length
+        ? `Destaque pela Regra da Repetição: ${convergenciasPlanetarias.map((c) => `${c.planeta} (${c.fontes.join(" e ")})`).join("; ")}.`
+        : `Cada relógio ilumina um setor complementar — priorize as datas em que a Profecção Mensal ativa a Casa ${profeccoes.atual.casa} ou a Casa ${revolucaoSolar.ascSRNaCasaNatal}.`
+        }`;
+
+    return {
+        resumoIntegrado,
+        convergenciasPlanetarias,
+        convergenciasCasas
+    };
+}
+
 module.exports = {
     calculateFirdaria,
+    calculatePrimaryDirections,
     calculateProfections,
     calculateSolarReturn,
-    calculatePlanetaryReturns
+    calculatePlanetaryReturns,
+    buildIntegratedPredictiveSynthesis
 };

@@ -17,7 +17,12 @@
     --btn-primary-text: #0b1322;
     --shadow-card: 0 14px 34px rgba(0, 0, 0, 0.4);
 
-    /* Fundo estrelado azul-marinho (Pégasus 1.0 Escuro) */
+    /* Variáveis tipográficas editáveis pelo Modo Editor */
+    --cms-font-heading: Georgia, "Palatino Linotype", "Book Antiqua", serif;
+    --cms-font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --cms-title-scale: 1;
+    --cms-base-size: 16px;
+
     --starfield-bg:
         radial-gradient(circle at 20% 10%, rgba(245, 199, 107, 0.08) 0%, transparent 45%),
         radial-gradient(circle at 80% 25%, rgba(58, 110, 195, 0.12) 0%, transparent 50%),
@@ -42,7 +47,6 @@
     --btn-primary-text: #ffffff;
     --shadow-card: 0 10px 26px rgba(68, 49, 18, 0.12);
 
-    /* Fundo estrelado pergaminho dourado (Pégasus 1.0 Claro) */
     --starfield-bg:
         radial-gradient(circle at 18% 12%, rgba(255, 247, 224, 0.35) 0%, transparent 45%),
         radial-gradient(circle at 82% 24%, rgba(168, 130, 62, 0.12) 0%, transparent 48%),
@@ -55,13 +59,18 @@
     padding: 0;
 }
 
+html {
+    scroll-behavior: smooth;
+    font-size: var(--cms-base-size);
+}
+
 body {
     background-color: var(--bg-page);
     background-image: var(--starfield-bg);
     background-attachment: fixed;
     color: var(--text-primary);
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    line-height: 1.5;
+    font-family: var(--cms-font-body);
+    line-height: 1.55;
     min-height: 100vh;
 }
 
@@ -73,10 +82,20 @@ body {
     clip: rect(0, 0, 0, 0);
 }
 
-.serif-title {
-    font-family: Georgia, "Palatino Linotype", "Book Antiqua", serif;
+.serif-title,
+h2,
+h3 {
+    font-family: var(--cms-font-heading);
     font-weight: 500;
     letter-spacing: -0.01em;
+}
+
+h2 {
+    font-size: calc(1.32rem * var(--cms-title-scale));
+}
+
+h3 {
+    font-size: calc(1.06rem * var(--cms-title-scale));
 }
 
 .kicker {
@@ -108,7 +127,7 @@ body {
 .navbar-inner {
     max-width: 1320px;
     margin: 0 auto;
-    padding: 14px 24px 0;
+    padding: 12px 24px 0;
 }
 
 .navbar-top {
@@ -116,8 +135,8 @@ body {
     flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
-    gap: 16px;
-    padding-bottom: 14px;
+    gap: 12px 16px;
+    padding-bottom: 12px;
 }
 
 .brand {
@@ -149,9 +168,9 @@ body {
 }
 
 .brand h1 {
-    font-family: Georgia, serif;
-    font-size: 1.35rem;
-    font-weight: 500;
+    font-family: var(--cms-font-heading);
+    font-size: calc(1.38rem * var(--cms-title-scale));
+    font-weight: 600;
     line-height: 1.15;
 }
 
@@ -159,7 +178,7 @@ body {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
 }
 
 .map-selector-group {
@@ -179,14 +198,15 @@ body {
     border: 1px solid var(--border);
     border-radius: 8px;
     padding: 6px 10px;
-    font-size: 0.86rem;
+    font-size: 0.85rem;
     font-weight: 600;
-    min-width: 210px;
+    min-width: 200px;
     cursor: pointer;
 }
 
 .global-actions {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 8px;
 }
@@ -196,14 +216,20 @@ body {
     flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
-    gap: 12px;
+    gap: 8px 12px;
     border-top: 1px solid var(--border);
 }
 
 .top-tabs {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
     gap: 4px;
+}
+
+.top-tabs::-webkit-scrollbar {
+    display: none;
 }
 
 .tab-btn {
@@ -211,9 +237,10 @@ body {
     background: transparent;
     border: none;
     color: var(--text-secondary);
-    padding: 12px 16px;
-    font-size: 0.88rem;
+    padding: 11px 14px;
+    font-size: 0.86rem;
     font-weight: 600;
+    white-space: nowrap;
     cursor: pointer;
     transition: color 0.16s ease;
 }
@@ -238,7 +265,7 @@ body {
 }
 
 .active-map-meta {
-    font-size: 0.8rem;
+    font-size: 0.78rem;
     color: var(--text-secondary);
     padding: 6px 0;
 }
@@ -249,7 +276,7 @@ body {
 .container {
     max-width: 1320px;
     margin: 0 auto;
-    padding: 24px 24px 48px;
+    padding: 22px 24px 54px;
 }
 
 .dashboard-grid {
@@ -287,7 +314,7 @@ body {
     background: var(--bg-card);
     border: 1px solid var(--border);
     border-radius: 16px;
-    padding: 22px;
+    padding: 20px 22px;
     box-shadow: var(--shadow-card);
     display: flex;
     flex-direction: column;
@@ -312,7 +339,7 @@ body {
    ========================================================================== */
 .chapter-banner {
     width: 100%;
-    max-height: 220px;
+    max-height: 230px;
     object-fit: cover;
     border-radius: 12px;
     border: 1px solid var(--border-strong);
@@ -338,7 +365,7 @@ body {
 }
 
 /* ==========================================================================
-   COMPONENTES INTERNOS
+   COMPONENTES INTERNOS & CARTÕES INTERATIVOS (CANOPY-STYLE)
    ========================================================================== */
 .angles-grid {
     display: grid;
@@ -355,13 +382,36 @@ body {
 
 .angle-box strong {
     display: block;
-    font-size: 0.96rem;
+    font-size: 0.95rem;
     margin-top: 4px;
+}
+
+.canopy-deck-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 10px;
+}
+
+.canopy-deck-card {
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 14px;
+    text-align: left;
+    color: var(--text-primary);
+    cursor: pointer;
+    transition: border-color 0.16s ease, transform 0.14s ease, background 0.16s ease;
+}
+
+.canopy-deck-card:hover {
+    border-color: var(--accent);
+    background: var(--bg-hover);
+    transform: translateY(-1px);
 }
 
 .life-areas-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
     gap: 10px;
     margin-top: 10px;
 }
@@ -384,13 +434,13 @@ body {
 .data-table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 0.86rem;
+    font-size: 0.85rem;
 }
 
 .data-table th,
 .data-table td {
     text-align: left;
-    padding: 10px 12px;
+    padding: 9px 11px;
     border-bottom: 1px solid var(--border);
 }
 
@@ -413,7 +463,16 @@ body {
     gap: 10px;
     padding: 9px 10px;
     border-bottom: 1px solid var(--border);
-    font-size: 0.87rem;
+    font-size: 0.86rem;
+}
+
+.aspect-row.clickable {
+    cursor: pointer;
+    border-radius: 8px;
+}
+
+.aspect-row.clickable:hover {
+    background: var(--bg-hover);
 }
 
 .aspect-row:last-child {
@@ -444,8 +503,8 @@ body {
 }
 
 .stat-hero {
-    font-family: Georgia, serif;
-    font-size: 1.75rem;
+    font-family: var(--cms-font-heading);
+    font-size: calc(1.7rem * var(--cms-title-scale));
     font-weight: 500;
     line-height: 1.2;
 }
@@ -453,7 +512,7 @@ body {
 .divider {
     border: none;
     border-top: 1px solid var(--border);
-    margin: 16px 0;
+    margin: 14px 0;
 }
 
 .interp-list {
@@ -469,7 +528,7 @@ body {
     border-left: 3px solid var(--accent);
     border-radius: 10px;
     padding: 11px 14px;
-    font-size: 0.87rem;
+    font-size: 0.86rem;
 }
 
 .interp-item p {
@@ -579,12 +638,12 @@ body {
 }
 
 /* ==========================================================================
-   BOTÕES & FORMULÁRIOS
+   BOTÕES, FORMULÁRIOS & MODAIS
    ========================================================================== */
 .btn {
     border-radius: 9px;
     padding: 9px 14px;
-    font-size: 0.85rem;
+    font-size: 0.84rem;
     font-weight: 600;
     cursor: pointer;
     border: 1px solid transparent;
@@ -597,7 +656,7 @@ body {
 
 .btn-sm {
     padding: 6px 11px;
-    font-size: 0.8rem;
+    font-size: 0.79rem;
 }
 
 .btn-primary {
@@ -657,7 +716,7 @@ body {
     border: 1px solid var(--border);
     border-radius: 9px;
     padding: 9px 12px;
-    font-size: 0.88rem;
+    font-size: 0.87rem;
 }
 
 .field input[type="checkbox"],
@@ -668,13 +727,10 @@ body {
     cursor: pointer;
 }
 
-/* ==========================================================================
-   MODAIS
-   ========================================================================== */
 .modal-backdrop {
     position: fixed;
     inset: 0;
-    background: rgba(5, 7, 12, 0.72);
+    background: rgba(5, 7, 12, 0.74);
     backdrop-filter: blur(4px);
     display: grid;
     place-items: center;
@@ -701,7 +757,7 @@ body {
 }
 
 .modal-lg {
-    max-width: 780px;
+    max-width: 820px;
     max-height: 88vh;
     overflow-y: auto;
 }
@@ -717,8 +773,8 @@ body {
     background: var(--bg-elevated);
     border: 1px solid var(--border);
     border-radius: 50%;
-    width: 30px;
-    height: 30px;
+    width: 32px;
+    height: 32px;
     color: var(--text-secondary);
     font-size: 1.2rem;
     cursor: pointer;
@@ -736,8 +792,7 @@ body {
     align-items: center;
     gap: 8px;
     color: var(--text-primary);
-    font-weight: 400;
-    font-size: 0.88rem;
+    font-size: 0.87rem;
     cursor: pointer;
 }
 
@@ -749,40 +804,7 @@ body {
 }
 
 /* ==========================================================================
-   RESPONSIVIDADE
-   ========================================================================== */
-@media (max-width: 980px) {
-
-    .col-4,
-    .col-5,
-    .col-6,
-    .col-7,
-    .col-8 {
-        grid-column: span 12;
-    }
-
-    .navbar-inner,
-    .container {
-        padding-inline: 16px;
-    }
-}
-
-@media (max-width: 600px) {
-    .form-grid {
-        grid-template-columns: 1fr;
-    }
-
-    .map-select {
-        min-width: 160px;
-    }
-
-    .mansion-media {
-        flex-direction: column;
-    }
-}
-
-/* ==========================================================================
-   BLOCOS VISUAIS DO DOCUMENTO (TEMPERAMENTO/ASPECTOS, TRÍADE, QUALIDADES)
+   BLOCOS DO DOCUMENTO NATAL & SUMÁRIO RETRÁTIL
    ========================================================================== */
 .doc-sheet {
     grid-column: span 12;
@@ -798,8 +820,9 @@ body {
     background: var(--bg-card);
     border: 1px solid var(--border);
     border-radius: 16px;
-    padding: 26px 28px;
+    padding: 24px 28px;
     box-shadow: var(--shadow-card);
+    scroll-margin-top: 175px;
 }
 
 .visao-twin-grid {
@@ -810,11 +833,34 @@ body {
     break-inside: avoid;
 }
 
-.visao-box {
+.visao-box,
+.triad-box {
     border: 1px solid var(--border-strong);
     border-radius: 12px;
-    padding: 14px 16px;
+    padding: 15px 18px;
     background: transparent;
+}
+
+.triad-box {
+    margin-top: 14px;
+}
+
+.triad-item {
+    margin-top: 12px;
+}
+
+.triad-item h4 {
+    font-family: var(--cms-font-heading);
+    font-size: 0.95rem;
+    color: var(--text-primary);
+    margin-bottom: 4px;
+}
+
+.triad-item p {
+    font-size: 0.85rem;
+    line-height: 1.56;
+    color: var(--text-secondary);
+    text-align: justify;
 }
 
 .compact-aspects-grid {
@@ -834,39 +880,11 @@ body {
     border-bottom: 1px solid var(--border);
 }
 
-.triad-box {
-    border: 1px solid var(--border-strong);
-    border-radius: 12px;
-    padding: 16px 20px;
-    margin-top: 14px;
-    background: transparent;
-    break-inside: avoid;
-}
-
-.triad-item {
-    margin-top: 12px;
-}
-
-.triad-item h4 {
-    font-family: Georgia, serif;
-    font-size: 0.96rem;
-    letter-spacing: 0.02em;
-    color: var(--text-primary);
-    margin-bottom: 4px;
-}
-
-.triad-item p {
-    font-size: 0.85rem;
-    line-height: 1.56;
-    color: var(--text-secondary);
-    text-align: justify;
-}
-
 .qe-heading {
-    font-family: Georgia, serif;
-    font-size: 1.05rem;
+    font-family: var(--cms-font-heading);
+    font-size: calc(1.04rem * var(--cms-title-scale));
     color: var(--text-primary);
-    margin: 8px 0 6px;
+    margin: 10px 0 6px;
 }
 
 .qe-grid-3 {
@@ -907,87 +925,21 @@ body {
     border-left: 3px solid var(--accent);
     padding: 6px 0 6px 12px;
     margin: 6px 0 12px;
-    font-size: 0.84rem;
+    font-size: 0.85rem;
     line-height: 1.55;
     color: var(--text-secondary);
-}
-
-@media (max-width: 820px) {
-    .visao-twin-grid,
-    .qe-grid-3,
-    .qe-grid-2,
-    .compact-aspects-grid {
-        grid-template-columns: 1fr;
-    }
-}
-
-/* ==========================================================================
-   MODO EDITOR CMS & SUMÁRIO RETRÁTIL
-   ========================================================================== */
-.editor-banner {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: center;
-    gap: 10px 16px;
-    padding: 8px 14px;
-    margin-top: 8px;
-    border-radius: 10px;
-    background: var(--accent-soft);
-    border: 1px dashed var(--accent);
-}
-
-.editor-banner.hidden {
-    display: none !important;
-}
-
-.editor-banner-info {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-    font-size: 0.81rem;
-    flex: 1 1 320px;
-}
-
-.editor-banner-actions {
-    display: flex;
-    flex-wrap: nowrap;
-    align-items: center;
-    gap: 8px;
-    flex-shrink: 0;
-}
-
-.cms-editing [contenteditable="true"] {
-    outline: 1px dashed var(--accent);
-    outline-offset: 2px;
-    border-radius: 4px;
-    cursor: text;
-}
-
-.cms-editing img.chapter-banner,
-.cms-editing img.mansion-img,
-.cms-editing img.cover-art {
-    cursor: pointer;
-    outline: 2px dashed var(--accent);
-    outline-offset: 3px;
-}
-
-/* Sumário retrátil na aba Mapa Natal */
-.doc-section {
-    scroll-margin-top: 155px;
 }
 
 .toc-panel {
     background: var(--bg-elevated);
     border: 1px solid var(--border-strong);
     border-radius: 12px;
-    padding: 14px 18px;
+    padding: 16px 20px;
 }
 
 .toc-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
     gap: 6px 14px;
     margin-top: 10px;
 }
@@ -996,7 +948,7 @@ body {
     display: flex;
     align-items: baseline;
     gap: 8px;
-    padding: 5px 8px;
+    padding: 6px 9px;
     border-radius: 7px;
     text-decoration: none;
     color: var(--text-primary);
@@ -1010,60 +962,162 @@ body {
 }
 
 .toc-link .toc-num {
-    font-size: 0.75rem;
+    font-size: 0.74rem;
     font-weight: 700;
     color: var(--accent-strong);
-    min-width: 20px;
+    min-width: 22px;
 }
 
-:root {
-    --cms-font-heading: 'Cinzel', Georgia, serif;
-    --cms-font-body: 'Lora', Georgia, serif;
-    --cms-title-scale: 1;
-    --cms-base-size: 16px;
+/* ==========================================================================
+   MODO EDITOR UNIFICADO (TEXTOS, FONTES, TAMANHOS E IMAGENS)
+   ========================================================================== */
+.editor-banner {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 14px;
+    margin: 8px 0 10px;
+    border-radius: 10px;
+    background: var(--accent-soft);
+    border: 1px dashed var(--accent);
 }
 
-body {
-    font-family: var(--cms-font-body);
-    font-size: var(--cms-base-size);
+.editor-banner.hidden {
+    display: none !important;
 }
 
-h1, .brand-text h1 {
-    font-family: var(--cms-font-heading);
-    font-size: calc(1.9rem * var(--cms-title-scale));
+.editor-banner-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px 14px;
 }
 
-h2 {
-    font-family: var(--cms-font-heading);
-    font-size: calc(1.5rem * var(--cms-title-scale));
+.editor-banner-info {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.8rem;
 }
 
-h3 {
-    font-family: var(--cms-font-heading);
-    font-size: calc(1.2rem * var(--cms-title-scale));
+.editor-banner-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
 }
 
-/* Destaque visual nas imagens quando o Modo Editor está ativo */
-body.editor-ativo img {
-    cursor: pointer !important;
-    outline: 2px dashed #c9a24b;
-    outline-offset: 3px;
-    transition: transform 0.15s ease, filter 0.15s ease;
+.editor-tools-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+    font-size: 0.78rem;
 }
 
-body.editor-ativo img:hover {
-    filter: brightness(1.08);
-    transform: scale(1.01);
+.editor-tool-group {
+    display: flex;
+    align-items: center;
+    gap: 4px;
 }
 
-/* Destaque sutil nos textos editáveis */
-body.editor-ativo [contenteditable="true"] {
-    outline: 1px dashed rgba(201, 162, 75, 0.45);
+.editor-control {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--text-primary);
+    font-weight: 600;
+}
+
+.editor-control select {
+    background: var(--bg-elevated);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 7px;
+    font-size: 0.78rem;
+}
+
+.editor-control input[type="range"] {
+    width: 74px;
+    accent-color: var(--accent);
+}
+
+body.cms-editing [contenteditable="true"] {
+    outline: 1px dashed rgba(229, 169, 60, 0.55);
+    outline-offset: 2px;
     border-radius: 4px;
-    padding: 2px 4px;
+    cursor: text;
 }
 
-body.editor-ativo [contenteditable="true"]:focus {
-    outline: 1px solid #c9a24b;
-    background: rgba(201, 162, 75, 0.06);
+body.cms-editing [contenteditable="true"]:focus {
+    outline: 1.5px solid var(--accent);
+    background: rgba(229, 169, 60, 0.08);
+}
+
+body.cms-editing img {
+    cursor: pointer !important;
+    outline: 2px dashed var(--accent);
+    outline-offset: 3px;
+    transition: filter 0.15s ease;
+}
+
+body.cms-editing img:hover {
+    filter: brightness(1.1);
+}
+
+/* ==========================================================================
+   RESPONSIVIDADE
+   ========================================================================== */
+@media (max-width: 980px) {
+
+    .col-4,
+    .col-5,
+    .col-6,
+    .col-7,
+    .col-8 {
+        grid-column: span 12;
+    }
+
+    .navbar-inner,
+    .container {
+        padding-inline: 16px;
+    }
+}
+
+@media (max-width: 820px) {
+
+    .visao-twin-grid,
+    .qe-grid-3,
+    .qe-grid-2,
+    .compact-aspects-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .doc-section {
+        padding: 18px 16px;
+    }
+}
+
+@media (max-width: 600px) {
+    .form-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .map-select {
+        min-width: 150px;
+        flex: 1;
+    }
+
+    .mansion-media {
+        flex-direction: column;
+    }
+
+    .navbar-top {
+        gap: 10px;
+    }
 }

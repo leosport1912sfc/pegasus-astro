@@ -7,10 +7,18 @@ function norm360(deg) {
     return ((deg % 360) + 360) % 360;
 }
 
+function signedDiff(a, b) {
+    let d = norm360(a) - norm360(b);
+    if (d > 180) d -= 360;
+    if (d < -180) d += 360;
+    return d;
+}
+
 function toUtcDate(dataStr, horaStr, fusoStr = "-03:00") {
     const hora = horaStr && horaStr.trim() ? horaStr.trim() : "12:00:00";
     const horaCompleta = hora.length === 5 ? `${hora}:00` : hora;
-    return new Date(`${dataStr}T${horaCompleta}${fusoStr}`);
+    const fuso = fusoStr && /^[+-]\d{2}:\d{2}$/.test(fusoStr) ? fusoStr : "-03:00";
+    return new Date(`${dataStr}T${horaCompleta}${fuso}`);
 }
 
 function getPlanetLon(body, time) {
@@ -59,8 +67,43 @@ function calcAngles(time, lat, lon) {
         mc,
         dsc: norm360(asc + 180),
         ic: norm360(mc + 180),
-        vertex
+        vertex,
+        antivertex: norm360(vertex + 180),
+        lst
     };
+}
+
+/**
+ * Encontra o instante exato (precisão de ~3s) em que o ASC ou MC cruza targetLon
+ * dentro de uma janela de 24h a partir de startMs.
+ */
+function findExactAngleCrossing(targetLon, startMs, lat, lon, angleKey = "asc") {
+    const stepMs = 3600 * 1000; // 1h
+    const evalDiff = (ms) => {
+        const ang = calcAngles(Astronomy.MakeTime(new Date(ms)), lat, lon);
+        return signedDiff(ang[angleKey], targetLon);
+    };
+
+    let prevMs = startMs;
+    let prevD = evalDiff(prevMs);
+
+    for (let i = 1; i <= 24; i++) {
+        const curMs = startMs + i * stepMs;
+        const curD = evalDiff(curMs);
+        if (prevD <= 0 && curD >= 0 && Math.abs(prevD) < 90 && Math.abs(curD) < 90) {
+            let lo = prevMs;
+            let hi = curMs;
+            for (let it = 0; it < 11; it++) {
+                const mid = (lo + hi) / 2;
+                if (evalDiff(mid) < 0) lo = mid;
+                else hi = mid;
+            }
+            return new Date((lo + hi) / 2);
+        }
+        prevMs = curMs;
+        prevD = curD;
+    }
+    return null;
 }
 
 function calcMeanNodes(date) {
@@ -149,4 +192,15 @@ function calculateChartPositions(mapa) {
     };
 }
 
-module.exports = { calculateChartPositions, norm360 };
+module.exports = {
+    calculateChartPositions,
+    norm360,
+    signedDiff,
+    toUtcDate,
+    getPlanetLon,
+    getPlanetSpeed,
+    calcAngles,
+    calcMeanNodes,
+    isDiurnalChart,
+    findExactAngleCrossing
+};
