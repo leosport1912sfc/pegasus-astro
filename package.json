@@ -1,0 +1,15 @@
+{
+  "name": "pegasus-astro",
+  "version": "1.0.0",
+  "description": "Aplicação Web de Astrologia Árabe e Medieval",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "dependencies": {
+    "astronomy-engine": "^2.1.19",
+    "express": "^4.21.2",
+    "multer": "^2.5.0"
+  }
+}

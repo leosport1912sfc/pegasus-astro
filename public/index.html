@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="/enif.ico" type="image/x-icon" />
+    <title>Pégasus — Astrologia Árabe &amp; Medieval</title>
+    <link rel="stylesheet" href="/css/styles.css" />
+    <!-- Fontes disponíveis no Modo Editor -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Cormorant+Garamond:ital,wght@0,500;0,700;1,500&family=EB+Garamond:ital,wght@0,400;0,600;1,400&family=Inter:wght@400;500;600;700&family=Lora:ital,wght@0,400;0,600;1,400&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap"
+        rel="stylesheet">
+</head>
+
+<body>
+    <div class="app-wrapper">
+        <header class="navbar">
+            <div class="navbar-inner">
+                <div class="navbar-top">
+                    <button type="button" class="brand brand-btn" id="btn-scroll-top" title="Voltar ao topo">
+                        <img src="/enif.png" alt="Logo Pégasus – Enif" class="brand-logo" data-cms-img="brand_logo" />
+                        <div class="brand-text">
+                            <span class="kicker" data-cms-global="brand_kicker">ASTROLOGIA ÁRABE &amp; MEDIEVAL</span>
+                            <h1 data-cms-global="brand_title">Pégasus</h1>
+                        </div>
+                    </button>
+
+                    <div class="map-toolbar">
+                        <div class="map-selector-group">
+                            <label for="select-mapa-ativo" class="sr-only">Mapa Natal Ativo</label>
+                            <select id="select-mapa-ativo" class="map-select"></select>
+                            <button type="button" class="btn btn-primary btn-sm" id="btn-novo-mapa">+ Novo</button>
+                            <button type="button" class="btn btn-ghost btn-sm" id="btn-editar-mapa">Editar</button>
+                            <button type="button" class="btn btn-danger-ghost btn-sm"
+                                id="btn-excluir-mapa">Excluir</button>
+                        </div>
+
+                        <div class="global-actions">
+                            <button type="button" class="btn btn-ghost btn-sm" id="btn-toggle-editor">✎ Modo
+                                Editor</button>
+                            <button type="button" class="btn btn-ghost btn-sm" id="btn-toggle-theme">Tema Claro</button>
+                            <button type="button" class="btn btn-primary btn-sm" id="btn-abrir-pdf"
+                                data-cms-global="btn_pdf">Exportar PDF</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="navbar-bottom">
+                    <nav class="top-tabs" id="top-tabs" aria-label="Seções principais">
+                        <button type="button" class="tab-btn active" data-tab="natal" data-cms-global="tab_natal">Mapa
+                            Natal Completo</button>
+                        <button type="button" class="tab-btn" data-tab="hoje" data-cms-global="tab_hoje">Céu de Hoje
+                            &amp; Trânsitos</button>
+                        <button type="button" class="tab-btn" data-tab="eleicoes"
+                            data-cms-global="tab_eleicoes">Eleições Astrológicas</button>
+                        <button type="button" class="tab-btn" data-tab="previsoes"
+                            data-cms-global="tab_previsoes">Previsões Astrológicas</button>
+                        <button type="button" class="tab-btn" data-tab="talismas"
+                            data-cms-global="tab_talismas">Talismãs</button>
+                    </nav>
+                    <div class="active-map-meta" id="active-map-meta"></div>
+                </div>
+
+                <!-- Barra do Modo Editor (exibida apenas quando ativada) -->
+                <!-- Barra do Modo Editor -->
+                <div class="editor-banner hidden" id="editor-banner">
+                    <div class="editor-banner-info">
+                        <span><strong>✎ Modo Editor Ativo:</strong> clique em qualquer menu, título, subtítulo, coluna,
+                            texto ou imagem.</span>
+                        <span id="editor-save-status" class="pill pill-ok">Sincronizado com db/cms.json</span>
+                    </div>
+                    <div class="editor-banner-actions">
+                        <button type="button" class="btn btn-sm btn-ghost" id="btn-reset-cms-mapa">↺ Restaurar
+                            Mapa</button>
+                        <button type="button" class="btn btn-sm btn-danger-ghost" id="btn-reset-cms-global">↺ Restaurar
+                            Menus</button>
+                        <button type="button" class="btn btn-sm btn-primary" id="btn-sair-editor">✓ Concluir</button>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <main class="container">
+            <div class="dashboard-grid" id="main-content"></div>
+        </main>
+    </div>
+
+    <!-- Modal: Criar / Editar Mapa Natal -->
+    <div class="modal-backdrop hidden" id="modal-mapa">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h2 class="serif-title" id="modal-mapa-titulo">Novo Mapa Natal</h2>
+                <button type="button" class="btn-close" data-close="modal-mapa">&times;</button>
+            </div>
+            <form id="form-mapa" class="form-grid">
+                <input type="hidden" id="campo-id" />
+
+                <div class="field field-full">
+                    <label for="campo-nome">Nome</label>
+                    <input type="text" id="campo-nome" required placeholder="Ex.: Leonardo Igor" />
+                </div>
+
+                <div class="field">
+                    <label for="campo-sexo">Sexo</label>
+                    <select id="campo-sexo">
+                        <option value="nao_informado">Não informado</option>
+                        <option value="masculino">Masculino</option>
+                        <option value="feminino">Feminino</option>
+                    </select>
+                </div>
+
+                <div class="field">
+                    <label for="campo-seita">Seita da Carta</label>
+                    <select id="campo-seita">
+                        <option value="auto">Automática (posição solar)</option>
+                        <option value="diurna">Diurna (Sol acima do horizonte)</option>
+                        <option value="noturna">Noturna (Sol abaixo do horizonte)</option>
+                    </select>
+                </div>
+
+                <div class="field">
+                    <label for="campo-data">Data de Nascimento</label>
+                    <input type="date" id="campo-data" required />
+                </div>
+
+                <div class="field">
+                    <label for="campo-hora">Hora (opcional)</label>
+                    <input type="time" id="campo-hora" step="1" />
+                </div>
+
+                <div class="field field-full">
+                    <label for="campo-cidade">Cidade</label>
+                    <input type="text" id="campo-cidade" required placeholder="Belo Horizonte, MG, Brasil" />
+                </div>
+
+                <div class="field">
+                    <label for="campo-lat">Latitude</label>
+                    <input type="number" step="0.0001" id="campo-lat" required value="-19.9167" />
+                </div>
+
+                <div class="field">
+                    <label for="campo-lng">Longitude</label>
+                    <input type="number" step="0.0001" id="campo-lng" required value="-43.9345" />
+                </div>
+
+                <div class="field field-full">
+                    <label for="campo-fuso">Fuso Horário (UTC)</label>
+                    <select id="campo-fuso">
+                        <option value="-05:00">UTC-05:00 (Acre / ACT · Lima / Bogotá)</option>
+                        <option value="-04:00">UTC-04:00 (Amazonas / AMT · Cuiabá · Santiago)</option>
+                        <option value="-03:00" selected>UTC-03:00 (Brasília / BRT · São Paulo · BH · Buenos Aires)
+                        </option>
+                        <option value="-02:00">UTC-02:00 (Fernando de Noronha / FNT)</option>
+                        <option value="+00:00">UTC+00:00 (Londres / GMT / Lisboa)</option>
+                        <option value="+01:00">UTC+01:00 (Madri / Paris / Berlim / Roma)</option>
+                        <option value="+02:00">UTC+02:00 (Cairo / Atenas / Jerusalém)</option>
+                        <option value="+03:00">UTC+03:00 (Riad / Bagdá / Istambul)</option>
+                        <option value="+03:30">UTC+03:30 (Teerã / IRST)</option>
+                        <option value="+04:00">UTC+04:00 (Dubai / Baku)</option>
+                        <option value="+05:30">UTC+05:30 (Nova Délhi / IST)</option>
+                        <option value="+08:00">UTC+08:00 (Pequim / Singapura)</option>
+                        <option value="+09:00">UTC+09:00 (Tóquio / Seul)</option>
+                    </select>
+                </div>
+
+                <div class="field field-full">
+                    <label for="campo-notas">Observações</label>
+                    <textarea id="campo-notas" rows="2"
+                        placeholder="Retificação, fonte da hora, anotações..."></textarea>
+                </div>
+
+                <div class="modal-footer field-full">
+                    <button type="button" class="btn btn-ghost" data-close="modal-mapa">Cancelar</button>
+                    <button type="submit" class="btn btn-primary">Salvar Mapa</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Exportar PDF -->
+    <div class="modal-backdrop hidden" id="modal-pdf">
+        <div class="modal-box modal-sm">
+            <div class="modal-header">
+                <h2 class="serif-title">Exportar Relatório em PDF</h2>
+                <button type="button" class="btn-close" data-close="modal-pdf">&times;</button>
+            </div>
+            <div class="form-grid">
+                <div class="field field-full">
+                    <label for="pdf-theme">Tema do arquivo gerado</label>
+                    <select id="pdf-theme">
+                        <option value="light">Tema Claro estrelado (ideal para impressão)</option>
+                        <option value="dark">Tema Escuro estrelado (dourado e grafite)</option>
+                    </select>
+                </div>
+                <div class="field field-full">
+                    <label>Seções incluídas</label>
+                    <div class="checks">
+                        <label><input type="checkbox" value="resumo" checked /> Diagrama de Casas e
+                            Ângulos-Chave</label>
+                        <label><input type="checkbox" value="dignidades" checked /> Dignidades, Almuten e
+                            Temperamento</label>
+                        <label><input type="checkbox" value="partes" checked /> Partes Arábigas e Duodécimas</label>
+                        <label><input type="checkbox" value="interpretacoes" checked /> Interpretações Clássicas</label>
+                    </div>
+                </div>
+                <div class="modal-footer field-full">
+                    <button type="button" class="btn btn-ghost" data-close="modal-pdf">Cancelar</button>
+                    <button type="button" class="btn btn-primary" id="btn-gerar-pdf">Abrir PDF</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Detalhes Completos da Eleição -->
+    <div class="modal-backdrop hidden" id="modal-eleicao-detalhe">
+        <div class="modal-box modal-lg">
+            <div class="modal-header">
+                <div>
+                    <span class="kicker" id="det-kicker">DETALHES DA ELEIÇÃO</span>
+                    <h2 class="serif-title" id="det-titulo">Eleição Astrológica</h2>
+                </div>
+                <button type="button" class="btn-close" data-close="modal-eleicao-detalhe">&times;</button>
+            </div>
+            <div id="det-body"></div>
+        </div>
+    </div>
+
+    <script src="/js/chart-wheel.js"></script>
+    <script src="/js/main.js"></script>
+    <script src="/js/cms-editor.js"></script>
+</body>
+
+</html>

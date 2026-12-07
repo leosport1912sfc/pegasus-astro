@@ -1,0 +1,17 @@
+[
+  {
+    "id": "7dd06518-09ca-4a47-81c1-11d6dfcf5c1d",
+    "nome": "Leonardo Igor",
+    "dataNascimento": "1995-03-08",
+    "horaNascimento": "09:15:01",
+    "cidade": "Belo Horizonte, MG, Brasil",
+    "latitude": -19.9167,
+    "longitude": -43.9345,
+    "fusoHorario": "-03:00",
+    "notas": "Zodíaco Tropical · Casas de Signo Inteiro",
+    "criadoEm": "2026-12-06T16:53:41.047Z",
+    "atualizadoEm": "2026-12-07T08:03:38.647Z",
+    "sexo": "masculino",
+    "seitaModo": "auto"
+  }
+]

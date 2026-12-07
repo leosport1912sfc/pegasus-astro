@@ -1,0 +1,31 @@
+{
+  "styles": {
+    "fontHeading": "'Cinzel', Georgia, serif",
+    "fontBody": "'Lora', Georgia, serif",
+    "titleScale": "1",
+    "baseSize": "16px"
+  },
+  "images": {},
+  "htmlBlocks": {
+    "brand_kicker": "ASTROLOGIA ÁRABE &amp; MEDIEVAL",
+    "brand_title": "Pégasus",
+    "btn_pdf": "Exportar PDF",
+    "tab_natal": "Mapa\n                            Natal Completo",
+    "tab_hoje": "Céu de Hoje\n                            &amp; Trânsitos",
+    "tab_eleicoes": "Eleições Astrológicas",
+    "tab_previsoes": "Previsões Astrológicas",
+    "tab_talismas": "Talismãs",
+    "title_intro": "Introdução ao Mapa Natal por Pégasus",
+    "title_visao": "Mapa Natal: Visão do Céu no Nascimento",
+    "title_cap1": "Capítulo 1: Pilares Estruturais e Escopo Geral do Mapa",
+    "title_cap2": "Capítulo 2: Sol, Lua e Ascendente",
+    "title_cap3": "Capítulo 3: Mercúrio, Vênus e Marte",
+    "title_cap4": "Capítulo 4: Júpiter, Saturno e Nodos Lunares",
+    "title_cap5": "Capítulo 5: As 12 Casas, Estrelas Fixas e Partes Árabes",
+    "title_cap6": "Capítulo 6: Aspectos, Recepção e Contraste de Naturezas",
+    "title_cap7": "Capítulo 7: Relacionamentos, Carreira e Raízes",
+    "title_cap8": "Capítulo 8: Corpo Físico e Saúde",
+    "title_cap9": "Capítulo 9: Mansão Lunar, Daemons e Duodécimas",
+    "title_cap12": "Capítulo 12: Conclusão e Reflexões Finais"
+  }
+}

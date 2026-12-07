@@ -1,0 +1,66 @@
+const fs = require("fs");
+const path = require("path");
+
+const CMS_PATH = path.join(__dirname, "cms.json");
+
+const DEFAULT_CMS = {
+    global: {},
+    mapas: {}
+};
+
+function ensureCmsFile() {
+    if (!fs.existsSync(CMS_PATH)) {
+        fs.writeFileSync(CMS_PATH, JSON.stringify(DEFAULT_CMS, null, 2), "utf8");
+    }
+}
+
+function getCms() {
+    ensureCmsFile();
+    try {
+        const raw = fs.readFileSync(CMS_PATH, "utf8");
+        const parsed = JSON.parse(raw);
+        return {
+            global: parsed.global && typeof parsed.global === "object" ? parsed.global : {},
+            mapas: parsed.mapas && typeof parsed.mapas === "object" ? parsed.mapas : {}
+        };
+    } catch (_) {
+        return { global: {}, mapas: {} };
+    }
+}
+
+function saveCms(data) {
+    const current = getCms();
+    const next = {
+        global: { ...current.global, ...(data.global || {}) },
+        mapas: { ...current.mapas }
+    };
+
+    if (data.mapas && typeof data.mapas === "object") {
+        for (const [mapId, mapPatch] of Object.entries(data.mapas)) {
+            const prevMap = next.mapas[mapId] || { texts: {}, images: {} };
+            next.mapas[mapId] = {
+                texts: { ...(prevMap.texts || {}), ...(mapPatch.texts || {}) },
+                images: { ...(prevMap.images || {}), ...(mapPatch.images || {}) }
+            };
+        }
+    }
+
+    fs.writeFileSync(CMS_PATH, JSON.stringify(next, null, 2), "utf8");
+    return next;
+}
+
+function resetCms(scope = "all", mapId = null) {
+    const current = getCms();
+    if (scope === "global") {
+        current.global = {};
+    } else if (scope === "mapa" && mapId) {
+        delete current.mapas[mapId];
+    } else {
+        current.global = {};
+        current.mapas = {};
+    }
+    fs.writeFileSync(CMS_PATH, JSON.stringify(current, null, 2), "utf8");
+    return current;
+}
+
+module.exports = { getCms, saveCms, resetCms };

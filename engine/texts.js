@@ -1,0 +1,835 @@
+const { norm360 } = require("./ephemeris");
+const { findFixedStarConjunctions } = require("./fixed-stars");
+const { getLunarMansionByNumber } = require("./lunar-mansions");
+const {
+    EROS_IN_SIGNS,
+    MARRIAGE_IN_SIGNS,
+    getFortuneSignDelineation,
+    getPlanetHouseDelineation
+} = require("./delineations");
+const {
+    calculateFirdaria,
+    calculateProfections,
+    calculateSolarReturn,
+    calculatePlanetaryReturns
+} = require("./predictive");
+const {
+    CLASSICAL_CONSTELLATIONS,
+    getDecanByLon
+} = require("./classical-catalogs");
+
+const SIGN_GLYPHS = ["♈︎", "♉︎", "♊︎", "♋︎", "♌︎", "♍︎", "♎︎", "♏︎", "♐︎", "♑︎", "♒︎", "♓︎"];
+
+const SIGNS_META = [
+    { nome: "Áries", arabe: "al-Ḥamal", elemento: "Fogo", qualidade: "Cardeal", regente: "Marte", categoriaFisica: "animal (quadrúpede)", resumo: "iniciativa pronta, franqueza, coragem executiva e impulso direto", corpo: "cabeça, rosto, semblante expressivo e vitalidade muscular", saude: "Governa a cabeça, os olhos e o vigor imediato; convém moderar a pressa, o excesso de calor e a tensão nervosa." },
+    { nome: "Touro", arabe: "al-Thawr", elemento: "Terra", qualidade: "Fixo", regente: "Vênus", categoriaFisica: "animal (quadrúpede e robusto)", resumo: "constância, prudência prática, senso estético e construção de obras duradouras", corpo: "pescoço, garganta, ombros firmes e constituição sólida e resistente", saude: "Governa o pescoço, a garganta, a tireoide e a região cervical; pede proteção contra o frio e movimento físico regular." },
+    { nome: "Gêmeos", arabe: "al-Jawzāʾ", elemento: "Ar", qualidade: "Mutável", regente: "Mercúrio", categoriaFisica: "humano (esguio e ágil)", resumo: "agilidade mental, estudo, diálogo articulado e destreza nas trocas", corpo: "braços, mãos, pulmões, gestos vivos e porte ágil", saude: "Governa os ombros, braços, mãos e vias respiratórias; pede pausas conscientes para descansar o sistema nervoso." },
+    { nome: "Câncer", arabe: "al-Saraṭān", elemento: "Água", qualidade: "Cardeal", regente: "Lua", categoriaFisica: "mudo/aquático (receptivo)", resumo: "zelo protetor, memória longa, intuição sensível e apego às raízes", corpo: "peito, estômago, feições acolhedoras e semblante receptivo", saude: "Governa o peito, o estômago e a digestão; refeições leves e ambiente doméstico sereno preservam o equilíbrio." },
+    { nome: "Leão", arabe: "al-Asad", elemento: "Fogo", qualidade: "Fixo", regente: "Sol", categoriaFisica: "animal (quadrúpede e vigoroso)", resumo: "nobreza de ânimo, presença calorosa, lealdade firme e senso de honra", corpo: "coração, coluna dorsal, presença marcante e porte ereto", saude: "Governa o coração, as costas e o calor vital; pede equilíbrio entre esforço, descanso e moderação do desgaste." },
+    { nome: "Virgem", arabe: "al-Sunbula", elemento: "Terra", qualidade: "Mutável", regente: "Mercúrio", categoriaFisica: "humano (proporcionado e discreto)", resumo: "rigor técnico, método, discernimento prático e organização precisa", corpo: "ventre, intestinos, expressão atenta e traços proporcionados", saude: "Governa o sistema digestivo inferior e a rotina orgânica; alimentação ordenada e menos autocrítica favorecem a saúde." },
+    { nome: "Libra", arabe: "al-Mīzān", elemento: "Ar", qualidade: "Cardeal", regente: "Vênus", categoriaFisica: "humano/equilibrado (simétrico)", resumo: "equidade, conciliação diplomática, senso de proporção e apreço pela harmonia", corpo: "rins, região lombar, simetria facial e porte harmonioso", saude: "Governa os rins, a lombar e o equilíbrio hídrico; boa hidratação e alongamento da coluna são essenciais." },
+    { nome: "Escorpião", arabe: "al-ʿAqrab", elemento: "Água", qualidade: "Fixo", regente: "Marte", categoriaFisica: "mudo/aquático (denso e intenso)", resumo: "firmeza inabalável, reserva estratégica, profundidade e capacidade de regeneração", corpo: "órgãos pélvicos, constituição densa e olhar penetrante", saude: "Governa o sistema reprodutor e os processos de eliminação; pede moderação emocional e cuidados preventivos." },
+    { nome: "Sagitário", arabe: "al-Qaws", elemento: "Fogo", qualidade: "Mutável", regente: "Júpiter", categoriaFisica: "bicorpóreo (1ª metade humana, 2ª animal)", resumo: "visão ampla, franqueza ética, amor pelo saber superior e busca de horizonte", corpo: "quadris, coxas, estatura vigorosa e expressão franca", saude: "Governa os quadris, as coxas, o nervo ciático e o fígado; caminhadas e moderação à mesa sustentam o vigor." },
+    { nome: "Capricórnio", arabe: "al-Jady", elemento: "Terra", qualidade: "Cardeal", regente: "Saturno", categoriaFisica: "animal (seco e resistente)", resumo: "sobriedade, disciplina paciente, senso de dever e governo estruturado", corpo: "joelhos, ossos, pele firme e porte sóbrio e resistente", saude: "Governa os joelhos, ossos, dentes e articulações; calor moderado, boa postura e descanso regular evitam rigidez." },
+    { nome: "Aquário", arabe: "al-Dalw", elemento: "Ar", qualidade: "Fixo", regente: "Saturno", categoriaFisica: "humano (longilíneo e reflexivo)", resumo: "razão independente, constância nos princípios, visão sistêmica e senso coletivo", corpo: "tornozelos, circulação, estatura longilínea e expressão reflexiva", saude: "Governa as pernas, tornozelos e circulação; atividade física regular e boa oxigenação favorecem o bem-estar." },
+    { nome: "Peixes", arabe: "al-Ḥūt", elemento: "Água", qualidade: "Mutável", regente: "Júpiter", categoriaFisica: "mudo/aquático (suave e fluido)", resumo: "empatia, conciliação, imaginação ampla e receptividade espiritual", corpo: "pés, sistema linfático, olhar profundo e semblante sereno", saude: "Governa os pés e a retenção de líquidos; limites claros na rotina e descanso reparador evitam dispersão." }
+];
+
+const EGYPTIAN_TERMS = [
+    [[6, "Júpiter"], [12, "Vênus"], [20, "Mercúrio"], [25, "Marte"], [30, "Saturno"]],
+    [[8, "Vênus"], [14, "Mercúrio"], [22, "Júpiter"], [27, "Saturno"], [30, "Marte"]],
+    [[6, "Mercúrio"], [12, "Júpiter"], [17, "Vênus"], [24, "Marte"], [30, "Saturno"]],
+    [[7, "Marte"], [13, "Vênus"], [19, "Mercúrio"], [26, "Júpiter"], [30, "Saturno"]],
+    [[6, "Júpiter"], [11, "Vênus"], [18, "Saturno"], [24, "Mercúrio"], [30, "Marte"]],
+    [[7, "Mercúrio"], [17, "Vênus"], [21, "Júpiter"], [28, "Marte"], [30, "Saturno"]],
+    [[6, "Saturno"], [14, "Mercúrio"], [21, "Júpiter"], [28, "Vênus"], [30, "Marte"]],
+    [[7, "Marte"], [11, "Vênus"], [19, "Mercúrio"], [24, "Júpiter"], [30, "Saturno"]],
+    [[12, "Júpiter"], [17, "Vênus"], [21, "Mercúrio"], [26, "Saturno"], [30, "Marte"]],
+    [[7, "Mercúrio"], [14, "Júpiter"], [22, "Vênus"], [26, "Saturno"], [30, "Marte"]],
+    [[7, "Mercúrio"], [13, "Vênus"], [20, "Júpiter"], [25, "Marte"], [30, "Saturno"]],
+    [[12, "Vênus"], [16, "Júpiter"], [19, "Mercúrio"], [28, "Marte"], [30, "Saturno"]]
+];
+
+function getEgyptianTermRuler(lon) {
+    const n = norm360(lon);
+    const signIdx = Math.floor(n / 30);
+    const deg = n % 30;
+    const table = EGYPTIAN_TERMS[signIdx] || EGYPTIAN_TERMS[0];
+    for (const [limit, ruler] of table) {
+        if (deg < limit) return ruler;
+    }
+    return table[table.length - 1][1];
+}
+
+const HOUSE_META = {
+    1: { titulo: "O Ascendente", tipo: "Angular (Watad)", tema: "identidade pessoal, vitalidade, aparência física, temperamento e iniciativas próprias" },
+    2: { titulo: "Portal dos Bens", tipo: "Sucedente (Mā Yalī al-Watad)", tema: "sustento material, ganhos financeiros, bens móveis, recursos próprios e segurança prática" },
+    3: { titulo: "Deusa (O Lugar da Lua)", tipo: "Cadente (Sāqiṭ)", tema: "comunicação, estudos práticos, escrita, irmãos, vizinhos, rotinas de aprendizado e pequenas viagens" },
+    4: { titulo: "O Fundo do Céu", tipo: "Angular (Watad)", tema: "lar, família de origem, raízes, figura paterna, patrimônio imóvel e desfecho das coisas" },
+    5: { titulo: "Boa Fortuna", tipo: "Sucedente (Mā Yalī al-Watad)", tema: "alegria, criatividade, prazeres honestos, romances, projetos autorais e filhos" },
+    6: { titulo: "Má Fortuna", tipo: "Cadente (Sāqiṭ)", tema: "rotina de trabalho, saúde do corpo, organização diária, esforço técnico e serviço útil" },
+    7: { titulo: "O Descendente", tipo: "Angular (Watad)", tema: "relacionamento conjugal, parcerias duradouras, contratos, acordos abertos e vida a dois" },
+    8: { titulo: "O Portal Inativo", tipo: "Sucedente (Mā Yalī al-Watad)", tema: "recursos compartilhados, bens do cônjuge ou sócios, heranças, impostos e transições profundas" },
+    9: { titulo: "Deus (O Lugar do Sol)", tipo: "Cadente (Sāqiṭ)", tema: "estudos superiores, fé, filosofia de vida, leis, concursos, publicações e viagens longas" },
+    10: { titulo: "O Meio do Céu", tipo: "Angular (Watad)", tema: "carreira, profissão, reputação pública, autoridade, liderança e legado" },
+    11: { titulo: "Bom Daemon", tipo: "Sucedente (Mā Yalī al-Watad)", tema: "amizades fiéis, grupos, alianças profissionais, proteção de contatos e realização de aspirações" },
+    12: { titulo: "Mau Daemon", tipo: "Cadente (Sāqiṭ)", tema: "vida interior, privacidade, recolhimento, bastidores, instituições reservadas e superação de limites ocultos" }
+};
+
+const PART_TEXTS = {
+    Fortuna: { formula: "ASC + Lua − Sol (diurna) / inverso (noturna)", texto: "Indica o corpo, o sustento material e o modo como a prosperidade concreta se movimenta na vida." },
+    Espírito: { formula: "ASC + Sol − Lua (diurna) / inverso (noturna)", texto: "Aponta a mente, a vontade ativa, a vocação consciente e o discernimento interior." },
+    Piedade: { formula: "ASC + Mercúrio − Lua (diurna) / inverso (noturna)", texto: "Reflete a inclinação devocional, a retidão moral e a relação com o sagrado e a fé." },
+    Eros: { formula: "ASC + Vênus − Espírito (diurna) / inverso (noturna)", texto: "Mostra o impulso do desejo, a atração afetiva e as escolhas do coração." },
+    Vitória: { formula: "ASC + Júpiter − Espírito (diurna) / inverso (noturna)", texto: "Indica os meios de conquista, superação de obstáculos e êxito nas empresas." },
+    Necessidade: { formula: "ASC + Fortuna − Mercúrio (diurna) / inverso (noturna)", texto: "Sinaliza deveres obrigatórios, restrições e responsabilidades que moldam o caráter." },
+    Casamento: { formula: "ASC + Vênus − Saturno (diurna) / inverso (noturna)", texto: "Liga-se ao compromisso conjugal, à união a dois e aos pactos duradouros." },
+    Nêmesis: { formula: "ASC + Fortuna − Saturno (diurna) / inverso (noturna)", texto: "Aponta desgastes ocultos, ajustes de contas ou temas que exigem vigilância serena." },
+    Coragem: { formula: "ASC + Fortuna − Marte (diurna) / inverso (noturna)", texto: "Reflete a ousadia, o arrojo e a disposição para assumir o primeiro passo." },
+    Filhos: { formula: "ASC + Saturno − Júpiter (diurna) / inverso (noturna)", texto: "Relaciona-se à descendência, à continuidade geracional e ao legado criativo." }
+};
+
+const PLANET_ROLE = {
+    Sol: { arabe: "al-Shams", anjo: "Rūqiyāʾīl", dominio: "espírito vital, honra pública, autoridade consciente e propósito central", oficio: "liderança, gestão pública, cargos de direção, coordenação estratégica e representação institucional", corpo: "porte digno, calor vital, olhar firme e presença perceptível" },
+    Lua: { arabe: "al-Qamar", anjo: "Jibrāʾīl", dominio: "corpo físico, memória, vida emocional, lar e fluxo cotidiano", oficio: "cuidado, administração doméstica ou comunitária, atendimento ao público, logística e serviços de apoio", corpo: "feições suaves, expressão receptiva e constituição sensível às rotinas" },
+    Mercúrio: { arabe: "ʿUṭārid", anjo: "Mīkāʾīl", dominio: "intelecto, escrita, cálculo, comércio e articulação racional", oficio: "análise de dados, sistemas e tecnologia, escrita técnica, administração, ensino, pesquisa e negociação", corpo: "traços ágeis, olhar desperto, silhueta mais esguia e gestos rápidos" },
+    Vênus: { arabe: "al-Zuhrah", anjo: "ʿAnyāʾīl", dominio: "afetos, concórdia, estética, diplomacia e alianças", oficio: "design, artes, diplomacia, curadoria, mediação de relações e serviços voltados ao bem-estar e harmonia", corpo: "harmonia de traços, trato agradável, senso estético natural e postura acolhedora" },
+    Marte: { arabe: "al-Mirrīkh", anjo: "Samsamāʾīl", dominio: "coragem, iniciativa executiva, defesa de limites e vigor", oficio: "execução técnica, engenharia, auditoria, esportes, segurança e projetos que exigem decisão firme", corpo: "traços angulosos, musculatura definida, vigor físico e eventual propensão a marcas ou cicatrizes" },
+    Júpiter: { arabe: "al-Mushtarī", anjo: "Ṣarfiyāʾīl", dominio: "sabedoria ética, justiça, expansão, ensino e proteção", oficio: "direito, ensino superior, consultoria financeira ou institucional, gestão pública e cargos de conselho", corpo: "porte amplo e confiante, estatura generosa ou tendência a ganhar volume com os anos" },
+    Saturno: { arabe: "Zuḥal", anjo: "Kasfiyāʾīl", dominio: "estrutura, paciência, disciplina, imóveis e obras de longo prazo", oficio: "engenharia estrutural, gestão patrimonial, direito administrativo, contabilidade, arquivos e planejamento de longo prazo", corpo: "estrutura óssea marcante, tendência à magreza seca, sobriedade no olhar e resistência física" }
+};
+
+const TEMPERAMENT_DETAIL = {
+    Sanguíneo: {
+        subtitulo: "Quente e Úmido",
+        resumo: "Traduz-se em agilidade mental, boa memória associativa, facilidade de comunicação e abertura para conectar ideias e pessoas. Aprende e adapta-se com leveza, rendendo muito mais quando alia entusiasmo a rotina clara.",
+        saude: "Na medicina humoral árabe (Al-Bīrūnī), o temperamento Sanguíneo possui abundância de calor e umidade (ligado ao Ar). O organismo responde muito bem a exercícios aeróbicos, boa circulação e sono disciplinado; convém evitar excessos à mesa, dispersão mental e sobrecarga por assumir tarefas demais ao mesmo tempo."
+    },
+    Colérico: {
+        subtitulo: "Quente e Seco",
+        resumo: "Traduz-se em iniciativa pronta, foco decisivo, coragem executiva e clareza de propósito. Move-se com vigor diante de metas concretas, beneficiando-se de pausas conscientes para dosar a impaciência.",
+        saude: "O temperamento Colérico concentra calor e secura (ligado ao Fogo). O corpo tem alta capacidade de resposta, mas desgasta-se quando submetido a irritação prolongada ou falta de hidratação; alimentos frescos, água abundante e pausas restauradoras preservam o vigor."
+    },
+    Melancólico: {
+        subtitulo: "Frio e Seco",
+        resumo: "Traduz-se em profundidade analítica, prudência, constância e rigor técnico. Constrói resultados sólidos e duradouros, rendendo melhor quando equilibra o senso crítico com descanso e confiança.",
+        saude: "O temperamento Melancólico combina frio e secura (ligado à Terra). Pede atenção a rigidez articular, tensão acumulada e excesso de preocupação; calor moderado, refeições nutritivas, alongamentos e convívio leve restauram a vitalidade."
+    },
+    Fleumático: {
+        subtitulo: "Frio e Úmido",
+        resumo: "Traduz-se em serenidade, empatia, diplomacia e resistência paciente. Acolhe ambientes e pessoas com estabilidade, ganhando força quando define prazos e metas objetivas.",
+        saude: "O temperamento Fleumático une frio e umidade (ligado à Água). O corpo beneficia-se de movimento físico constante, boa exposição à luz solar, alimentação leve e horários regulares para evitar lentidão metabólica ou retenção de líquidos."
+    }
+};
+
+const DAEMON_CORRESPONDENCES = {
+    Sol: { metal: "Ouro", pedra: "Rubi ou citrino", cor: "Amarelo-ouro", incenso: "Olíbano e açafrão", quadrado: "6×6 (constante 111)" },
+    Lua: { metal: "Prata", pedra: "Pérola ou pedra-da-lua", cor: "Branco-prateado", incenso: "Cânfora e sândalo branco", quadrado: "9×9 (constante 369)" },
+    Mercúrio: { metal: "Mercúrio / ligas mistas", pedra: "Ágata ou esmeralda", cor: "Tons mesclados", incenso: "Almáciga e estoraque", quadrado: "8×8 (constante 260)" },
+    Vênus: { metal: "Cobre", pedra: "Esmeralda ou lápis-lazúli", cor: "Verde e rosa", incenso: "Sândalo vermelho e rosas", quadrado: "7×7 (constante 175)" },
+    Marte: { metal: "Ferro", pedra: "Granada ou jaspe vermelho", cor: "Vermelho-escarlate", incenso: "Sangue-de-drago e pimenta", quadrado: "5×5 (constante 65)" },
+    Júpiter: { metal: "Estanho", pedra: "Safira azul ou ametista", cor: "Azul-real e púrpura", incenso: "Açafrão e cedro", quadrado: "4×4 (constante 34)" },
+    Saturno: { metal: "Chumbo", pedra: "Ônix ou obsidiana", cor: "Preto e índigo escuro", incenso: "Mirra e benjoim", quadrado: "3×3 (constante 15)" }
+};
+
+/* Mediedades clássicas (Al-Bīrūnī / Abū Maʿshar) e velocidade média para Aplic./Separ. */
+const MOIETIES = { Sol: 7.5, Lua: 6, Saturno: 4.5, Júpiter: 4.5, Marte: 4, Vênus: 3.5, Mercúrio: 3.5 };
+const MEAN_SPEED = { Lua: 13.17, Mercúrio: 1.38, Vênus: 1.2, Sol: 0.985, Marte: 0.52, Júpiter: 0.083, Saturno: 0.033 };
+
+const ASPECT_INFO = [
+    { angle: 0, nome: "Conjunção", glyph: "☌", arabe: "al-Qirān", tipo: "concentração", desc: "Funde diretamente a força dos dois pontos no mesmo setor, intensificando ambos os significados em união corporal." },
+    { angle: 60, nome: "Sextil", glyph: "∗", arabe: "al-Tasdīs", tipo: "harmonia", desc: "Aspecto de amizade menor e oportunidade: favorece acordos, cooperação e bons resultados mediante iniciativa consciente." },
+    { angle: 90, nome: "Quadratura", glyph: "□", arabe: "al-Tarbīʿ", tipo: "tensão", desc: "Aspecto de inimizade produtiva e contraste ativo: cria exigência prática e dinamismo, entregando frutos após esforço e ajuste de ritmo." },
+    { angle: 120, nome: "Trígono", glyph: "△", arabe: "al-Tathlīth", tipo: "harmonia", desc: "Aspecto de amizade perfeita e afinidade elemental plena: os pontos colaboram com fluidez, estabilidade e proteção mútua." },
+    { angle: 180, nome: "Oposição", glyph: "☍", arabe: "al-Muqābala", tipo: "tensão", desc: "Aspecto de inimizade plena que coloca duas áreas frente a frente, exigindo equilíbrio maduro entre polos contrastantes." }
+];
+
+function getSignMeta(signIndex) {
+    return SIGNS_META[((signIndex % 12) + 12) % 12];
+}
+
+function getTemperamentProfile(principal) {
+    const key = Object.keys(TEMPERAMENT_DETAIL).find((k) => String(principal || "").includes(k)) || "Sanguíneo";
+    return TEMPERAMENT_DETAIL[key];
+}
+
+function fmtDegMinOnly(lon) {
+    const inS = norm360(lon) % 30;
+    const d = Math.floor(inS);
+    const m = Math.floor((inS - d) * 60);
+    return `${String(d).padStart(2, "0")}°${String(m).padStart(2, "0")}'`;
+}
+
+function getHouseSignRelation(fromHouse, toHouse) {
+    const diff = ((toHouse - fromHouse) + 12) % 12;
+    if (diff === 0) return "está em casa própria, conferindo autonomia, visibilidade direta e firmeza a este setor";
+    if (diff === 6) return "forma oposição por signo inteiro à casa que governa, pedindo equilíbrio constante entre interesses contrastantes";
+    if ([2, 10].includes(diff)) return "testemunha a própria casa por sextil de signo inteiro, apoiando este setor com cooperação e oportunidades práticas";
+    if ([4, 8].includes(diff)) return "testemunha a própria casa por trígono de signo inteiro, derramando forte harmonia, facilidade e proteção sobre este tema";
+    if ([3, 9].includes(diff)) return "forma quadratura por signo inteiro com a casa que governa, indicando frutos sólidos conquistados mediante esforço ativo";
+    return "situa-se em aversão à própria casa (sem vê-la por aspecto clássico), o que faz os assuntos correrem por caminhos indiretos ou exigir atenção intencional e organização deliberada";
+}
+
+function computeQualityAndElementDistribution(calculo) {
+    const points = [
+        calculo.angulos.asc.signIndex,
+        calculo.angulos.mc.signIndex,
+        ...Object.values(calculo.planetas).map((p) => p.signIndex)
+    ];
+    const qual = { Cardeal: 0, Fixo: 0, Mutável: 0 };
+    const elem = { Fogo: 0, Terra: 0, Ar: 0, Água: 0 };
+    for (const idx of points) {
+        const m = getSignMeta(idx);
+        qual[m.qualidade]++;
+        elem[m.elemento]++;
+    }
+    const total = points.length;
+    return {
+        qualidades: Object.fromEntries(Object.entries(qual).map(([k, v]) => [k, Math.round((v / total) * 100)])),
+        elementos: Object.fromEntries(Object.entries(elem).map(([k, v]) => [k, Math.round((v / total) * 100)]))
+    };
+}
+
+function isAspectApplying(lon1, speed1, lon2, speed2, aspectAngle) {
+    const diffNow = (() => {
+        let d = Math.abs(norm360(lon1) - norm360(lon2));
+        if (d > 180) d = 360 - d;
+        return Math.abs(d - aspectAngle);
+    })();
+    const step = 0.05;
+    const diffNext = (() => {
+        let d = Math.abs(norm360(lon1 + speed1 * step) - norm360(lon2 + speed2 * step));
+        if (d > 180) d = 360 - d;
+        return Math.abs(d - aspectAngle);
+    })();
+    return diffNext < diffNow;
+}
+
+function buildAspectsAndReceptions(calculo) {
+    const planets = Object.values(calculo.planetas);
+    const lista = [];
+
+    // 1. Planeta ↔ Planeta
+    for (let i = 0; i < planets.length; i++) {
+        for (let j = i + 1; j < planets.length; j++) {
+            const p1 = planets[i];
+            const p2 = planets[j];
+            let diff = Math.abs(p1.lon - p2.lon);
+            if (diff > 180) diff = 360 - diff;
+            const maxOrb = MOIETIES[p1.nome] + MOIETIES[p2.nome];
+
+            for (const asp of ASPECT_INFO) {
+                const orb = Math.abs(diff - asp.angle);
+                if (orb <= maxOrb) {
+                    const s1 = (MEAN_SPEED[p1.nome] || 0.5) * (p1.retrograde ? -1 : 1);
+                    const s2 = (MEAN_SPEED[p2.nome] || 0.5) * (p2.retrograde ? -1 : 1);
+                    const applying = isAspectApplying(p1.lon, s1, p2.lon, s2, asp.angle);
+                    const partil = orb <= 1.0;
+
+                    const r1 = getSignMeta(p1.signIndex).regente === p2.nome;
+                    const r2 = getSignMeta(p2.signIndex).regente === p1.nome;
+                    let recepcao = "";
+                    if (r1 && r2) recepcao = `Recepção Mútua por Domicílio entre ${p1.nome} e ${p2.nome}: ambos se hospedam e cooperam com elevada eficácia.`;
+                    else if (r1) recepcao = `Recepção Unilateral: ${p2.nome} acolhe ${p1.nome} em seu domicílio, suavizando atritos e oferecendo amparo prático.`;
+                    else if (r2) recepcao = `Recepção Unilateral: ${p1.nome} acolhe ${p2.nome} em seu domicílio, convertendo o contato em solução construtiva.`;
+
+                    const statusDinamica = applying
+                        ? "Por estar em fase aplicativa (aproximando-se da exatidão), este contato atua de forma ativa e crescente ao longo da vida, impulsionando eventos futuros."
+                        : "Por estar em fase separativa (afastando-se da exatidão), atua como traço já incorporado à experiência e ao temperamento de base.";
+                    const partilTxt = partil ? " Por ser partil (orbe ≤ 1°), sua força manifesta-se com intensidade imediata e nítida." : "";
+
+                    const g1 = SIGN_GLYPHS[p1.signIndex];
+                    const g2 = SIGN_GLYPHS[p2.signIndex];
+                    const tituloLinha1 = `${p1.nome} em ${g1} (Casa ${p1.house}, ${fmtDegMinOnly(p1.lon)}) ${asp.glyph} ${p2.nome} em ${g2} (Casa ${p2.house}, ${fmtDegMinOnly(p2.lon)}) - Orbe: ${orb.toFixed(2)}°`;
+                    const tituloLinha2 = `${asp.nome} (${asp.angle}°) • ${applying ? "Aplic." : "Separ."}${partil ? " • Partil" : ""} • Mediedade ${maxOrb.toFixed(1)}°`;
+
+                    lista.push({
+                        p1: p1.nome, p1Casa: p1.house, p1Signo: p1.signo,
+                        p2: p2.nome, p2Casa: p2.house, p2Signo: p2.signo,
+                        aspecto: asp.nome, angle: asp.angle, glyph: asp.glyph,
+                        arabe: asp.arabe, tipo: asp.tipo,
+                        orb: Number(orb.toFixed(2)), mediedade: maxOrb,
+                        applying, partil, recepcao, isAngle: false,
+                        tituloLinha1, tituloLinha2,
+                        texto: `${asp.desc}${partilTxt} ${statusDinamica} Na prática, conecta a Casa ${p1.house} (${HOUSE_META[p1.house].tema.split(",")[0]}) com a Casa ${p2.house} (${HOUSE_META[p2.house].tema.split(",")[0]}). ${recepcao}`.trim()
+                    });
+                    break;
+                }
+            }
+        }
+    }
+
+    // 2. Planeta ↔ Ângulos (ASC e MC)
+    const mcHouse = ((calculo.angulos.mc.signIndex - calculo.angulos.asc.signIndex + 12) % 12) + 1;
+    const angles = [
+        { nome: "Ascendente", sig: "ASC", lon: calculo.angulos.asc.lon, signIndex: calculo.angulos.asc.signIndex, casa: 1 },
+        { nome: "Meio do Céu", sig: "MC", lon: calculo.angulos.mc.lon, signIndex: calculo.angulos.mc.signIndex, casa: mcHouse }
+    ];
+
+    for (const p of planets) {
+        for (const ang of angles) {
+            let diff = Math.abs(p.lon - ang.lon);
+            if (diff > 180) diff = 360 - diff;
+            const mediedadePlaneta = MOIETIES[p.nome];
+
+            for (const asp of ASPECT_INFO) {
+                const maxOrb = asp.angle === 0 ? Math.max(mediedadePlaneta, 5.0) : mediedadePlaneta;
+                const orb = Math.abs(diff - asp.angle);
+                if (orb <= maxOrb) {
+                    const s1 = (MEAN_SPEED[p.nome] || 0.5) * (p.retrograde ? -1 : 1);
+                    const applying = isAspectApplying(p.lon, s1, ang.lon, 0, asp.angle);
+                    const partil = orb <= 1.0;
+
+                    const distFromPToAng = norm360(ang.lon - p.lon);
+                    const direcao = (asp.angle === 0 || asp.angle === 180)
+                        ? ""
+                        : distFromPToAng < 180 ? "Dextro" : "Sinistro";
+                    const dirTxt = direcao === "Dextro"
+                        ? " Aspecto Dextro (lançado a partir de signos anteriores na ordem zodiacal), considerado mais forte e incisivo na tradição medieval."
+                        : direcao === "Sinistro"
+                            ? " Aspecto Sinistro (lançado na ordem direta dos signos), atuando de forma cooperativa e gradual."
+                            : "";
+
+                    const g1 = SIGN_GLYPHS[p.signIndex];
+                    const g2 = SIGN_GLYPHS[ang.signIndex];
+                    const tituloLinha1 = `${p.nome} em ${g1} (Casa ${p.house}, ${fmtDegMinOnly(p.lon)}) ${asp.glyph} ${ang.nome} em ${g2} (Casa ${ang.casa}, ${fmtDegMinOnly(ang.lon)}) - Orbe: ${orb.toFixed(2)}°`;
+                    const tituloLinha2 = `${asp.nome} (${asp.angle}°) • ${applying ? "Aplic." : "Separ."}${partil ? " • Partil" : ""}${direcao ? ` • ${direcao}` : ""} • Mediedade ${mediedadePlaneta.toFixed(1)}°`;
+
+                    const regra5 = asp.angle === 0 && p.house !== ang.casa
+                        ? ` Pela regra medieval dos 5° antes da cúspide, ${p.nome} já projeta sua força diretamente sobre o ${ang.nome}.`
+                        : "";
+
+                    lista.push({
+                        p1: p.nome, p1Casa: p.house, p1Signo: p.signo,
+                        p2: ang.sig, p2Casa: ang.casa, p2Signo: getSignMeta(ang.signIndex).nome,
+                        aspecto: asp.nome, angle: asp.angle, glyph: asp.glyph,
+                        arabe: asp.arabe, tipo: asp.tipo,
+                        orb: Number(orb.toFixed(2)), mediedade: mediedadePlaneta,
+                        applying, partil, recepcao: "", isAngle: true, direcao,
+                        tituloLinha1, tituloLinha2,
+                        texto: `${asp.desc} Projetando seus raios sobre o ${ang.nome} (ponto angular sem luz própria, avaliado pela mediedade de ${p.nome}), ${p.nome} imprime diretamente os temas da Casa ${p.house} sobre ${ang.sig === "ASC" ? "o corpo, a postura pessoal e o rumo de vida" : "a carreira, a imagem pública e a vocação"}.${dirTxt}${regra5}`.trim()
+                    });
+                    break;
+                }
+            }
+        }
+    }
+
+    return lista.sort((a, b) => a.orb - b.orb);
+}
+
+function enrichFixedStarHits(hits) {
+    const targetMeaning = {
+        Sol: "sobre o Sol, amplifica a visibilidade, o senso de propósito, a honra pública e a vitalidade central",
+        Lua: "sobre a Lua, tinge o temperamento instintivo, a memória, a vida doméstica e o ritmo emocional",
+        Mercúrio: "sobre Mercúrio, aguça o estilo intelectual, a escrita, os estudos e a forma de negociar",
+        Vênus: "sobre Vênus, marca o magnetismo pessoal, as alianças afetivas, o gosto estético e a concórdia",
+        Marte: "sobre Marte, intensifica a coragem executiva, o ímpeto de ação e a forma de enfrentar disputas",
+        Júpiter: "sobre Júpiter, expande a visão ética, a proteção, o prestígio e a capacidade de multiplicar recursos",
+        Saturno: "sobre Saturno, aprofunda a sobriedade, a resistência estrutural e a construção de autoridade duradoura",
+        Ascendente: "na cúspide do Ascendente, imprime marca direta sobre a fisionomia, a presença exterior e o rumo de vida",
+        "Meio do Céu": "na cúspide do Meio do Céu, destaca a vocação, a projeção profissional e o reconhecimento público"
+    };
+
+    return hits.map((s) => {
+        const alvoDesc = targetMeaning[s.alvo] || `sobre ${s.alvo}, destaca os assuntos da Casa ${s.casa}`;
+        const textoCompleto = `${s.texto} Na tradição clássica (Ptolomeu e al-Ṣūfī), sua natureza de ${s.natureza} atua ${alvoDesc} (Casa ${s.casa}${s.partil ? ", em conjunção partil de alta intensidade" : ""}).`;
+        return { ...s, texto: textoCompleto };
+    });
+}
+
+function enrichChartWithTexts(calculo, mapa, refDate = new Date()) {
+    const isFem = mapa.sexo === "feminino";
+    const nativoArtigo = isFem ? "uma nativa" : "um nativo";
+    const ascMeta = getSignMeta(calculo.angulos.asc.signIndex);
+    const mcMeta = getSignMeta(calculo.angulos.mc.signIndex);
+    const dscMeta = getSignMeta(calculo.angulos.dsc.signIndex);
+    const icMeta = getSignMeta(calculo.angulos.ic.signIndex);
+    const casa2Meta = getSignMeta((calculo.angulos.asc.signIndex + 1) % 12);
+    const sun = calculo.planetas.Sol;
+    const moon = calculo.planetas.Lua;
+    const ascRuler = calculo.planetas[ascMeta.regente];
+    const mcRuler = calculo.planetas[mcMeta.regente];
+    const dscRuler = calculo.planetas[dscMeta.regente];
+    const icRuler = calculo.planetas[icMeta.regente];
+    const almutenPlanet = calculo.planetas[calculo.almuten.vencedor];
+    const isDiurna = calculo.seita === "Diurna";
+
+    const estrelasConjuncoes = enrichFixedStarHits(findFixedStarConjunctions(calculo, calculo.dateUtc));
+    const estrelasAsc = estrelasConjuncoes.filter((s) => s.alvo === "Ascendente");
+    const estrelasMc = estrelasConjuncoes.filter((s) => s.alvo === "Meio do Céu");
+    const aspectosDetalhados = buildAspectsAndReceptions(calculo);
+
+    // 1. Planetas enriquecidos
+    const planetsEnriched = {};
+    for (const [key, p] of Object.entries(calculo.planetas)) {
+        const sMeta = getSignMeta(p.signIndex);
+        const hMeta = HOUSE_META[p.house];
+        const role = PLANET_ROLE[p.nome];
+        const decanato = getDecanByLon(p.lon);
+        const dispositor = calculo.planetas[sMeta.regente];
+
+        const inSect = isDiurna
+            ? ["Sol", "Júpiter", "Saturno"].includes(p.nome)
+            : ["Lua", "Vênus", "Marte"].includes(p.nome);
+        const seitaNota = p.nome === "Mercúrio"
+            ? "Como planeta versátil, Mercúrio adapta sua atuação ao contexto do signo e dos aspectos que recebe."
+            : inSect
+                ? `Por pertencer à Seita ${calculo.seita} da carta, ${p.nome} atua de forma mais construtiva e alinhada ao ritmo geral da natividade.`
+                : `Atuando fora de seita nesta carta ${calculo.seita.toLowerCase()}, ${p.nome} exige mais consciência e moderação para entregar seus melhores frutos.`;
+
+        const digTxt = p.essentialScore >= 4
+            ? `${p.nome} possui dignidade essencial elevada (${p.dignidades.join(", ")}), agindo com autonomia, recursos próprios e clareza.`
+            : p.essentialScore < 0
+                ? `${p.nome} opera em terreno desafiador (${p.dignidades.join(", ")}), pedindo paciência, preparo e apoio do seu dispositor (${sMeta.regente}, na Casa ${dispositor?.house || 1}).`
+                : `${p.nome} encontra-se em condição moderada (${p.dignidades.join(", ")}), apoiando-se fortemente na casa que ocupa, nos aspectos recebidos e no comando do seu dispositor (${sMeta.regente}, na Casa ${dispositor?.house || 1}).`;
+
+        const condExtra = [
+            p.inJoy ? `Encontra-se em seu Gozo Planetário clássico (Casa ${p.house}), o que fortalece sua fluidez e conforto de atuação.` : "",
+            p.retrograde ? "Em movimento retrógrado (Rājiʿ), volta sua força para dentro, pedindo revisão cuidadosa e maturação antes das decisões definitivas." : "",
+            p.solarCondition !== "Livre" ? `Condição solar: ${p.solarCondition}, o que exige atenção redobrada à visibilidade e à paciência na manifestação deste planeta.` : "",
+            p.pitted ? "Posicionado em Grau Poço (al-Ḥufar), pede persistência extra diante de eventuais travas iniciais." : ""
+        ].filter(Boolean).join(" ");
+
+        const houseSpec = getPlanetHouseDelineation(p.nome, p.house);
+        const duoReg = p.duodecima?.regente || sMeta.regente;
+        const duoSigno = p.duodecima?.signo || p.signo;
+        const dinamicaDuoFace = `${p.nome} ocupa ${p.formatado} na Casa ${p.house}, sob a ${decanato.face}ª Face Caldeia de ${p.signo} (regida por ${decanato.regente}) e projeta sua Duodécima Parte em ${duoSigno} (regida por ${duoReg}). Enquanto a Face Caldeia colore a expressão visível do planeta com o tom de ${decanato.regente} (${decanato.texto.toLowerCase().replace(/^face de /, "")}), a Duodécima em ${duoSigno} acrescenta uma corrente interna governada por ${duoReg} — criando uma ponte sutil entre a aparência imediata da Casa ${p.house} e o estilo de ${duoSigno}.`;
+
+        planetsEnriched[key] = {
+            ...p,
+            decanato,
+            dispositor: sMeta.regente,
+            dispositorCasa: dispositor?.house || 1,
+            dinamicaDuoFace,
+            textoSigno: `Em ${p.signo} (${sMeta.elemento}, ${sMeta.qualidade}), ${p.nome} (${role.arabe}) expressa ${role.dominio} por meio de ${sMeta.resumo}. ${digTxt} ${seitaNota} ${condExtra}`.trim(),
+            textoCasa: `${houseSpec ? `Na Casa ${p.house} (${hMeta.titulo} · ${hMeta.tipo}): ${houseSpec}` : `Na Casa ${p.house} (${hMeta.titulo}), volta sua atuação diretamente para ${hMeta.tema}.`} Ocupa a ${decanato.face}ª Face Caldeia (${decanato.regente}): ${decanato.texto}`
+        };
+    }
+
+    // 2. Partes Árabes enriquecidas
+    const partesEnriched = calculo.partes.map((pt) => {
+        const house = ((pt.signIndex - calculo.angulos.asc.signIndex + 12) % 12) + 1;
+        const sMeta = getSignMeta(pt.signIndex);
+        const disp = calculo.planetas[sMeta.regente];
+        const pInfo = PART_TEXTS[pt.nome] || { formula: "", texto: "" };
+
+        let textoSignoExtra = "";
+        let isIncreasingDegree = false;
+        let grausCrescentes = [];
+
+        if (pt.nome === "Fortuna") {
+            const fortInfo = getFortuneSignDelineation(pt.signo, norm360(pt.lon) % 30);
+            textoSignoExtra = fortInfo.texto ? ` ${fortInfo.texto}` : "";
+            isIncreasingDegree = fortInfo.isIncreasingDegree;
+            grausCrescentes = fortInfo.grausCrescentes;
+        } else if (pt.nome === "Eros" && EROS_IN_SIGNS[pt.signo]) {
+            textoSignoExtra = ` ${EROS_IN_SIGNS[pt.signo]}`;
+        } else if (pt.nome === "Casamento" && MARRIAGE_IN_SIGNS[pt.signo]) {
+            textoSignoExtra = ` ${MARRIAGE_IN_SIGNS[pt.signo]}`;
+        }
+
+        return {
+            ...pt,
+            house,
+            regente: sMeta.regente,
+            regenteCasa: disp?.house || 1,
+            formula: pInfo.formula,
+            isIncreasingDegree,
+            grausCrescentes,
+            texto: `${pInfo.texto} Cai na Casa ${house} em ${pt.signo}, sob regência de ${sMeta.regente} (Casa ${disp?.house || 1}), conectando ${HOUSE_META[house].tema.split(",")[0]} a ${HOUSE_META[disp?.house || 1].tema.split(",")[0]}.${textoSignoExtra}`
+        };
+    });
+
+    // 3. As 12 Casas
+    const dozeCasas = [];
+    const ascDegStr = fmtDegMinOnly(calculo.angulos.asc.lon);
+    const mcDegStr = fmtDegMinOnly(calculo.angulos.mc.lon);
+    const dscDegStr = fmtDegMinOnly(calculo.angulos.dsc.lon);
+    const icDegStr = fmtDegMinOnly(calculo.angulos.ic.lon);
+
+    for (let h = 1; h <= 12; h++) {
+        const signIdx = (calculo.angulos.asc.signIndex + h - 1) % 12;
+        const sMeta = getSignMeta(signIdx);
+        const hMeta = HOUSE_META[h];
+        const reg = calculo.planetas[sMeta.regente];
+        const ocupantes = Object.values(calculo.planetas).filter((p) => p.house === h);
+        const lotesNaCasa = partesEnriched.filter((pt) => pt.house === h);
+        const relacaoReg = getHouseSignRelation(h, reg.house);
+
+        const grauCuspide = h === 1 ? ascDegStr : h === 4 ? icDegStr : h === 7 ? dscDegStr : h === 10 ? mcDegStr : "00°00'";
+        const subtitulo = `Signo: ${sMeta.nome} (${SIGN_GLYPHS[signIdx]}) em ${grauCuspide} • Regente: ${reg.nome} (na Casa ${reg.house})`;
+
+        let estrelaCuspideTxt = "";
+        if (h === 1 && estrelasAsc.length) {
+            estrelaCuspideTxt = ` Destaque celeste na cúspide do Ascendente: ${estrelasAsc.map((s) => `a estrela fixa ${s.estrela} (${s.posicao}, orbe ${s.orb}°, natureza de ${s.natureza}) projeta diretamente sobre a personalidade e o destino: ${s.texto}`).join(" ")}`;
+        } else if (h === 10 && estrelasMc.length) {
+            estrelaCuspideTxt = ` Destaque celeste na cúspide do Meio do Céu: ${estrelasMc.map((s) => `a estrela fixa ${s.estrela} (${s.posicao}, orbe ${s.orb}°, natureza de ${s.natureza}) marca a vocação e a reputação pública: ${s.texto}`).join(" ")}`;
+        }
+
+        const regDig = reg.dignidades?.join(", ") || "Peregrino";
+        const leitura = `Classificada como casa ${hMeta.tipo}, governa ${hMeta.tema}. Com ${sMeta.nome} (${sMeta.elemento}, ${sMeta.qualidade}) neste setor, você tende a conduzir tais assuntos com ${sMeta.resumo}. O governo pertence a ${reg.nome}, posicionado na Casa ${reg.house} em ${reg.signo} (${regDig}), que ${relacaoReg}. ${ocupantes.length
+            ? `A presença direta de ${ocupantes.map((o) => `${o.nome} (${o.formatado})`).join(" e ")} traz grande protagonismo a esta área, exigindo que seus temas ocupem lugar central na sua trajetória.`
+            : `Sem planetas residentes no signo, o ritmo desta área acompanha diretamente a força, os trânsitos e os ciclos de ${reg.nome} na Casa ${reg.house}.`
+            } ${lotesNaCasa.length ? `Recebe ainda o testemunho de ${lotesNaCasa.map((l) => `Lote de ${l.nome} (${l.formatado})`).join(", ")}.` : ""}${estrelaCuspideTxt}`;
+
+        dozeCasas.push({
+            numero: h, titulo: hMeta.titulo, subtitulo, tipo: hMeta.tipo,
+            signo: sMeta.nome, elemento: sMeta.elemento, qualidade: sMeta.qualidade,
+            regente: reg.nome, regenteCasa: reg.house,
+            ocupantes: ocupantes.map((o) => `${o.nome} (${o.formatado})`),
+            lotes: lotesNaCasa.map((l) => `${l.nome} (${l.formatado})`),
+            leitura
+        });
+    }
+
+    // 4. Mansão Lunar Natal & Distribuição
+    const mansionData = getLunarMansionByNumber(calculo.mansaoLunar.numero);
+    const mansaoEnriched = {
+        ...mansionData, ...calculo.mansaoLunar,
+        titulo: mansionData.titulo, anjo: mansionData.anjo,
+        faixaTropical: mansionData.faixaTropical, texto: mansionData.natal,
+        sad: mansionData.sad, evitar: mansionData.nahs
+    };
+    const distribuicao = computeQualityAndElementDistribution(calculo);
+
+    // 5. Ângulos & Sizígia (Tabela Cap. 1)
+    const angulosTextos = [
+        { nome: "Ascendente (al-Ṭāliʿ)", pos: calculo.angulos.asc.formatado, regente: `${ascMeta.regente} (C.${ascRuler.house})`, texto: `Sobe em ${ascMeta.nome} (${ascMeta.elemento}, ${ascMeta.qualidade}): constituição vital, postura exterior e rumo pessoal (${ascMeta.resumo}).` },
+        { nome: "Meio do Céu (Wasaṭ al-Samāʾ)", pos: calculo.angulos.mc.formatado, regente: `${mcMeta.regente} (C.${mcRuler.house})`, texto: `Culmina em ${mcMeta.nome}: topo da vida pública, vocação, profissão e reconhecimento (${mcMeta.resumo}).` },
+        { nome: "Descendente (al-Ghārib)", pos: calculo.angulos.dsc.formatado, regente: `${dscMeta.regente} (C.${dscRuler.house})`, texto: `Opõe-se em ${dscMeta.nome}: perfil do cônjuge, sócios, contratos e acordos abertos.` },
+        { nome: "Fundo do Céu (Wasaṭ al-Arḍ)", pos: calculo.angulos.ic.formatado, regente: `${icMeta.regente} (C.${icRuler.house})`, texto: `Firma-se em ${icMeta.nome}: raízes, família de origem, patrimônio imóvel e desfecho das coisas.` },
+        { nome: "Vértex (Nuqṭat al-Qadar)", pos: calculo.angulos.vertex.formatado, regente: `${getSignMeta(calculo.angulos.vertex.signIndex).regente}`, texto: `Ponto auxiliar ocidental em ${calculo.angulos.vertex.signo}: encontros e acontecimentos marcantes sob trânsitos.` },
+        { nome: `Sizígia Pré-Natal (${calculo.sizigiaPrenatal.type})`, pos: calculo.sizigiaPrenatal.formatado, regente: `${getSignMeta(calculo.sizigiaPrenatal.signIndex).regente}`, texto: `Lunação anterior ao nascimento em ${calculo.sizigiaPrenatal.signo}; um dos cinco lugares hilegíacos do Almuten Figuris.` }
+    ];
+
+    // 6. Textos Introdutórios de cada Capítulo
+    const chapterIntros = {
+        cap1: "Este capítulo reúne a arquitetura mestra da natividade segundo a tradição árabe-medieval: os quatro ângulos que sustentam a carta, a Seita que define a hierarquia dos planetas, o Lote da Fortuna, o Almuten Figuris (comandante supremo dos cinco lugares vitais) e o balanço das qualidades, elementos e temperamento.",
+        cap2: "Na astrologia clássica, o Ascendente representa o leme e o corpo da natividade, o Sol expressa o espírito vital, o propósito e a honra pública, e a Lua governa o ritmo cotidiano, a memória, a sensibilidade e a saúde corporal. Juntos, formam o eixo central de leitura do mapa.",
+        cap3: "Mercúrio, Vênus e Marte compõem os planetas pessoais inferiores e executivos: revelam como a mente organiza o conhecimento e a comunicação, como o coração constrói alianças e concórdia, e como a vontade age, protege limites e enfrenta desafios.",
+        cap4: "Júpiter e Saturno — os dois planetas superiores clássicos — estruturam os grandes ciclos de expansão, justiça, disciplina e amadurecimento. Somados aos Nodos Lunares (Cabeça e Cauda do Dragão), apontam onde a vida tende a se ampliar e onde pede sobriedade.",
+        cap5: "As doze casas por Signos Inteiros distribuem a experiência humana em áreas concretas, governadas pelo signo que as ocupa e pela condição de seu regente. Antes da leitura casa por casa, a tabela abaixo sintetiza a força essencial, acidental e as condições de cada um dos sete planetas.",
+        estrelas: "Na astronomia árabe (al-Ṣūfī e al-Bīrūnī), as estrelas fixas em conjunção corporal estreita com planetas ou ângulos conferem brilho, testes ou vocações específicas. As posições abaixo já consideram a precessão exata dos equinócios (50,29''/ano) para o ano do nascimento.",
+        partes: "As Partes Árabes (al-Sihām) são pontos sensíveis calculados pela distância entre dois planetas projetada a partir do Ascendente, com inversão por Seita. Elas funcionam como lentes de precisão sobre temas como prosperidade, vocação, desejo, casamento e conquistas.",
+        cap6: "Os aspectos ptolemaicos revelam como os planetas cooperam ou se contrastam na natividade — tanto entre si quanto ao projetar raios sobre o Ascendente e o Meio do Céu pela mediedade clássica. Avaliamos aqui a orbe, o movimento aplicativo ou separativo, a direção (Dextro/Sinistro) e a presença de Recepção.",
+        cap7: "Este capítulo integra os principais testemunhos clássicos sobre três pilares da vida prática: os relacionamentos afetivos e parcerias (Casa 7, seu regente, Vênus e os Lotes de Eros e do Casamento), a vocação e carreira (Meio do Céu, Almuten e Lote do Espírito) e as raízes familiares e patrimônio imóvel (Casa 4 e seu regente).",
+        cap8: "Na astrologia árabe e medieval, a análise da aparência física e da constituição corporal é feita por meio de um conjunto específico de testemunhos ligados à Casa 1, ao Temperamento e aos Planetas que afetam o corpo.",
+        cap9: "Além das camadas visíveis do mapa, a tradição árabe preservou três instrumentos sutis de refinamento: a Mansão Lunar natal (Manāzil al-Qamar), a Natureza Perfeita ou Daemon (Ghāyat al-Ḥakīm) e o diálogo entre as Duodécimas Partes e as Faces Caldeias de cada planeta."
+    };
+
+    // 7. Seita, Almuten, Temperamento e Cap. 7
+    const textoSeita = isDiurna
+        ? `Natividade Diurna (Sol acima do horizonte): os planetas em seita são Sol, Júpiter e Saturno, que atuam como grandes construtores da trajetória, sendo Júpiter o benéfico mais protetor. Lua, Vênus e Marte operam fora de seita, com Marte na Casa ${calculo.planetas.Marte.house} pedindo serenidade e estratégia para evitar desgastes.`
+        : `Natividade Noturna (Sol abaixo do horizonte): os planetas em seita são Lua, Vênus e Marte, sendo Vênus a benéfica mais protetora da carta. Sol, Júpiter e Saturno atuam fora de seita, com Saturno na Casa ${calculo.planetas.Saturno.house} pedindo paciência e método diante de restrições.`;
+
+    const textoAlmuten = `Entre os sete planetas clássicos, ${calculo.almuten.vencedor} vence a pontuação geral dos cinco lugares vitais com ${calculo.almuten.pontos} pontos. Posicionado na Casa ${almutenPlanet.house} em ${almutenPlanet.signo}, ${calculo.almuten.vencedor} atua como comandante da natividade, indicando que o propósito e a realização mais consistente florescem nos temas de ${HOUSE_META[almutenPlanet.house].tema}, alinhados a ${PLANET_ROLE[calculo.almuten.vencedor].dominio}.`;
+
+    const textoTemperamento = `A soma das qualidades elementares aponta Quente (${calculo.temperamento.contagem.quente}), Frio (${calculo.temperamento.contagem.frio}), Úmido (${calculo.temperamento.contagem.umido}) e Seco (${calculo.temperamento.contagem.seco}), resultando no temperamento ${calculo.temperamento.principal}.`;
+
+    const erosSignoTxt = EROS_IN_SIGNS[partesEnriched[3]?.signo] || "";
+    const casamSignoTxt = MARRIAGE_IN_SIGNS[partesEnriched[6]?.signo] || "";
+    const ven = calculo.planetas.Vênus;
+
+    const capitulo7 = {
+        relacionamentos: `A Sétima Casa abre-se em ${dscMeta.nome} (${dscMeta.elemento}, ${dscMeta.qualidade}), governada por ${dscRuler.nome} na Casa ${dscRuler.house} em ${dscRuler.signo} (${dscRuler.dignidades.join(", ")}). Esse eixo descreve um perfil de parceria marcado por ${dscMeta.resumo}, vinculando a vida a dois diretamente aos assuntos de ${HOUSE_META[dscRuler.house].tema}. Somam-se a esse quadro Vênus em ${ven.signo} (Casa ${ven.house}), o Lote de Eros em ${partesEnriched[3].formatado} (Casa ${partesEnriched[3].house}) e o Lote do Casamento em ${partesEnriched[6].formatado} (Casa ${partesEnriched[6].house}). ${erosSignoTxt} ${casamSignoTxt}`,
+        relacionamentosGuia: `O que favorece boas parcerias: vínculos construídos com lealdade comprovada no tempo, clareza de valores, respeito à sua autonomia e projetos concretos em comum — pessoas maduras que saibam dialogar sem jogos emocionais. O que convém evitar (sinais de alerta): relações marcadas por superficialidade, promessas impulsivas sem constância, disputas silenciosas de controle ou idealizações que ignoram incompatibilidades práticas no cotidiano.`,
+        carreira: `O Meio do Céu culmina em ${mcMeta.nome} (${calculo.angulos.mc.formatado}), governado por ${mcRuler.nome} na Casa ${mcRuler.house} em ${mcRuler.signo} (${mcRuler.dignidades.join(", ")}). Na tradição de Abū Maʿshar e Al-Bīrūnī, a vocação verdadeira nasce do cruzamento entre o Senhor do Meio do Céu, o Lote do Espírito em ${partesEnriched[1].formatado} (Casa ${partesEnriched[1].house}) e o Almuten da Natividade (${calculo.almuten.vencedor}, na Casa ${almutenPlanet.house}). Essa combinação aponta grande potencial em ofícios ligados a ${PLANET_ROLE[mcRuler.nome].oficio}, enriquecidos pelo talento natural de ${PLANET_ROLE[calculo.almuten.vencedor].oficio}. O reconhecimento tende a consolidar-se de forma mais sólida quando você une método técnico, visão de longo prazo e boas alianças ligadas à Casa ${mcRuler.house} (${HOUSE_META[mcRuler.house].tema.split(",")[0]}).`,
+        raizes: `A Quarta Casa — o Fundo do Céu em ${icMeta.nome} (${calculo.angulos.ic.formatado}) — é regida por ${icRuler.nome} na Casa ${icRuler.house} em ${icRuler.signo}. Na astrologia árabe, este setor governa a linhagem paterna, as raízes familiares, a moradia, o patrimônio imóvel e o desfecho dos grandes ciclos da vida (finis rei). A dinâmica doméstica apoia-se em ${icMeta.resumo}, conectando o lar e a construção patrimonial aos temas de ${HOUSE_META[icRuler.house].tema}. Investir em bases sólidas, preservar a paz no ambiente privado e planejar aquisições imobiliárias com prudência fortalecem diretamente toda a estrutura da carta.`
+    };
+
+    // 8. Capítulo 8 — Forma e Figura do Corpo (Método de Abraham Ibn Ezra)
+    const ascDecan = getDecanByLon(calculo.angulos.asc.lon);
+    const tempProf = getTemperamentProfile(calculo.temperamento.principal);
+    const ascDegInSign = calculo.angulos.asc.lon % 30;
+    const casa6Meta = getSignMeta((calculo.angulos.asc.signIndex + 5) % 12);
+    const casa6Ruler = calculo.planetas[casa6Meta.regente];
+
+    // Retrato físico dos planetas segundo "O Começo da Sabedoria" (Ibn Ezra)
+    const PLANET_PHYS = {
+        Saturno: {
+            estrutura: "corpo magro, seco ou anguloso, ombros estreitos e postura levemente curvada",
+            rosto: "olhos pequenos e voltados para baixo, dentes irregulares",
+            tezCabelo: "pele escura, amarelada ou pálida, cabelos pretos ou ralos"
+        },
+        Júpiter: {
+            estrutura: "boa estatura, porte nobre e tendência a encorpar com a idade",
+            rosto: "rosto largo, testa ampla e olhos grandes e expressivos",
+            tezCabelo: "pele clara com tom rosado e cabelos castanhos ou ondulados"
+        },
+        Marte: {
+            estrutura: "estatura mediana a alta, corpo seco, musculoso e ágil",
+            rosto: "olhos penetrantes e amarelados, propensão a sinais ou cicatrizes no rosto",
+            tezCabelo: "pele avermelhada ou sardenta, cabelos ruivos ou castanho-avermelhados"
+        },
+        Sol: {
+            estrutura: "porte digno, bem-estruturado, movimentos firmes e voz ressonante",
+            rosto: "rosto redondo ou largo e olhos grandes e brilhantes",
+            tezCabelo: "pele clara ou dourada e cabelos fartos (claros ou castanho-claros)"
+        },
+        Vênus: {
+            estrutura: "estatura mediana, corpo harmonioso e bem-proporcionado",
+            rosto: "rosto simétrico, olhos grandes e escuros, lábios bem-desenhados e voz suave",
+            tezCabelo: "pele macia e clara, cabelos castanhos e agradáveis"
+        },
+        Mercúrio: {
+            estrutura: "corpo esguio, ágil, ossatura fina e dedos longos",
+            rosto: "rosto alongado, testa alta, olhos vivos e voz rápida",
+            tezCabelo: "tez clara ou olivácea e cabelos escuros e finos"
+        },
+        Lua: {
+            estrutura: "estatura mediana a baixa, corpo arredondado e tendência à umidade",
+            rosto: "rosto redondo, olhos grandes e úmidos, com leve assimetria nos traços",
+            tezCabelo: "pele pálida e macia, cabelos finos em tons claros ou castanhos"
+        }
+    };
+
+    const SIGN_PHYS = {
+        Áries: { estrutura: "corpo seco, enxuto e vigoroso", rosto: "rosto alongado e sobrancelhas marcadas" },
+        Touro: { estrutura: "porte firme, sólido e pescoço forte", rosto: "testa larga e olhos grandes" },
+        Gêmeos: { estrutura: "porte ereto, esguio e membros ágeis", rosto: "rosto oval e olhar vivo" },
+        Câncer: { estrutura: "constituição mediana e macia", rosto: "rosto arredondado e feições suaves" },
+        Leão: { estrutura: "porte imponente e ombros largos", rosto: "cabeça ampla e olhos brilhantes" },
+        Virgem: { estrutura: "constituição proporcional e enxuta", rosto: "rosto oval e olhar atento" },
+        Libra: { estrutura: "silhueta harmônica e bem-proporcionada", rosto: "rosto oval e feições agradáveis" },
+        Escorpião: { estrutura: "constituição compacta e resistente", rosto: "rosto largo e olhar intenso" },
+        Sagitário: { estrutura: "porte alongado e acima da média", rosto: "rosto comprido e testa alta" },
+        Capricórnio: { estrutura: "constituição magra, ossuda e seca", rosto: "rosto fino e queixo estreito" },
+        Aquário: { estrutura: "porte firme, bem formado e esguio", rosto: "rosto comprido e harmônico" },
+        Peixes: { estrutura: "corpo macio e propenso à retenção", rosto: "rosto suave e olhos úmidos" }
+    };
+
+    // Classificação dos signos segundo Ibn Ezra
+    const getNaturezaSignoEzra = (signo, grau = 0) => {
+        if (["Gêmeos", "Virgem", "Libra", "Aquário"].includes(signo) || (signo === "Sagitário" && grau < 15)) {
+            return { classe: "Forma Humana", efeito: "proporção estética, feições harmônicas e porte mediano a esguio" };
+        }
+        if (["Áries", "Touro", "Leão", "Capricórnio"].includes(signo) || (signo === "Sagitário" && grau >= 15)) {
+            return { classe: "Quadrúpede/de Voz", efeito: "corpo mais rústico, forte, ossudo ou de traços acentuados" };
+        }
+        return { classe: "Mudo/Aquático", efeito: "corpo mais macio, tendência a reter líquidos e estatura compacta" };
+    };
+
+    const ascPhys = SIGN_PHYS[ascMeta.nome];
+    const natAsc = getNaturezaSignoEzra(ascMeta.nome, ascDegInSign);
+    const planetasCasa1 = Object.values(calculo.planetas).filter((p) => p.house === 1);
+    const almutenNome = calculo.almuten.vencedor;
+
+    // 1. Hierarquia de Ibn Ezra: Planeta na Casa 1 tem primazia; se vazia, Decanato (Face) + Regente/Almuten
+    const significadorPrincipal = planetasCasa1.length
+        ? planetasCasa1[0]
+        : calculo.planetas[ascRuler.nome];
+
+    const sigPhys = PLANET_PHYS[significadorPrincipal.nome];
+    const decanPhys = PLANET_PHYS[ascDecan.regente];
+    const regSignPhys = SIGN_PHYS[ascRuler.signo];
+    const almPhys = PLANET_PHYS[almutenNome];
+
+    const aberturaHierarquia = planetasCasa1.length
+        ? `Com primazia na Casa 1, ${planetasCasa1.map((p) => p.nome).join(" e ")} imprimem ${planetasCasa1.map((p) => PLANET_PHYS[p.nome].estrutura).join(" e ")}, sobrepondo-se ao molde de ${ascMeta.nome} (${natAsc.classe}).`
+        : `Com a Casa 1 vazia, o Ascendente em ${ascMeta.nome} (${natAsc.classe}: ${natAsc.efeito}) e sua ${ascDecan.face}ª Face (${ascDecan.regente}) definem a base: ${ascPhys.estrutura}, refinada por ${decanPhys.estrutura}.`;
+
+    // 2. Orientalidade, Fase Lunar e Latitude Eclíptica
+    const diffRegSol = norm360(sun.lon - significadorPrincipal.lon);
+    const sigOriental = significadorPrincipal.nome === "Sol" ? true : (diffRegSol > 0 && diffRegSol < 180);
+    const diffLuaSol = norm360(moon.lon - sun.lon);
+    const luaCrescente = diffLuaSol >= 0 && diffLuaSol < 180;
+
+    // Checagem segura de latitude eclíptica (caso o objeto do planeta possua `lat`)
+    const notaLatitude = typeof significadorPrincipal.lat === "number" && Math.abs(significadorPrincipal.lat) >= 0.5
+        ? ` Em latitude ${significadorPrincipal.lat > 0 ? "norte" : "sul"}, ${significadorPrincipal.nome} tende a ${significadorPrincipal.lat > 0 ? "elevar a estatura" : "compactar o porte"} frente à média familiar.`
+        : "";
+
+    // Aspectos estreitos ao Ascendente ou ao Regente
+    const aspectosRelevantes = aspectosDetalhados
+        .filter((a) => (a.isAngle && a.p2 === "ASC") || (!a.isAngle && (a.p1 === ascRuler.nome || a.p2 === ascRuler.nome)))
+        .map((a) => (a.isAngle ? a.p1 : (a.p1 === ascRuler.nome ? a.p2 : a.p1)))
+        .filter((nome) => nome && nome !== significadorPrincipal.nome);
+    const aspectosUnicos = [...new Set(aspectosRelevantes)].slice(0, 2);
+
+    const notaAspectos = aspectosUnicos.length
+        ? ` Aspectos de ${aspectosUnicos.join(" e ")} modulam o formato base.`
+        : "";
+
+    const fisionomiaTabela = [
+        {
+            dimensao: "Hierarquia do Corpo e Estatura",
+            testemunhos: `${planetasCasa1.length ? `Casa 1: ${planetasCasa1.map((p) => p.nome).join(", ")}` : `ASC ${ascMeta.nome} · ${ascDecan.face}ª Face (${ascDecan.regente})`} · Regente ${ascRuler.nome} em ${ascRuler.signo}`,
+            leitura: `${aberturaHierarquia} O regente ${ascRuler.nome} em ${ascRuler.signo} acrescenta ${regSignPhys.estrutura}. ${significadorPrincipal.nome} ${sigOriental ? "oriental ao Sol (maior vigor e estrutura)" : "ocidental ao Sol (constituição mais contida)"} e a Lua ${luaCrescente ? "crescente (maior volume e umidade)" : "minguante (corpo mais enxuto)"} ajustam a estatura.${notaLatitude}${notaAspectos}`
+        },
+        {
+            dimensao: "Rosto, Olhos e Traços",
+            testemunhos: `${significadorPrincipal.nome} · ${ascMeta.nome} · ${ascDecan.face}ª Face (${ascDecan.regente})`,
+            leitura: `As feições combinam ${ascMeta.nome} (${ascPhys.rosto}) com a assinatura de ${significadorPrincipal.nome} (${sigPhys.rosto}). ${!planetasCasa1.length ? `Pela ${ascDecan.face}ª Face de ${ascDecan.regente}, somam-se nuances de ${decanPhys.rosto}.` : `O regente ${ascRuler.nome} em ${ascRuler.signo} matiza o semblante com ${regSignPhys.rosto}.`}`
+        },
+        {
+            dimensao: "Tez, Cabelos e Almuten",
+            testemunhos: `Almuten ${almutenNome} (${calculo.almuten.pontos} pts) · Temperamento ${calculo.temperamento.principal} · Lua ${luaCrescente ? "Crescente" : "Minguante"}`,
+            leitura: `A tez e os cabelos refletem ${sigPhys.tezCabelo}, em acordo com o temperamento ${calculo.temperamento.principal} (${tempProf.subtitulo.toLowerCase()}). ${almutenNome === significadorPrincipal.nome
+                ? `Como Almuten da carta, ${almutenNome} consolida esses traços como dominantes.`
+                : `Como Almuten da carta, ${almutenNome} atua como temperador final, somando ${almPhys.tezCabelo}.`
+                } Seguindo o princípio de Ibn Ezra, todos esses testemunhos ajustam-se à linhagem familiar e à origem geográfica do nativo.`
+        }
+    ];
+
+    const capitulo8 = {
+        aparencia: fisionomiaTabela.map((r) => `${r.dimensao}: ${r.leitura}`).join(" "),
+        fisionomiaTabela,
+        eixosSaude: [
+            { eixo: `Ascendente (${ascMeta.nome})`, regente: `${ascRuler.nome} (C.${ascRuler.house})`, foco: `${ascMeta.saude} Como regente do corpo, a rotina da Casa ${ascRuler.house} reflete diretamente na vitalidade.` },
+            { eixo: `Lua (${moon.signo} · C.${moon.house})`, regente: `${getSignMeta(moon.signIndex).regente}`, foco: `${getSignMeta(moon.signIndex).saude} Governa nutrição, humores, sono e recuperação orgânica.` },
+            { eixo: `Casa VI (${casa6Meta.nome})`, regente: `${casa6Ruler.nome} (C.${casa6Ruler.house})`, foco: `${casa6Meta.saude} Indica cuidados preventivos ligados à carga de trabalho e hábitos diários.` },
+            { eixo: `Sol (${sun.signo} · C.${sun.house})`, regente: `${getSignMeta(sun.signIndex).regente}`, foco: `${getSignMeta(sun.signIndex).saude} Sustenta o calor vital e a capacidade de recuperação física.` }
+        ],
+        recomendacoes: `${tempProf.saude} Cultivar constância nos horários de sono, atividade física compatível com o seu porte e moderação nos excessos contrários ao seu humor dominante é o caminho clássico para preservar saúde e longevidade.`
+    };
+
+    const daemonInfo = {
+        planeta: calculo.almuten.vencedor,
+        anjo: PLANET_ROLE[calculo.almuten.vencedor].anjo,
+        texto: `Na tradição árabe-medieval (Ghāyat al-Ḥakīm / Picatrix), a Natureza Perfeita (Daemon) vincula-se à esfera do planeta que domina os cinco lugares vitais: ${calculo.almuten.vencedor}, presidido por ${PLANET_ROLE[calculo.almuten.vencedor].anjo}. Atua como bússola interior voltada para ${PLANET_ROLE[calculo.almuten.vencedor].dominio}.`
+    };
+
+    // Tríade Pessoal & Temperamento Info
+    const ascGlyph = SIGN_GLYPHS[calculo.angulos.asc.signIndex];
+    const sunGlyph = SIGN_GLYPHS[sun.signIndex];
+    const moonGlyph = SIGN_GLYPHS[moon.signIndex];
+
+    const triadePessoal = {
+        asc: {
+            titulo: `ASCENDENTE EM ${ascMeta.nome.toUpperCase()} (${fmtDegMinOnly(calculo.angulos.asc.lon)} ${ascGlyph})`,
+            texto: `Você encara a vida com ${ascMeta.resumo}. Governado por ${ascRuler.nome} na Casa ${ascRuler.house} (${ascRuler.signo}), o seu caminho se fortalece quando você alinha a sua postura exterior aos temas de ${HOUSE_META[ascRuler.house].tema}.`
+        },
+        sol: {
+            titulo: `SOL EM ${getSignMeta(sun.signIndex).nome.toUpperCase()} (${fmtDegMinOnly(sun.lon)} ${sunGlyph})`,
+            texto: `Com o Sol em ${sun.signo} na Casa ${sun.house}, a sua jornada de propósito e reconhecimento passa por ${getSignMeta(sun.signIndex).resumo}, voltando a sua vitalidade para ${HOUSE_META[sun.house].tema}.`
+        },
+        lua: {
+            titulo: `LUA EM ${getSignMeta(moon.signIndex).nome.toUpperCase()} (${fmtDegMinOnly(moon.lon)} ${moonGlyph})`,
+            texto: `A Lua em ${moon.signo} na Casa ${moon.house} molda a sua sensibilidade, memória e ritmo cotidiano por meio de ${getSignMeta(moon.signIndex).resumo}, ligando o seu bem-estar emocional aos assuntos de ${HOUSE_META[moon.house].tema}.`
+        }
+    };
+
+    const temperamentoInfo = {
+        principal: calculo.temperamento.principal,
+        subtitulo: tempProf.subtitulo,
+        resumo: tempProf.resumo,
+        contagem: calculo.temperamento.contagem,
+        textoDetalhado: `Somando as qualidades do Ascendente (${ascMeta.nome}), do seu regente (${ascRuler.nome}), da Lua (${moon.signo}) e do Almuten (${calculo.almuten.vencedor}), o temperamento de ${mapa.nome} aponta Quente (${calculo.temperamento.contagem.quente}), Úmido (${calculo.temperamento.contagem.umido}), Frio (${calculo.temperamento.contagem.frio}) e Seco (${calculo.temperamento.contagem.seco}), resultando no perfil ${calculo.temperamento.principal} (${tempProf.subtitulo}).`
+    };
+
+    const dCorr = DAEMON_CORRESPONDENCES[calculo.almuten.vencedor] || DAEMON_CORRESPONDENCES.Sol;
+    const capitulo9Extras = {
+        mansaoExplicacao: `Na tradição árabe-medieval (al-Bīrūnī e Ghāyat al-Ḥakīm / Picatrix), o zodíaco é dividido em 28 Mansões Lunares (Manāzil al-Qamar) de 12°51'26'' cada, correspondendo ao trajeto diário da Lua. A mansão ocupada pela Lua no nascimento revela a tonalidade sutil do temperamento instintivo, os tipos de iniciativas naturalmente favorecidas (Saʿd) e os excessos que convém evitar (Naḥs).`,
+        daemonExplicacao: `No tratado Ghāyat al-Ḥakīm (Picatrix), a "Natureza Perfeita" (al-Ṭibāʿ al-Tāmm ou Daemon) é o princípio espiritual que guia a vocação e o discernimento do nativo. Vinculada ao Almuten Figuris (${calculo.almuten.vencedor}, regido por ${PLANET_ROLE[calculo.almuten.vencedor].anjo}), expressa-se de modo concreto por meio de suas correspondências clássicas (al-Munāsabāt): Metal: ${dCorr.metal} · Pedra: ${dCorr.pedra} · Cor: ${dCorr.cor} · Incenso/Erva: ${dCorr.incenso} · Quadrado Mágico (al-Wafq): ${dCorr.quadrado}.`,
+        duodecimasExplicacao: `As Duodécimas Partes (al-Ithnā ʿAshariyyāt) dividem cada signo de 30° em doze micro-signos de 2°30', revelando uma segunda camada oculta que matiza a atuação de cada planeta. Já as Faces Caldeias (al-Wujūh / 36 Decanatos de 10°) conferem a fisionomia fina do grau ocupado, atuando como a "vestimenta" prática pela qual o planeta se apresenta no mundo.`
+    };
+
+    // 9. Técnicas Preditivas + Guia dos 4 Temas
+    const firdaria = calculateFirdaria(calculo, mapa, refDate);
+    const profeccoes = calculateProfections(calculo, mapa, refDate);
+    const revolucaoSolar = calculateSolarReturn(calculo, mapa, profeccoes.atual, refDate);
+    const retornosPlanetarios = calculatePlanetaryReturns(calculo, mapa, refDate);
+
+    const guiaQuatroTemas = [
+        {
+            tema: "Carreira",
+            casas: "Casa 10 (e Casa 6 para rotina)",
+            significadores: `Regente da 10 (${mcRuler.nome}, C.${mcRuler.house}) · Sol, Saturno, Marte e Vênus`,
+            leitura: `Neste ciclo, verifique o alinhamento entre ${mcRuler.nome} e os Senhores do Tempo (Firdaria de ${firdaria.ativo.planeta} e Senhor do Ano ${profeccoes.atual.senhorAno}). ${profeccoes.atual.casa === 10 || revolucaoSolar.ascSRNaCasaNatal === 10 ? "A Casa 10 está diretamente ativada neste ano, tornando carreira e reconhecimento protagonistas." : "Observe os meses profectados de Casa 10 e Casa 6 no calendário mensal como janelas-chave para avanços profissionais."}`
+        },
+        {
+            tema: "Relacionamentos",
+            casas: "Casa 7 (e Casa 5 para romances)",
+            significadores: `Regente da 7 (${dscRuler.nome}, C.${dscRuler.house}) · Vênus, Lua e Marte`,
+            leitura: `${profeccoes.atual.casa === 7 || revolucaoSolar.ascSRNaCasaNatal === 7 ? "A Casa 7 recebe destaque direto na Profecção ou no Ascendente da Revolução Solar, sinalizando ano decisivo para parcerias, acordos e vida a dois." : `Com ${dscRuler.nome} regendo a Casa 7, acompanhe os trânsitos sobre ${dscRuler.nome} e Vênus e os meses profectados das Casas 7 e 5 para identificar as melhores janelas afetivas.`}`
+        },
+        {
+            tema: "Finanças",
+            casas: "Casa 2 (e Casas 8/11 para ganhos extras)",
+            significadores: `Regente da 2 (${getSignMeta((calculo.angulos.asc.signIndex + 1) % 12).regente}) · Júpiter e Parte da Fortuna (C.${partesEnriched[0].house})`,
+            leitura: `${[2, 8, 11].includes(profeccoes.atual.casa) || firdaria.casaFocoAtual === 2 ? "O eixo financeiro está fortemente acionado pelos Senhores do Tempo (Firdaria/Profeção), favorecendo reorganização patrimonial, novas fontes de renda ou acordos de recursos compartilhados." : "Acompanhe os meses profectados das Casas 2 e 8 e os trânsitos de Júpiter sobre o regente da Casa 2 e a Parte da Fortuna."}`
+        },
+        {
+            tema: "Saúde",
+            casas: "Casa 1 (corpo físico) e Casa 6 (rotina/doenças)",
+            significadores: `Regente do ASC (${ascRuler.nome}, C.${ascRuler.house}) · Lua e Sol`,
+            leitura: `${[1, 6].includes(profeccoes.atual.casa) || [1, 6].includes(revolucaoSolar.ascSRNaCasaNatal) ? "O eixo vital (Casas 1/6) está em evidência anual: excelente para renovar hábitos físicos, exames preventivos e disciplina na rotina." : "Mantenha atenção preventiva especialmente nos meses em que a profecção mensal ativa a Casa 1 ou a Casa 6, ou sob quadraturas/oposições de Marte e Saturno ao Ascendente e à Lua."}`
+        }
+    ];
+
+    const introducaoParagrafos = {
+        abertura: `Este conteúdo foi elaborado por Pégasus com base nos fundamentos da Astrologia Clássica, sobretudo na tradição árabe e medieval (ʿIlm Aḥkām al-Nujūm — a Ciência dos Juízos das Estrelas). Inspirado na tradição astrológica deixada por grandes autores árabes — como Al-Bīrūnī, Abū Maʿshar, Māshāʾallāh, Al-Khayyāṭ, Sahl ibn Bishr e Ibn Ezra —, este trabalho resgata uma poderosa ferramenta astrológica atemporal, estruturada e voltada para a compreensão clara e funcional de vários aspectos da vida de ${nativoArtigo}.`,
+        paraQueServe: `Na visão clássica, o céu no instante exato do nascimento não impõe um destino cego, mas funciona como uma bússola e um retrato simbólico da sua natureza. Ele revela as inclinações do temperamento, os talentos que fluem com facilidade, as áreas da vida que pedem mais paciência e os ciclos de tempo em que cada tema ganha destaque. Conhecer a própria carta é aprender a navegar com mais lucidez: aproveitar os ventos favoráveis e conduzir com prudência as travessias mais exigentes.`,
+        abordado: `A leitura percorre a natividade em camadas complementares: os Pilares Estruturais (Ascendente, Sol, Lua, Seita, Temperamento, Almuten Figuris e Lote da Fortuna), os Sete Planetas Clássicos e os Nodos Lunares, as Doze Casas com seus regentes, as Estrelas Fixas com precessão calculada para o ano do nascimento, as Partes Árabes, Aspectos, Recepção e Contraste de Naturezas, Relacionamentos, Carreira e Raízes, Corpo Físico e Saúde, Mansão Lunar, Daemon, Duodécimas, Firdaria, Retornos Planetários, Profecções, Revolução Solar, Direções e Trânsitos.`,
+        encerramento: `Que a leitura deste mapa natal seja assertiva e esclarecedora — contribuindo para o seu autoconhecimento, fortalecendo a capacidade de tomar decisões em harmonia com o seu propósito e iluminando com sabedoria os passos da sua jornada.`
+    };
+    const introducao = `${introducaoParagrafos.abertura}\n\n${introducaoParagrafos.paraQueServe}`;
+
+    const jupHouse = calculo.planetas.Júpiter.house;
+    const venHouse = calculo.planetas.Vênus.house;
+    const satHouse = calculo.planetas.Saturno.house;
+    const marHouse = calculo.planetas.Marte.house;
+    const subTxt = firdaria.subAtivo ? `, sob a sub-regência de ${firdaria.subAtivo.subRegente}` : "";
+    const casaRelogio = firdaria.casaFocoAtual;
+    const temaRelogio = HOUSE_META[casaRelogio]?.tema || firdaria.temaFocoAtual;
+
+    const conclusaoParagrafos = [
+        `A leitura íntegra do mapa natal de ${mapa.nome} revela uma estrutura coesa: a constituição e a postura diante do mundo apoiam-se no Ascendente em ${ascMeta.nome}, governado por ${ascRuler.nome} na Casa ${ascRuler.house}; o comando superior do Mapa Natal (Almuten Figuris) pertence a ${calculo.almuten.vencedor} (${calculo.almuten.pontos} pontos); a vocação e projeção profissional manifestam-se pelo Meio do Céu em ${mcMeta.nome}; e o sustento material corre pela Segunda Casa em ${casa2Meta.nome}.`,
+        `Nos setores testemunhados pelos benéficos — Júpiter na Casa ${jupHouse} e Vênus na Casa ${venHouse} —, a carta promete amparo, concórdia e caminhos favoráveis. Já onde operam os maléficos — Saturno na Casa ${satHouse} e Marte na Casa ${marHouse} —, o contexto exige aprendizado, prudência nas decisões e postura firme diante das adversidades. Conforme os autores árabes e medievais, os astros inclinam o temperamento e assinalam as estações do tempo, mas não suprimem a virtude da alma: a sabedoria coopera com o universo em consonância com o propósito, usando a prudência para vivenciar os desafios da jornada com equilíbrio e discernimento.`,
+        `Vivendo o ciclo maior da Firdaria de ${firdaria.ativo.planeta} (${firdaria.ativo.anoInicio}–${firdaria.ativo.anoFim})${subTxt}, o relógio celeste convoca a sua atenção para os assuntos da Casa ${casaRelogio} (${temaRelogio}). Conduzir esta etapa com diligência e medida é o caminho seguro para colher os frutos prometidos pela sua raiz natal.`,
+        `Que este tratado sirva de guia para o seu autoconhecimento, saúde, prosperidade e paz de espírito.`
+    ];
+
+    const conclusao = conclusaoParagrafos.join("\n\n");
+    const sinteseGeral = `Ascendente em ${ascMeta.nome}: ${ascMeta.resumo}. Sol em ${sun.signo} (Casa ${sun.house}) e Lua em ${moon.signo} (Casa ${moon.house}). Almuten em ${calculo.almuten.vencedor} (${calculo.almuten.pontos} pts), Temperamento ${calculo.temperamento.principal} e Mansão Lunar ${mansaoEnriched.numero} (${mansaoEnriched.nome}).`;
+
+    const bibliografia = [
+        "Al-Bīrūnī (973–1048): Kitāb al-Tafhīm li-Awāʾil Ṣināʿat al-Tanjīm — Fundamentos astronômicos, dignidades, temperamentos, mediedades e Lotes Árabes.",
+        "Al-Khayyāṭ (c. 770–835): Kitāb al-Mawālīd — Delineação prática das doze casas, regentes e juízos sobre sustento, alianças e ofícios.",
+        "Māshāʾallāh (c. 740–815): Kitāb al-Mawālīd e Kitāb fī al-Qabūl — Regras clássicas de testemunho, aplicação, separação e recepção planetária.",
+        "Abū Maʿshar (787–886): Kitāb al-Mudkhal al-Kabīr e Taḥāwīl Sinī al-Mawālīd — Naturezas planetárias, seita, Firdaria, profecções e revoluções solares.",
+        "Ibn Ezra (1089–1167): Sefer ha-Moladot e Reshit Ḥokhmah — Sistematização medieval do Almuten Figuris sobre os cinco lugares vitais.",
+        "Sahl ibn Bishr (c. 786–845): Kitāb al-Ikhtiyārāt e Kitāb al-Mawālīd — Aforismos de força acidental, eleições e condições lunares.",
+        "Ibn Abī al-Rijāl (séc. XI): Kitāb al-Bāriʿ fī Aḥkām al-Nujūm — Síntese enciclopédica da tradição árabe sobre natividades.",
+        "Al-Ṣūfī (903–986): Kitāb Ṣuwar al-Kawākib al-Thābita — Catálogo astronômico, magnitudes e naturezas das estrelas fixas e 48 constelações.",
+        "Al-Qurṭubī (906–964): Ghāyat al-Ḥakīm (Picatrix) — Doutrina das 28 Mansões Lunares, 36 Decanatos, Natureza Perfeita (Daemon) e imagens celestes."
+    ];
+
+    return {
+        ...calculo,
+        nomeMapa: mapa.nome,
+        planetas: planetsEnriched,
+        partes: partesEnriched,
+        mansaoLunar: mansaoEnriched,
+        estrelasConjuncoes,
+        constelacoesClassicas: CLASSICAL_CONSTELLATIONS,
+        dozeCasas,
+        aspectosDetalhados,
+        distribuicao,
+        angulosTextos,
+        chapterIntros,
+        triadePessoal,
+        temperamentoInfo,
+        capitulo9Extras,
+        guiaQuatroTemas,
+        textoSeita,
+        textoAlmuten,
+        textoTemperamento,
+        capitulo7,
+        capitulo8,
+        daemonInfo,
+        firdaria,
+        profeccoes,
+        revolucaoSolar,
+        retornosPlanetarios,
+        introducao,
+        introducaoParagrafos,
+        conclusao,
+        conclusaoParagrafos,
+        sinteseGeral,
+        bibliografia
+    };
+}
+
+module.exports = { enrichChartWithTexts };
