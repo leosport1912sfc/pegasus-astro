@@ -1,16 +1,16 @@
 const fs = require("fs");
 const path = require("path");
 
-const CMS_PATH = path.join(__dirname, "cms.json");
-
-const DEFAULT_CMS = {
-    global: {},
-    mapas: {}
-};
+const SOURCE_CMS_PATH = path.join(__dirname, "cms.json");
+const CMS_PATH = process.env.VERCEL ? "/tmp/cms.json" : SOURCE_CMS_PATH;
 
 function ensureCmsFile() {
     if (!fs.existsSync(CMS_PATH)) {
-        fs.writeFileSync(CMS_PATH, JSON.stringify(DEFAULT_CMS, null, 2), "utf8");
+        if (process.env.VERCEL && fs.existsSync(SOURCE_CMS_PATH)) {
+            fs.copyFileSync(SOURCE_CMS_PATH, CMS_PATH);
+        } else {
+            fs.writeFileSync(CMS_PATH, JSON.stringify(DEFAULT_CMS, null, 2), "utf8");
+        }
     }
 }
 
