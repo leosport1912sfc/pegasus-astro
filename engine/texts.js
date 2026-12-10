@@ -369,33 +369,38 @@ function enrichChartWithTexts(calculo, mapa, refDate = new Date()) {
         const role = PLANET_ROLE[p.nome];
         const decanato = getDecanByLon(p.lon);
         const dispositor = calculo.planetas[sMeta.regente];
+        const mesmoRegente = sMeta.regente === p.nome;
 
         const inSect = isDiurna
             ? ["Sol", "Júpiter", "Saturno"].includes(p.nome)
             : ["Lua", "Vênus", "Marte"].includes(p.nome);
         const seitaNota = p.nome === "Mercúrio"
-            ? "Como planeta versátil, Mercúrio adapta sua atuação ao contexto do signo e dos aspectos que recebe."
+            ? "Como astro versátil, Mercúrio ajusta a sua natureza ao signo e aos planetas que o aspectam."
             : inSect
-                ? `Por pertencer à Seita ${calculo.seita} da carta, ${p.nome} atua de forma mais construtiva e alinhada ao ritmo geral da natividade.`
-                : `Atuando fora de seita nesta carta ${calculo.seita.toLowerCase()}, ${p.nome} exige mais consciência e moderação para entregar seus melhores frutos.`;
+                ? `Pertencendo à seita ${calculo.seita.toLowerCase()} da figura, ${p.nome} age com medida, juízo reto e proveito constante.`
+                : `Atuando fora de seita nesta carta ${calculo.seita.toLowerCase()}, ${p.nome} mostra-se mais exigente e pede maior governo da razão.`;
+
+        const dispRef = mesmoRegente
+            ? "por estar no próprio domicílio, dispõe de si mesmo"
+            : `apoia-se no seu dispositor (${sMeta.regente}, na Casa ${dispositor?.house || 1})`;
 
         const digTxt = p.essentialScore >= 4
-            ? `${p.nome} possui dignidade essencial elevada (${p.dignidades.join(", ")}), agindo com autonomia, recursos próprios e clareza.`
+            ? `${p.nome} está forte em dignidade essencial (${p.dignidades.join(", ")}), dispondo de meios próprios e autonomia.`
             : p.essentialScore < 0
-                ? `${p.nome} opera em terreno desafiador (${p.dignidades.join(", ")}), pedindo paciência, preparo e apoio do seu dispositor (${sMeta.regente}, na Casa ${dispositor?.house || 1}).`
-                : `${p.nome} encontra-se em condição moderada (${p.dignidades.join(", ")}), apoiando-se fortemente na casa que ocupa, nos aspectos recebidos e no comando do seu dispositor (${sMeta.regente}, na Casa ${dispositor?.house || 1}).`;
+                ? `${p.nome} encontra-se debilitado (${p.dignidades.join(", ")}), pedindo paciência, preparo e amparo — ${dispRef}.`
+                : `${p.nome} está em condição moderada (${p.dignidades.join(", ")}), dependendo da força da casa, dos aspectos recebidos e — ${dispRef}.`;
 
         const condExtra = [
-            p.inJoy ? `Encontra-se em seu Gozo Planetário clássico (Casa ${p.house}), o que fortalece sua fluidez e conforto de atuação.` : "",
-            p.retrograde ? "Em movimento retrógrado (Rājiʿ), volta sua força para dentro, pedindo revisão cuidadosa e maturação antes das decisões definitivas." : "",
-            p.solarCondition !== "Livre" ? `Condição solar: ${p.solarCondition}, o que exige atenção redobrada à visibilidade e à paciência na manifestação deste planeta.` : "",
-            p.pitted ? "Posicionado em Grau Poço (al-Ḥufar), pede persistência extra diante de eventuais travas iniciais." : ""
+            p.inJoy ? `Encontra-se na sua casa de júbilo (Casa ${p.house}), o que favorece a sua atuação.` : "",
+            p.retrograde ? "Em movimento retrógrado (Rājiʿ), volta parte da força para dentro, pedindo revisão e paciência antes de concluir assuntos." : "",
+            p.solarCondition !== "Livre" ? `Condição solar: ${p.solarCondition}, o que reduz a sua visibilidade imediata e exige cautela.` : "",
+            p.pitted ? "Situado em Grau Poço (al-Ḥufar), pode encontrar travas no começo, superadas com persistência." : ""
         ].filter(Boolean).join(" ");
 
         const houseSpec = getPlanetHouseDelineation(p.nome, p.house);
         const duoReg = p.duodecima?.regente || sMeta.regente;
         const duoSigno = p.duodecima?.signo || p.signo;
-        const dinamicaDuoFace = `${p.nome} ocupa ${p.formatado} na Casa ${p.house}, sob a ${decanato.face}ª Face Caldeia de ${p.signo} (regida por ${decanato.regente}) e projeta sua Duodécima Parte em ${duoSigno} (regida por ${duoReg}). Enquanto a Face Caldeia colore a expressão visível do planeta com o tom de ${decanato.regente} (${decanato.texto.toLowerCase().replace(/^face de /, "")}), a Duodécima em ${duoSigno} acrescenta uma corrente interna governada por ${duoReg} — criando uma ponte sutil entre a aparência imediata da Casa ${p.house} e o estilo de ${duoSigno}.`;
+        const dinamicaDuoFace = `${p.nome} está a ${p.formatado} na Casa ${p.house}, sob a ${decanato.face}ª Face Caldeia de ${p.signo} (regida por ${decanato.regente}) e projeta a sua Duodécima Parte em ${duoSigno} (regida por ${duoReg}). A Face imprime o tom exterior de ${decanato.regente} (${decanato.texto.toLowerCase().replace(/^face de /, "")}), enquanto a Duodécima em ${duoSigno} acrescenta uma inclinação interna governada por ${duoReg}, ligando o modo de agir na Casa ${p.house} à natureza de ${duoSigno}.`;
 
         planetsEnriched[key] = {
             ...p,
@@ -403,8 +408,8 @@ function enrichChartWithTexts(calculo, mapa, refDate = new Date()) {
             dispositor: sMeta.regente,
             dispositorCasa: dispositor?.house || 1,
             dinamicaDuoFace,
-            textoSigno: `Em ${p.signo} (${sMeta.elemento}, ${sMeta.qualidade}), ${p.nome} (${role.arabe}) expressa ${role.dominio} por meio de ${sMeta.resumo}. ${digTxt} ${seitaNota} ${condExtra}`.trim(),
-            textoCasa: `${houseSpec ? `Na Casa ${p.house} (${hMeta.titulo} · ${hMeta.tipo}): ${houseSpec}` : `Na Casa ${p.house} (${hMeta.titulo}), volta sua atuação diretamente para ${hMeta.tema}.`} Ocupa a ${decanato.face}ª Face Caldeia (${decanato.regente}): ${decanato.texto}`
+            textoSigno: `Em ${p.signo} (${sMeta.elemento}, ${sMeta.qualidade}), ${p.nome} (${role.arabe}) governa ${role.dominio} com ${sMeta.resumo}. ${digTxt} ${seitaNota} ${condExtra}`.trim(),
+            textoCasa: `${houseSpec ? `Na Casa ${p.house} (${hMeta.titulo} · ${hMeta.tipo}): ${houseSpec}` : `Na Casa ${p.house} (${hMeta.titulo}), volta a sua atuação para ${hMeta.tema}.`} Ocupa a ${decanato.face}ª Face Caldeia (${decanato.regente}): ${decanato.texto}`
         };
     }
 
@@ -496,12 +501,12 @@ function enrichChartWithTexts(calculo, mapa, refDate = new Date()) {
 
     // 5. Ângulos & Sizígia (Tabela Cap. 1)
     const angulosTextos = [
-        { nome: "Ascendente (al-Ṭāliʿ)", pos: calculo.angulos.asc.formatado, regente: `${ascMeta.regente} (C.${ascRuler.house})`, texto: `Sobe em ${ascMeta.nome} (${ascMeta.elemento}, ${ascMeta.qualidade}): constituição vital, postura exterior e rumo pessoal (${ascMeta.resumo}).` },
-        { nome: "Meio do Céu (Wasaṭ al-Samāʾ)", pos: calculo.angulos.mc.formatado, regente: `${mcMeta.regente} (C.${mcRuler.house})`, texto: `Culmina em ${mcMeta.nome}: topo da vida pública, vocação, profissão e reconhecimento (${mcMeta.resumo}).` },
-        { nome: "Descendente (al-Ghārib)", pos: calculo.angulos.dsc.formatado, regente: `${dscMeta.regente} (C.${dscRuler.house})`, texto: `Opõe-se em ${dscMeta.nome}: perfil do cônjuge, sócios, contratos e acordos abertos.` },
-        { nome: "Fundo do Céu (Wasaṭ al-Arḍ)", pos: calculo.angulos.ic.formatado, regente: `${icMeta.regente} (C.${icRuler.house})`, texto: `Firma-se em ${icMeta.nome}: raízes, família de origem, patrimônio imóvel e desfecho das coisas.` },
-        { nome: "Vértex (Nuqṭat al-Qadar)", pos: calculo.angulos.vertex.formatado, regente: `${getSignMeta(calculo.angulos.vertex.signIndex).regente}`, texto: `Ponto auxiliar ocidental em ${calculo.angulos.vertex.signo}: encontros e acontecimentos marcantes sob trânsitos.` },
-        { nome: `Sizígia Pré-Natal (${calculo.sizigiaPrenatal.type})`, pos: calculo.sizigiaPrenatal.formatado, regente: `${getSignMeta(calculo.sizigiaPrenatal.signIndex).regente}`, texto: `Lunação anterior ao nascimento em ${calculo.sizigiaPrenatal.signo}; um dos cinco lugares hilegíacos do Almuten Figuris.` }
+        { nome: "Ascendente (al-Ṭāliʿ)", pos: calculo.angulos.asc.formatado, regente: `${ascMeta.regente} (C.${ascRuler.house})`, texto: `Sobe em ${ascMeta.nome} (${ascMeta.elemento}, ${ascMeta.qualidade}): constituição física, postura exterior e rumo geral da vida (${ascMeta.resumo}).` },
+        { nome: "Meio do Céu (Wasaṭ al-Samāʾ)", pos: calculo.angulos.mc.formatado, regente: `${mcMeta.regente} (C.${mcRuler.house})`, texto: `Culmina em ${mcMeta.nome}: ofício, reputação pública, autoridade e realizações profissionais (${mcMeta.resumo}).` },
+        { nome: "Descendente (al-Ghārib)", pos: calculo.angulos.dsc.formatado, regente: `${dscMeta.regente} (C.${dscRuler.house})`, texto: `Põe-se em ${dscMeta.nome}: cônjuge, sociedades comerciais, contratos e adversários declarados.` },
+        { nome: "Fundo do Céu (Wasaṭ al-Arḍ)", pos: calculo.angulos.ic.formatado, regente: `${icMeta.regente} (C.${icRuler.house})`, texto: `Firma-se em ${icMeta.nome}: pais, família de origem, bens imóveis e desfecho das coisas.` },
+        { nome: "Vértex (Nuqṭat al-Qadar)", pos: calculo.angulos.vertex.formatado, regente: `${getSignMeta(calculo.angulos.vertex.signIndex).regente}`, texto: `Ponto auxiliar ocidental em ${calculo.angulos.vertex.signo}: encontros e acontecimentos marcantes quando ativado por trânsitos.` },
+        { nome: `Sizígia Pré-Natal (${calculo.sizigiaPrenatal.type})`, pos: calculo.sizigiaPrenatal.formatado, regente: `${getSignMeta(calculo.sizigiaPrenatal.signIndex).regente}`, texto: `Lunação que precedeu o nascimento em ${calculo.sizigiaPrenatal.signo}; um dos cinco lugares considerados no cálculo do Almuten Figuris.` }
     ];
 
     // 6. Textos Introdutórios de cada Capítulo
@@ -651,15 +656,17 @@ function enrichChartWithTexts(calculo, mapa, refDate = new Date()) {
     const triadePessoal = {
         asc: {
             titulo: `ASCENDENTE EM ${ascMeta.nome.toUpperCase()} (${fmtDegMinOnly(calculo.angulos.asc.lon)} ${ascGlyph})`,
-            texto: `Você encara a vida com ${ascMeta.resumo}. Governado por ${ascRuler.nome} na Casa ${ascRuler.house} (${ascRuler.signo}), o seu caminho se fortalece quando você alinha a sua postura exterior aos temas de ${HOUSE_META[ascRuler.house].tema}.`
+            texto: ascRuler.house === 1
+                ? `Sobe ${ascMeta.nome}, imprimindo ${ascMeta.resumo}. O seu regente, ${ascRuler.nome}, está na própria Casa 1 (${ascRuler.signo}), o que dá autonomia, firmeza de caráter e iniciativa direta na condução da vida.`
+                : `Sobe ${ascMeta.nome}, imprimindo ${ascMeta.resumo}. Como o seu regente (${ascRuler.nome}) ocupa a Casa ${ascRuler.house} em ${ascRuler.signo}, o rumo e os esforços principais voltam-se para ${HOUSE_META[ascRuler.house].tema}.`
         },
         sol: {
             titulo: `SOL EM ${getSignMeta(sun.signIndex).nome.toUpperCase()} (${fmtDegMinOnly(sun.lon)} ${sunGlyph})`,
-            texto: `Com o Sol em ${sun.signo} na Casa ${sun.house}, a sua jornada de propósito e reconhecimento passa por ${getSignMeta(sun.signIndex).resumo}, voltando a sua vitalidade para ${HOUSE_META[sun.house].tema}.`
+            texto: `O Sol em ${sun.signo} na Casa ${sun.house} dirige o brio, a palavra e a busca por reconhecimento para ${HOUSE_META[sun.house].tema}, atuando com ${getSignMeta(sun.signIndex).resumo}.`
         },
         lua: {
             titulo: `LUA EM ${getSignMeta(moon.signIndex).nome.toUpperCase()} (${fmtDegMinOnly(moon.lon)} ${moonGlyph})`,
-            texto: `A Lua em ${moon.signo} na Casa ${moon.house} molda a sua sensibilidade, memória e ritmo cotidiano por meio de ${getSignMeta(moon.signIndex).resumo}, ligando o seu bem-estar emocional aos assuntos de ${HOUSE_META[moon.house].tema}.`
+            texto: `A Lua em ${moon.signo} na Casa ${moon.house} governa os humores, a memória e a rotina por meio de ${getSignMeta(moon.signIndex).resumo}, ligando o sustento e o sossego diário a ${HOUSE_META[moon.house].tema}.`
         }
     };
 
@@ -668,14 +675,14 @@ function enrichChartWithTexts(calculo, mapa, refDate = new Date()) {
         subtitulo: tempProf.subtitulo,
         resumo: tempProf.resumo,
         contagem: calculo.temperamento.contagem,
-        textoDetalhado: `Somando as qualidades do Ascendente (${ascMeta.nome}), do seu regente (${ascRuler.nome}), da Lua (${moon.signo}) e do Almuten (${calculo.almuten.vencedor}), o temperamento de ${mapa.nome} aponta Quente (${calculo.temperamento.contagem.quente}), Úmido (${calculo.temperamento.contagem.umido}), Frio (${calculo.temperamento.contagem.frio}) e Seco (${calculo.temperamento.contagem.seco}), resultando no perfil ${calculo.temperamento.principal} (${tempProf.subtitulo}).`
+        textoDetalhado: `Da mistura do Ascendente (${ascMeta.nome}), do seu regente (${ascRuler.nome}), da Lua (${moon.signo}) e do Almuten (${calculo.almuten.vencedor}), apura-se a constituição humoral de ${mapa.nome}: Quente (${calculo.temperamento.contagem.quente}), Úmido (${calculo.temperamento.contagem.umido}), Frio (${calculo.temperamento.contagem.frio}) e Seco (${calculo.temperamento.contagem.seco}), resultando no temperamento ${calculo.temperamento.principal} (${tempProf.subtitulo}). O calor dá prontidão e coragem; a umidade, boa memória e trato conciliador; o frio, ponderação e paciência; e a secura, rigor e constância.`
     };
 
     const dCorr = DAEMON_CORRESPONDENCES[calculo.almuten.vencedor] || DAEMON_CORRESPONDENCES.Sol;
     const capitulo9Extras = {
-        mansaoExplicacao: `Na tradição árabe-medieval (al-Bīrūnī e Ghāyat al-Ḥakīm / Picatrix), o zodíaco é dividido em 28 Mansões Lunares (Manāzil al-Qamar) de 12°51'26'' cada, correspondendo ao trajeto diário da Lua. A mansão ocupada pela Lua no nascimento revela a tonalidade sutil do temperamento instintivo, os tipos de iniciativas naturalmente favorecidas (Saʿd) e os excessos que convém evitar (Naḥs).`,
-        daemonExplicacao: `No tratado Ghāyat al-Ḥakīm (Picatrix), a "Natureza Perfeita" (al-Ṭibāʿ al-Tāmm ou Daemon) é o princípio espiritual que guia a vocação e o discernimento do nativo. Vinculada ao Almuten Figuris (${calculo.almuten.vencedor}, regido por ${PLANET_ROLE[calculo.almuten.vencedor].anjo}), expressa-se de modo concreto por meio de suas correspondências clássicas (al-Munāsabāt): Metal: ${dCorr.metal} · Pedra: ${dCorr.pedra} · Cor: ${dCorr.cor} · Incenso/Erva: ${dCorr.incenso} · Quadrado Mágico (al-Wafq): ${dCorr.quadrado}.`,
-        duodecimasExplicacao: `As Duodécimas Partes (al-Ithnā ʿAshariyyāt) dividem cada signo de 30° em doze micro-signos de 2°30', revelando uma segunda camada oculta que matiza a atuação de cada planeta. Já as Faces Caldeias (al-Wujūh / 36 Decanatos de 10°) conferem a fisionomia fina do grau ocupado, atuando como a "vestimenta" prática pela qual o planeta se apresenta no mundo.`
+        mansaoExplicacao: `O zodíaco divide-se em 28 Mansões Lunares (Manāzil al-Qamar) de 12°51'26'' cada, correspondendo ao percurso diário da Lua. A mansão ocupada pela Lua no nascimento indica a inclinação natural dos hábitos, as iniciativas naturalmente favorecidas (Saʿd) e os excessos que convém evitar (Naḥs).`,
+        daemonExplicacao: `A "Natureza Perfeita" (al-Ṭibāʿ al-Tāmm) representa o princípio orientador do engenho e do discernimento do nativo. Ligada ao Almuten Figuris (${calculo.almuten.vencedor}, sob a regência de ${PLANET_ROLE[calculo.almuten.vencedor].anjo}), associa-se às seguintes correspondências tradicionais (al-Munāsabāt): Metal: ${dCorr.metal} · Pedra: ${dCorr.pedra} · Cor: ${dCorr.cor} · Incenso/Erva: ${dCorr.incenso} · Quadrado Mágico (al-Wafq): ${dCorr.quadrado}.`,
+        duodecimasExplicacao: `As Duodécimas Partes (al-Ithnā ʿAshariyyāt) dividem cada signo de 30° em doze fatias de 2°30'. Essa subdivisão mostra uma segunda tonalidade discreta dentro de cada planeta ou ângulo, revelando ligações secundárias entre as casas do mapa.`
     };
 
     // 9. Técnicas Preditivas + Guia dos 4 Temas
@@ -687,27 +694,27 @@ function enrichChartWithTexts(calculo, mapa, refDate = new Date()) {
     const guiaQuatroTemas = [
         {
             tema: "Carreira",
-            casas: "Casa 10 (e Casa 6 para rotina)",
+            casas: "Casa 10 (ofício e honra) e Casa 6 (serviço diário)",
             significadores: `Regente da 10 (${mcRuler.nome}, C.${mcRuler.house}) · Sol, Saturno, Marte e Vênus`,
-            leitura: `Neste ciclo, verifique o alinhamento entre ${mcRuler.nome} e os Senhores do Tempo (Firdaria de ${firdaria.ativo.planeta} e Senhor do Ano ${profeccoes.atual.senhorAno}). ${profeccoes.atual.casa === 10 || revolucaoSolar.ascSRNaCasaNatal === 10 ? "A Casa 10 está diretamente ativada neste ano, tornando carreira e reconhecimento protagonistas." : "Observe os meses profectados de Casa 10 e Casa 6 no calendário mensal como janelas-chave para avanços profissionais."}`
+            leitura: `Acompanhe como ${mcRuler.nome} se relaciona com os Senhores do Tempo (Firdaria de ${firdaria.ativo.planeta} e Senhor do Ano ${profeccoes.atual.senhorAno}). ${profeccoes.atual.casa === 10 || revolucaoSolar.ascSRNaCasaNatal === 10 ? "A Casa 10 está diretamente ativada neste ano, colocando o ofício, as promoções e o crédito público no centro dos acontecimentos." : "Observe os meses profectados de Casa 10 e Casa 6 no calendário mensal: são os períodos mais propícios para entregas relevantes e avanços profissionais."}`
         },
         {
             tema: "Relacionamentos",
-            casas: "Casa 7 (e Casa 5 para romances)",
+            casas: "Casa 7 (casamento e sociedades) e Casa 5 (afetos)",
             significadores: `Regente da 7 (${dscRuler.nome}, C.${dscRuler.house}) · Vênus, Lua e Marte`,
-            leitura: `${profeccoes.atual.casa === 7 || revolucaoSolar.ascSRNaCasaNatal === 7 ? "A Casa 7 recebe destaque direto na Profecção ou no Ascendente da Revolução Solar, sinalizando ano decisivo para parcerias, acordos e vida a dois." : `Com ${dscRuler.nome} regendo a Casa 7, acompanhe os trânsitos sobre ${dscRuler.nome} e Vênus e os meses profectados das Casas 7 e 5 para identificar as melhores janelas afetivas.`}`
+            leitura: `${profeccoes.atual.casa === 7 || revolucaoSolar.ascSRNaCasaNatal === 7 ? "A Casa 7 recebe destaque direto na Profecção ou no Ascendente da Revolução Solar, indicando um ano decisivo para casamento, sociedades e acordos formais." : `Sendo ${dscRuler.nome} o senhor da Casa 7, acompanhe os trânsitos sobre ${dscRuler.nome} e Vênus e os meses profectados das Casas 7 e 5 para reconhecer os períodos mais favoráveis aos vínculos e contratos.`}`
         },
         {
             tema: "Finanças",
-            casas: "Casa 2 (e Casas 8/11 para ganhos extras)",
+            casas: "Casa 2 (bens próprios) e Casas 8/11 (partilhas e lucros)",
             significadores: `Regente da 2 (${getSignMeta((calculo.angulos.asc.signIndex + 1) % 12).regente}) · Júpiter e Parte da Fortuna (C.${partesEnriched[0].house})`,
-            leitura: `${[2, 8, 11].includes(profeccoes.atual.casa) || firdaria.casaFocoAtual === 2 ? "O eixo financeiro está fortemente acionado pelos Senhores do Tempo (Firdaria/Profeção), favorecendo reorganização patrimonial, novas fontes de renda ou acordos de recursos compartilhados." : "Acompanhe os meses profectados das Casas 2 e 8 e os trânsitos de Júpiter sobre o regente da Casa 2 e a Parte da Fortuna."}`
+            leitura: `${[2, 8, 11].includes(profeccoes.atual.casa) || firdaria.casaFocoAtual === 2 ? "O eixo financeiro está diretamente ativado pelos Senhores do Tempo (Firdaria ou Profecção), favorecendo organização patrimonial, novos ganhos e acertos de bens compartilhados." : "Observe os meses profectados das Casas 2 e 8 e os trânsitos de Júpiter sobre o regente da Casa 2 e sobre a Parte da Fortuna."}`
         },
         {
             tema: "Saúde",
-            casas: "Casa 1 (corpo físico) e Casa 6 (rotina/doenças)",
+            casas: "Casa 1 (corpo físico) e Casa 6 (enfermidades e rotina)",
             significadores: `Regente do ASC (${ascRuler.nome}, C.${ascRuler.house}) · Lua e Sol`,
-            leitura: `${[1, 6].includes(profeccoes.atual.casa) || [1, 6].includes(revolucaoSolar.ascSRNaCasaNatal) ? "O eixo vital (Casas 1/6) está em evidência anual: excelente para renovar hábitos físicos, exames preventivos e disciplina na rotina." : "Mantenha atenção preventiva especialmente nos meses em que a profecção mensal ativa a Casa 1 ou a Casa 6, ou sob quadraturas/oposições de Marte e Saturno ao Ascendente e à Lua."}`
+            leitura: `${[1, 6].includes(profeccoes.atual.casa) || [1, 6].includes(revolucaoSolar.ascSRNaCasaNatal) ? "O eixo vital (Casas 1 e 6) está em evidência neste ano: momento propício para cuidar do corpo, fazer exames preventivos e ordenar a rotina." : "Redobre a atenção preventiva nos meses em que a profecção mensal ativa a Casa 1 ou a Casa 6, bem como sob quadraturas ou oposições de Marte e Saturno ao Ascendente e à Lua."}`
         }
     ];
 

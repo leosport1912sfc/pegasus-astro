@@ -1104,18 +1104,18 @@ function findStarEntry(nome) {
  */
 function composeFixedStarInterpretation({ estrela, natureza, alvo, casa, partil = false, fallback = "" }) {
     const entry = findStarEntry(estrela);
-    const geral = (entry?.geral || fallback || "Influência celeste clássica sobre este grau zodiacal.").trim().replace(/\.?$/, ".");
+    const geral = (entry?.geral || fallback || "Influência estelar tradicional sobre este grau zodiacal.").trim().replace(/\.?$/, ".");
     const tKey = getTargetKey(alvo);
 
     if (tKey && TARGET_LIFE_AREA[alvo]) {
         const combo = entry?.[tKey] ? ` Com ${alvo}: ${entry[tKey].trim().replace(/\.?$/, ".")}` : "";
         const isAngle = ["Ascendente", "Descendente", "Meio do Céu", "Fundo do Céu"].includes(alvo);
         const prep = isAngle ? `na cúspide do ${alvo}` : `sobre ${alvo}`;
-        return `${geral}${combo} Na tradição clássica (Ptolomeu e al-Ṣūfī), sua natureza de ${natureza} atua ${prep} — domínio de ${TARGET_LIFE_AREA[alvo]} (Casa ${casa}${partil ? ", em conjunção partil de alta intensidade" : ""}).`;
+        return `${geral}${combo} Sua natureza de ${natureza} atua ${prep} — domínio de ${TARGET_LIFE_AREA[alvo]} (Casa ${casa}${partil ? ", em conjunção partil" : ""}).`;
     }
 
     const areaCasa = HOUSE_FALLBACK_AREA[casa] || `os assuntos da Casa ${casa}`;
-    return `${geral} Na tradição clássica (Ptolomeu e al-Ṣūfī), sua natureza de ${natureza} projeta-se sobre ${areaCasa} (Casa ${casa}).`;
+    return `${geral} Sua natureza de ${natureza} projeta-se sobre ${areaCasa} (Casa ${casa}).`;
 }
 
 module.exports = {
