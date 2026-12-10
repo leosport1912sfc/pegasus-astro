@@ -4,19 +4,21 @@ const path = require("path");
 const db = require("./db/database");
 const cms = require("./db/cms");
 
-const { calculateChartPositions } = require("./engine/ephemeris");
+const { calculateChartPositions, toUtcDate } = require("./engine/ephemeris");
 const { analyzeTraditionalChart } = require("./engine/traditional");
-const { analyzeToday } = require("./engine/today");
+const { analyzeToday, calcPlanetaryHours } = require("./engine/today");
 const {
   PURPOSES,
   BEHENIAN_STARS,
+  ELECTIVE_STARS,
   KAMEAS,
   evaluateSpecificMoment,
   searchBestElections,
   searchPlanetaryElections,
   searchFixedStarElections,
   searchVertexTransits,
-  searchTalismans
+  searchTalismans,
+  buildDayAndWeekHighlights
 } = require("./engine/elections");
 const {
   calculatePrimaryDirections,
@@ -24,6 +26,8 @@ const {
 } = require("./engine/predictive");
 const { enrichChartWithTexts } = require("./engine/texts");
 const { buildWholeSignDiagramSVG } = require("./public/js/chart-wheel");
+const { buildFullPrecessedStarsCatalog, computeFilteredAspects } = require("./engine/filters-engine");
+const fixedStarsModule = require("./engine/fixed-stars");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -97,7 +101,43 @@ function computeFullChart(mapa, refDate = new Date()) {
     calculo.profeccoes,
     calculo.revolucaoSolar
   );
-  return { ...calculo, direcoesPrimarias, sintesePreditiva };
+
+  let horaNatal = null;
+  try {
+    const birthUtc = toUtcDate(mapa.dataNascimento, mapa.horaNascimento, mapa.fusoHorario);
+    const ph = calcPlanetaryHours(birthUtc, mapa.latitude, mapa.longitude, mapa.fusoHorario);
+    horaNatal = {
+      regenteDia: ph.regenteDia,
+      anjoDia: ph.anjoDia.anjo,
+      regenteHora: ph.currentHour.planeta,
+      anjoHora: ph.currentHour.anjo,
+      numeroHora: ph.currentHour.numero,
+      periodo: ph.currentHour.periodo,
+      intervalo: `${ph.currentHour.inicio} – ${ph.currentHour.fim}`,
+      guiaHora: ph.currentHour.guiaHora
+    };
+  } catch (_) {
+    horaNatal = null;
+  }
+
+  const rawStarsList =
+    fixedStarsModule.FIXED_STARS ||
+    fixedStarsModule.CATALOG ||
+    fixedStarsModule.ESTRELAS_FIXAS ||
+    fixedStarsModule.STARS ||
+    Object.values(fixedStarsModule).find((v) => Array.isArray(v) && v.length > 0 && (v[0]?.nome || v[0]?.name)) ||
+    [];
+
+  const todasEstrelasCatalogo = buildFullPrecessedStarsCatalog(rawStarsList, mapa, calculo);
+
+  return {
+    ...calculo,
+    direcoesPrimarias,
+    sintesePreditiva,
+    horaNatal,
+    kameas: KAMEAS,
+    todasEstrelasCatalogo
+  };
 }
 
 /* ==========================================================================
@@ -199,6 +239,8 @@ app.delete("/api/mapas/:id", (req, res) => {
   res.status(204).send();
 });
 
+app.use("/api/geo", require("./routes/geo")())
+
 /* ==========================================================================
    ROTAS ASTROLÓGICAS (NATAL, PREVISÕES, HOJE, ELEIÇÕES & TALISMÃS)
    ========================================================================== */
@@ -241,7 +283,18 @@ app.get("/api/mapas/:id/hoje", (req, res) => {
     if (!mapa) return res.status(404).json({ erro: "Mapa não encontrado." });
     res.json({ mapa, hoje: analyzeToday(mapa, req.query.data) });
   } catch (err) {
+    console.error("Erro em /hoje:", err);
     res.status(500).json({ erro: "Falha ao calcular o céu de hoje.", detalhe: err.message });
+  }
+});
+
+app.get("/api/mapas/:id/dia-semana", (req, res) => {
+  try {
+    const mapa = db.buscarPorId(req.params.id);
+    if (!mapa) return res.status(404).json({ erro: "Mapa não encontrado." });
+    res.json(buildDayAndWeekHighlights(mapa, req.query.data));
+  } catch (err) {
+    res.status(500).json({ erro: "Falha ao calcular O Dia e a Semana pela Frente.", detalhe: err.message });
   }
 });
 
@@ -325,7 +378,15 @@ app.get("/api/mapas/:id/talismas/semana", (req, res) => {
   } catch (err) {
     res.status(500).json({ erro: "Falha ao calcular talismãs da semana.", detalhe: err.message });
   }
+
+  app.use("/api/mapas/:id/previsoes-avancadas", require("./routes/previsoes-avancadas")(db));
 });
+
+// ==========================================================================
+// ROTAS DE RETIFICAÇÃO DO MAPA NATAL (TAṢḤĪḤ AL-ṬĀLIʿ)
+// ==========================================================================
+
+app.use("/api/mapas/:id/retificacao", require("./routes/retificacao")(db));
 
 /* ==========================================================================
    ROTA DE RELATÓRIO / EXPORTAÇÃO PDF — PADRÃO EDITORIAL PÉGASUS
@@ -337,13 +398,79 @@ app.get("/relatorio/:id", (req, res) => {
   const c = computeFullChart(mapa, new Date());
   const cmsSnapshot = cms.getCms();
 
-  const selectedStars = req.query.stars !== undefined ? req.query.stars.split(",").map((s) => s.trim()).filter(Boolean) : null;
-  const selectedParts = req.query.parts !== undefined ? req.query.parts.split(",").map((s) => s.trim()).filter(Boolean) : null;
-  const maxAspects = Number(req.query.maxAspects) || 0;
+  const selectedStars = req.query.stars !== undefined
+    ? req.query.stars.split(",").map((s) => s.trim()).filter(Boolean)
+    : null;
+  const selectedParts = req.query.parts !== undefined
+    ? req.query.parts.split(",").map((s) => s.trim()).filter(Boolean)
+    : null;
 
-  const estrelasFiltradas = selectedStars !== null ? c.estrelasConjuncoes.filter((s) => selectedStars.includes(s.estrela)) : c.estrelasConjuncoes;
-  const partesFiltradas = selectedParts !== null ? c.partes.filter((p) => selectedParts.includes(p.nome)) : c.partes;
-  const aspectosFiltrados = maxAspects > 0 ? c.aspectosDetalhados.slice(0, maxAspects) : c.aspectosDetalhados;
+  // Sincronização global das estrelas selecionadas
+  const baseStars = c.estrelasConjuncoes || [];
+  let estrelasFiltradas = baseStars;
+  if (selectedStars !== null) {
+    const mapBase = new Map();
+    for (const s of baseStars) {
+      if (!mapBase.has(s.estrela)) mapBase.set(s.estrela, []);
+      mapBase.get(s.estrela).push(s);
+    }
+    const mapCat = new Map((c.todasEstrelasCatalogo || []).map((s) => [s.estrela, s]));
+
+    estrelasFiltradas = selectedStars.flatMap((nome) => {
+      const cat = mapCat.get(nome);
+      if (mapBase.has(nome)) {
+        return mapBase.get(nome).map((b) => ({
+          ...b,
+          mag: b.mag ?? cat?.mag ?? null,
+          lon: b.lon ?? cat?.lon,
+          signIndex: b.signIndex ?? cat?.signIndex,
+          signo: b.signo ?? cat?.signo,
+          house: b.house ?? b.casa ?? cat?.casa
+        }));
+      }
+      if (!cat) return [];
+      return [{
+        estrela: cat.estrela,
+        mag: cat.mag ?? null,
+        constelacao: cat.constelacao,
+        lon: cat.lon,
+        signo: cat.signo,
+        signIndex: cat.signIndex,
+        posicao: cat.posicao,
+        alvo: cat.alvo || `Casa ${cat.casa}`,
+        casa: cat.casa,
+        house: cat.casa,
+        orb: cat.orb,
+        partil: Boolean(cat.partil),
+        natureza: cat.natureza,
+        texto: cat.texto
+      }];
+    });
+  }
+
+  const allowedStarsSet = new Set(estrelasFiltradas.map((s) => s.estrela));
+  const stripUnselectedStars = (txt = "") => {
+    if (selectedStars === null) return txt;
+    let out = String(txt);
+    for (const st of baseStars) {
+      if (!allowedStarsSet.has(st.estrela)) {
+        const esc = st.estrela.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        out = out.replace(new RegExp(`[^.!?]*\\b${esc}\\b[^.!?]*[.!?]?\\s*`, "gi"), "");
+      }
+    }
+    return out.trim();
+  };
+
+  const partesFiltradas = selectedParts !== null
+    ? c.partes.filter((p) => selectedParts.includes(p.nome))
+    : c.partes;
+
+  const aspectosFiltrados = computeFilteredAspects(c, {
+    aspectType: req.query.aspectType || "signo_mediedade",
+    limitMaxOrbEnabled: req.query.limitMaxOrbEnabled === "1",
+    limitMaxOrbDeg: Number(req.query.limitMaxOrbDeg) || 0
+  });
+
   const cParaSvg = { ...c, nomeMapa: mapa.nome, estrelasConjuncoes: estrelasFiltradas };
 
   const theme = req.query.theme === "dark" ? "dark" : "light";
@@ -461,7 +588,7 @@ app.get("/relatorio/:id", (req, res) => {
 
     <!-- CAPA -->
     <section class="pdf-cover" data-cms-sec="capa">
-      <img src="/images/enif.png" onerror="this.onerror=null;this.src='/enif.ico';" alt="Emblema Pégasus" class="cover-emblem" data-cms-img="brand_logo" />
+      <img src="/images/uploads/enif.png" onerror="this.onerror=null;this.src='/enif.ico';" alt="Emblema Pégasus" class="cover-emblem" data-cms-img="brand_logo" />
       <span class="kicker" style="letter-spacing:0.16em;">KHARĪṬAT AL-MAWLID WA-L-IKHTIYĀRĀT</span>
       <h1 class="serif-title" style="font-size:2.05rem; margin-top:10px; letter-spacing:0.04em;">MAPA NATAL — PÉGASUS</h1>
       <p class="serif-title" style="font-size:1.12rem; color:var(--accent-strong); margin-top:4px;" data-cms-global="brand_kicker">ASTROLOGIA ÁRABE &amp; MEDIEVAL</p>
@@ -508,7 +635,7 @@ app.get("/relatorio/:id", (req, res) => {
       </div>
       <div class="editorial-block" style="margin-bottom:10px;">
         <h3>Parâmetros Técnicos Utilizados</h3>
-        <p>Zodíaco Tropical · Coordenadas Geocêntricas · Regentes Tradicionais (7 planetas clássicos) · Casas de Signos Inteiros · Nodos Médios · Orbes por Mediedades · Termos Egípcios · Triplicidades de Doroteu · Faces Caldeias · Inversão de Partes por Seita.</p>
+        <p>Zodíaco Tropical · Coordenadas Geocêntricas · Regentes Tradicionais (7 planetas clássicos) · Casas de Signos Inteiros · Nodos Médios · Termos Egípcios · Triplicidades de Doroteu · Inversão de Partes por Seita · Estrelas Fixas com Precessão para ${String(mapa.dataNascimento).slice(0, 4)}.</p>
       </div>
       <div class="chart-box-pdf">${buildWholeSignDiagramSVG(cParaSvg, { theme })}</div>
 
@@ -521,7 +648,7 @@ app.get("/relatorio/:id", (req, res) => {
           <p style="font-size:0.76rem;"><strong>Qualidades:</strong> Quente ${c.temperamento.contagem.quente} · Úmido ${c.temperamento.contagem.umido} · Frio ${c.temperamento.contagem.frio} · Seco ${c.temperamento.contagem.seco}</p>
         </div>
         <div class="visao-box">
-          <span class="kicker" style="color:#60a5fa;">PRINCIPAIS ASPECTOS DO MAPA (ORBE POR MEDIEDADE)</span>
+          <span class="kicker" style="color:#60a5fa;">PRINCIPAIS ASPECTOS DO MAPA (${aspectosFiltrados.length} EXIBIDOS)</span>
           <div class="compact-aspects-grid">
             ${aspectosFiltrados.slice(0, 12).map((a) => `
               <div class="compact-asp-row">
@@ -561,6 +688,31 @@ app.get("/relatorio/:id", (req, res) => {
       <div class="editorial-block"><h3>Almuten da Natividade (Al-Mubtazz): ${c.almuten.vencedor} (${c.almuten.pontos} pts)</h3><p>${c.textoAlmuten}</p></div>
       ${buildAlmutenChartSVG(c.almuten.ranking, theme)}
 
+      <h3 class="sub-heading">Matriz dos 5 Lugares Hilegíacos (Almuten Figuris)</h3>
+      <p class="prose">${c.almuten.notaDesempate || ""}</p>
+      <div class="table-card">
+        <table class="data-table">
+          <thead><tr><th>Lugar</th><th>Posição</th><th>Domicílio (+5)</th><th>Exaltação (+4)</th><th>Triplicidade (+3)</th><th>Termo (+2)</th><th>Face (+1)</th></tr></thead>
+          <tbody>
+            ${(c.almuten.matriz || []).map((m) => `<tr><td><strong>${m.lugar}</strong></td><td>${m.posicao}</td><td>${m.domicilio}</td><td>${m.exaltacao}</td><td>${m.triplicidade}</td><td>${m.termo}</td><td>${m.face}</td></tr>`).join("")}
+          </tbody>
+        </table>
+      </div>
+
+      ${c.almuten.honra ? `
+      <div class="editorial-block">
+        <h3>Honra ao teu Almuten (al-ʿIlāj) — ${c.almuten.vencedor} (${c.almuten.honra.arabe} · Anjo ${c.almuten.honra.anjo})</h3>
+        <p><strong>Dia:</strong> ${c.almuten.honra.diaSemana} · <strong>Metal:</strong> ${c.almuten.honra.metal} · <strong>Pedra:</strong> ${c.almuten.honra.pedra} · <strong>Cor:</strong> ${c.almuten.honra.cor} · <strong>Incenso:</strong> ${c.almuten.honra.incenso} · <strong>Estrelas Afins:</strong> ${c.almuten.honra.estrelasAfins}.</p>
+        <p style="margin-top:5px;"><strong>Como honrar:</strong> ${c.almuten.honra.honra}</p>
+        <p style="margin-top:4px;"><strong>O que moderar:</strong> ${c.almuten.honra.moderacao}</p>
+      </div>` : ""}
+
+      ${c.horaNatal ? `
+      <div class="editorial-block">
+        <h3>Hora Planetária &amp; Anjo do Nascimento</h3>
+        <p><strong>Dia Natal:</strong> regido por ${c.horaNatal.regenteDia} (Anjo ${c.horaNatal.anjoDia}) · <strong>Hora Natal (${c.horaNatal.numeroHora}ª hora ${c.horaNatal.periodo} · ${c.horaNatal.intervalo}):</strong> regida por ${c.horaNatal.regenteHora} (Anjo ${c.horaNatal.anjoHora}). ${c.horaNatal.guiaHora}</p>
+      </div>` : ""}
+
       <div class="qe-section">
         <h3 class="qe-heading">As Qualidades</h3>
         <div class="qe-grid-3">
@@ -586,9 +738,9 @@ app.get("/relatorio/:id", (req, res) => {
       <span class="kicker">CAPÍTULO 2</span>
       <h2 class="chapter-title" data-cms-global="title_cap2">Capítulo 2: Sol, Lua e Ascendente</h2>
       <p class="prose">${c.chapterIntros.cap2}</p>
-      <div class="editorial-block"><h3>Ascendente em ${c.angulos.asc.formatado}</h3><p>${c.angulosTextos[0].texto} ${c.triadePessoal.asc.texto}</p></div>
-      <div class="editorial-block"><h3>Sol (${c.planetas.Sol.arabe}) em ${c.planetas.Sol.formatado} · Casa ${c.planetas.Sol.house}</h3><p>${c.planetas.Sol.textoSigno}</p><p style="margin-top:5px;">${c.planetas.Sol.textoCasa}</p></div>
-      <div class="editorial-block"><h3>Lua (${c.planetas.Lua.arabe}) em ${c.planetas.Lua.formatado} · Casa ${c.planetas.Lua.house}</h3><p>${c.planetas.Lua.textoSigno}</p><p style="margin-top:5px;">${c.planetas.Lua.textoCasa}</p></div>
+      <div class="editorial-block"><h3>Ascendente em ${c.angulos.asc.formatado}</h3><p>${c.ascendenteTextoFluido || c.angulosTextos[0].texto}</p></div>
+      <div class="editorial-block"><h3>Sol (${c.planetas.Sol.arabe}) em ${c.planetas.Sol.formatado} · Casa ${c.planetas.Sol.house}</h3><p><strong>No Signo (${c.planetas.Sol.signo}):</strong> ${c.planetas.Sol.textoSigno}</p><p style="margin-top:5px;"><strong>Na Casa ${c.planetas.Sol.house}:</strong> ${c.planetas.Sol.textoCasa}</p></div>
+      <div class="editorial-block"><h3>Lua (${c.planetas.Lua.arabe}) em ${c.planetas.Lua.formatado} · Casa ${c.planetas.Lua.house}</h3><p><strong>No Signo (${c.planetas.Lua.signo}):</strong> ${c.planetas.Lua.textoSigno}</p><p style="margin-top:5px;"><strong>Na Casa ${c.planetas.Lua.house}:</strong> ${c.planetas.Lua.textoCasa}</p></div>
     </section>
 
     <!-- CAPÍTULO 3 -->
@@ -599,8 +751,8 @@ app.get("/relatorio/:id", (req, res) => {
       ${["Mercúrio", "Vênus", "Marte"].map((k) => `
         <div class="editorial-block">
           <h3>${c.planetas[k].nome} (${c.planetas[k].arabe}) em ${c.planetas[k].formatado} · Casa ${c.planetas[k].house}</h3>
-          <p>${c.planetas[k].textoSigno}</p>
-          <p style="margin-top:5px;">${c.planetas[k].textoCasa}</p>
+          <p><strong>No Signo (${c.planetas[k].signo}):</strong> ${c.planetas[k].textoSigno}</p>
+          <p style="margin-top:5px;"><strong>Na Casa ${c.planetas[k].house}:</strong> ${c.planetas[k].textoCasa}</p>
         </div>`).join("")}
     </section>
 
@@ -612,13 +764,13 @@ app.get("/relatorio/:id", (req, res) => {
       ${["Júpiter", "Saturno"].map((k) => `
         <div class="editorial-block">
           <h3>${c.planetas[k].nome} (${c.planetas[k].arabe}) em ${c.planetas[k].formatado} · Casa ${c.planetas[k].house}</h3>
-          <p>${c.planetas[k].textoSigno}</p>
-          <p style="margin-top:5px;">${c.planetas[k].textoCasa}</p>
+          <p><strong>No Signo (${c.planetas[k].signo}):</strong> ${c.planetas[k].textoSigno}</p>
+          <p style="margin-top:5px;"><strong>Na Casa ${c.planetas[k].house}:</strong> ${c.planetas[k].textoCasa}</p>
         </div>`).join("")}
       <div class="editorial-block">
         <h3>Nodos Lunares — Cabeça (al-Raʾs) e Cauda do Dragão (al-Dhanab)</h3>
-        <p><strong>Nodo Norte (${c.angulos.nodoNorte.formatado}):</strong> Natureza quente e amplificadora: aumenta o volume e a visibilidade dos assuntos do signo e da casa onde cai.</p>
-        <p style="margin-top:6px;"><strong>Nodo Sul (${c.angulos.nodoSul.formatado}):</strong> Natureza fria e redutora: enxuga excessos e convida à sobriedade para conservar o essencial.</p>
+        <p>${c.nodosTextos?.norte || `<strong>Nodo Norte (${c.angulos.nodoNorte.formatado}):</strong> Natureza amplificadora e expansiva.`}</p>
+        <p style="margin-top:6px;">${c.nodosTextos?.sul || `<strong>Nodo Sul (${c.angulos.nodoSul.formatado}):</strong> Natureza redutora que convida à sobriedade.`}</p>
       </div>
     </section>
 
@@ -647,30 +799,47 @@ app.get("/relatorio/:id", (req, res) => {
         </table>
       </div>
 
+      ${c.condicoesFigura ? `
+      <h3 class="sub-heading">Condições da Figura (al-Aḥwāl)</h3>
+      ${(c.condicoesFigura.fortunas || []).map((f) => `<div class="editorial-block"><h3>✓ ${f.titulo}</h3><p>${f.texto}</p></div>`).join("")}
+      ${(c.condicoesFigura.cautelas || []).map((ct) => `<div class="editorial-block"><h3>⚠ ${ct.titulo}</h3><p>${ct.texto}</p></div>`).join("")}
+      ${(c.condicoesFigura.rejeicoesMutuas || []).map((rm) => `<div class="editorial-block"><h3>⇄ Rejeição Mútua (al-Waḥsha): ${rm.par}</h3><p>${rm.texto}</p></div>`).join("")}
+      ` : ""}
+
       ${c.dozeCasas.map((casa) => `
         <div class="editorial-block">
           <h3>Casa ${casa.numero}: ${casa.titulo}</h3>
           <p style="font-size:0.79rem; color:var(--accent-strong); font-weight:600; margin-bottom:5px;">${casa.subtitulo}</p>
-          <p>${casa.leitura}</p>
+          <p>${stripUnselectedStars(casa.leitura)}</p>
         </div>`).join("")}
 
-      <h3 class="sub-heading">Estrelas Fixas em Conjunção (${estrelasFiltradas.length} exibidas)</h3>
+      <h3 class="sub-heading">Estrelas Fixas em Conjunção (${estrelasFiltradas.length} exibidas · Precessão ${String(mapa.dataNascimento).slice(0, 4)})</h3>
       <p class="prose">${c.chapterIntros.estrelas}</p>
       <div class="table-card allow-split">
         ${estrelasFiltradas.length ? `
           <table class="data-table">
-            <thead><tr><th style="width:18%;">Estrela</th><th style="width:15%;">Posição</th><th style="width:16%;">Contato</th><th style="width:11%;">Orbe</th><th style="width:40%;">Natureza &amp; Influência</th></tr></thead>
+            <thead>
+              <tr>
+                <th style="width:17%;">Estrela</th>
+                <th style="width:7%;">Mag.</th>
+                <th style="width:14%;">Posição</th>
+                <th style="width:15%;">Contato</th>
+                <th style="width:10%;">Orbe</th>
+                <th style="width:37%;">Natureza &amp; Influência</th>
+              </tr>
+            </thead>
             <tbody>
               ${estrelasFiltradas.map((s) => `
                 <tr>
                   <td><strong>${s.estrela}</strong><div class="muted" style="font-size:0.7rem;">${s.constelacao}</div></td>
+                  <td>${s.mag ? `${s.mag}ª` : "—"}</td>
                   <td>${s.posicao}</td>
-                  <td>${s.alvo} (C.${s.casa})</td>
-                  <td>${s.orb}°${s.partil ? " (P)" : ""}</td>
+                  <td>${s.alvo === `Casa ${s.casa}` ? `Casa ${s.casa}` : `${s.alvo} (C.${s.casa})`}</td>
+                  <td>${s.orb !== null && s.orb !== undefined ? `${s.orb}°${s.partil ? " (P)" : ""}` : "—"}</td>
                   <td><strong>${s.natureza}:</strong> ${s.texto}</td>
                 </tr>`).join("")}
             </tbody>
-          </table>` : `<p class="muted">Nenhuma estrela fixa selecionada em conjunção corporal.</p>`}
+          </table>` : `<p class="muted">Nenhuma estrela fixa selecionada.</p>`}
       </div>
 
       <h3 class="sub-heading">Partes Árabes (al-Sihām · ${partesFiltradas.length} exibidas)</h3>
@@ -690,6 +859,15 @@ app.get("/relatorio/:id", (req, res) => {
             </tbody>
           </table>` : `<p class="muted">Nenhuma Parte Árabe selecionada.</p>`}
       </div>
+      ${c.cenarioGeralCap5 ? `
+      <h3 class="sub-heading">O Cenário Geral, Propósito e Temas Importantes no Mapa</h3>
+      <div class="editorial-block">
+        <p><strong>Contexto Geral, Seita, Temperamento e Almuten:</strong> ${c.cenarioGeralCap5.contextoGeral}</p>
+        <p style="margin-top:6px;"><strong>Temas Mais Importantes e Eixo dos Nodos:</strong> ${stripUnselectedStars(c.cenarioGeralCap5.temasENodos)}</p>
+        <p style="margin-top:6px;"><strong>Propósito e Direção (Espírito, Fortuna e Meio do Céu):</strong> ${c.cenarioGeralCap5.propositoEDirecao}</p>
+        <p style="margin-top:6px;"><strong>Desafios e Pontos de Amadurecimento:</strong> ${c.cenarioGeralCap5.desafios}</p>
+        <p style="margin-top:6px;"><strong>Compreensão das Dinâmicas da Vida:</strong> ${c.cenarioGeralCap5.dinamicasVida}</p>
+      </div>` : ""}
     </section>
 
     <!-- CAPÍTULO 6 -->
@@ -703,7 +881,22 @@ app.get("/relatorio/:id", (req, res) => {
           <h3>${a.tituloLinha1}</h3>
           <p style="font-size:0.78rem; color:var(--accent-strong); font-weight:600; margin-bottom:5px;">${a.tituloLinha2}</p>
           <p>${a.texto}</p>
-        </div>`).join("") : `<p class="muted">Nenhum aspecto ptolemaico dentro das mediedades clássicas.</p>`}
+        </div>`).join("") : `<p class="muted">Nenhum aspecto encontrado para os filtros selecionados.</p>`}
+
+      <h3 class="sub-heading">Translação e Coleção</h3>
+      ${(c.dinamicasLuz || []).length
+      ? c.dinamicasLuz.map((dl) => `<div class="editorial-block"><h3>${dl.titulo}</h3><p>${dl.texto}</p></div>`).join("")
+      : `<p class="prose">Não foram identificadas dinâmicas ativas de Translação ou Coleção de Luz dentro dos orbes selecionados.</p>`}
+
+      <h3 class="sub-heading">Contraste de Naturezas Planetárias</h3>
+      <div class="table-card allow-split">
+        <table class="data-table">
+          <thead><tr><th style="width:16%;">Par</th><th style="width:22%;">Contraste de Naturezas</th><th style="width:30%;">Posição neste Mapa</th><th style="width:32%;">Equilíbrio na Vida Prática</th></tr></thead>
+          <tbody>
+            ${(c.contrastesNatureza || []).map((cn) => `<tr><td><strong>${cn.numero}. ${cn.par}</strong></td><td>${cn.contraste}</td><td>${cn.posicao}</td><td>${cn.equilibrio}</td></tr>`).join("")}
+          </tbody>
+        </table>
+      </div>
     </section>
 
     <!-- CAPÍTULO 7 -->
@@ -742,7 +935,7 @@ app.get("/relatorio/:id", (req, res) => {
         </table>
       </div>
 
-      <div class="editorial-block"><h3>Recomendações pelo Temperamento (${c.temperamento.principal})</h3><p>${c.capitulo8.recomendacoes}</p></div>
+      <div class="editorial-block"><h3>Recomendações pelo Temperamento (${c.temperamento.principal})</h3><p>${stripUnselectedStars(c.capitulo8.recomendacoes)}</p></div>
     </section>
 
     <!-- CAPÍTULO 9 -->
@@ -771,27 +964,24 @@ app.get("/relatorio/:id", (req, res) => {
         <p style="margin-top:6px;">${c.daemonInfo.texto}</p>
       </div>
 
-      <h3 class="sub-heading">Duodécimas Partes (al-Ithnā ʿAshariyyāt) &amp; Faces Caldeias (al-Wujūh)</h3>
+      <h3 class="sub-heading">Duodécimas Partes (al-Ithnā ʿAshariyyāt)</h3>
       <p class="prose">${c.capitulo9Extras.duodecimasExplicacao}</p>
 
-      <div class="table-card">
+      <div class="table-card allow-split">
         <table class="data-table">
-          <thead><tr><th style="width:14%;">Planeta</th><th style="width:16%;">Posição</th><th style="width:18%;">12ª Parte</th><th style="width:18%;">Face Caldeia</th><th style="width:34%;">Síntese da Face</th></tr></thead>
+          <thead><tr><th style="width:15%;">Ponto</th><th style="width:16%;">Posição</th><th style="width:19%;">Porção (2°30')</th><th style="width:18%;">12ª Parte</th><th style="width:32%;">Nuance Interna</th></tr></thead>
           <tbody>
-            ${listaPlanetas.map((p) => `
+            ${(c.duodecimasPuras || []).map((d) => `
               <tr>
-                <td><strong>${p.nome}</strong></td>
-                <td>${p.formatado}</td>
-                <td>${p.duodecima.signo} (${p.duodecima.regente})</td>
-                <td>${p.decanato ? `${p.decanato.face}ª Face (${p.decanato.regente})` : "—"}</td>
-                <td>${p.decanato ? p.decanato.texto : "—"}</td>
+                <td><strong>${d.ponto}</strong></td>
+                <td>${d.posicao}</td>
+                <td>${d.faixa}</td>
+                <td><strong>${d.signo12}</strong><div class="muted" style="font-size:0.7rem;">${d.regente12}</div></td>
+                <td>${d.nuance}</td>
               </tr>`).join("")}
           </tbody>
         </table>
       </div>
-
-      ${listaPlanetas.map((p) => `
-        <div class="editorial-block"><h3>Dinâmica de ${p.nome}: Face Caldeia &amp; Duodécima Parte</h3><p>${p.dinamicaDuoFace}</p></div>`).join("")}
     </section>
 
     <!-- CAPÍTULO 10 -->
@@ -803,20 +993,21 @@ app.get("/relatorio/:id", (req, res) => {
       <div class="editorial-block"><h3>A Técnica das Firdarias (Fardārāt)</h3><p>${c.firdaria.explicacaoTecnica}</p></div>
       ${c.firdaria.anterior ? `
       <div class="editorial-block">
-        <h3>1. Ciclo Anterior — Firdaria de ${c.firdaria.anterior.planeta} (${c.firdaria.anterior.inicio} a ${c.firdaria.anterior.fim})</h3>
-        <p>${c.firdaria.anterior.leitura}</p>
-        ${c.firdaria.ultimaSubAnterior ? `<p style="margin-top:5px;"><strong>Última Subfirdaria (${c.firdaria.ultimaSubAnterior.regente} / ${c.firdaria.ultimaSubAnterior.subRegente} · ${c.firdaria.ultimaSubAnterior.inicio} a ${c.firdaria.ultimaSubAnterior.fim}):</strong> ${c.firdaria.ultimaSubAnterior.leitura}</p>` : ""}
+        <h3>1. Ciclo Anterior — Firdaria de ${c.firdaria.anterior.planeta} (${c.firdaria.anterior.inicioCurto || c.firdaria.anterior.inicio} a ${c.firdaria.anterior.fimCurto || c.firdaria.anterior.fim}) • ${c.firdaria.anterior.idadeFaixa || ""}</h3>
+        <p><strong>Período maior de ${c.firdaria.anterior.planeta} (${c.firdaria.anterior.anos} anos):</strong> ${stripUnselectedStars(c.firdaria.anterior.leitura)}</p>
+        ${c.firdaria.ultimaSubAnterior ? `<p style="margin-top:6px;"><strong>Última Subfirdaria (${c.firdaria.ultimaSubAnterior.regente}/${c.firdaria.ultimaSubAnterior.subRegente} — ${c.firdaria.ultimaSubAnterior.inicioCurto || c.firdaria.ultimaSubAnterior.inicio} a ${c.firdaria.ultimaSubAnterior.fimCurto || c.firdaria.ultimaSubAnterior.fim} • ${c.firdaria.ultimaSubAnterior.idadeFaixa || ""}):</strong> ${stripUnselectedStars(c.firdaria.ultimaSubAnterior.leitura)}</p>` : ""}
       </div>` : ""}
 
       <div class="editorial-block">
-        <h3>2. Ciclo Vigente — Firdaria de ${c.firdaria.ativo.planeta} (${c.firdaria.ativo.inicio} a ${c.firdaria.ativo.fim})</h3>
-        <p>${c.firdaria.leituraAtual}</p>
+        <h3>2. Ciclo Vigente — Firdaria de ${c.firdaria.ativo.planeta} (${c.firdaria.ativo.inicioCurto || c.firdaria.ativo.inicio} a ${c.firdaria.ativo.fimCurto || c.firdaria.ativo.fim}) • ${c.firdaria.ativo.idadeFaixa || ""}</h3>
+        <p><strong>Período Maior de ${c.firdaria.ativo.planeta} (${c.firdaria.ativo.inicioCurto || c.firdaria.ativo.inicio} a ${c.firdaria.ativo.fimCurto || c.firdaria.ativo.fim} • Idade: ${c.firdaria.ativo.idadeFaixa || ""}):</strong> ${stripUnselectedStars(c.firdaria.leituraAtual)}</p>
+        ${c.firdaria.subAtivo ? `<p style="margin-top:6px;"><strong>Subfirdaria Atual (${c.firdaria.subAtivo.regente}/${c.firdaria.subAtivo.subRegente} — ${c.firdaria.subAtivo.inicioCurto || c.firdaria.subAtivo.inicio} a ${c.firdaria.subAtivo.fimCurto || c.firdaria.subAtivo.fim} • ${c.firdaria.subAtivo.idadeFaixa || ""}):</strong> ${stripUnselectedStars(c.firdaria.subAtivo.leitura)}</p>` : ""}
       </div>
 
       <div class="editorial-block">
         <h3>3. Próximas Etapas — Subfirdaria e Firdaria Seguintes</h3>
-        ${c.firdaria.proximaSub ? `<p><strong>Próxima Subfirdaria (${c.firdaria.proximaSub.regente} / ${c.firdaria.proximaSub.subRegente} · ${c.firdaria.proximaSub.inicio} a ${c.firdaria.proximaSub.fim}):</strong> ${c.firdaria.proximaSub.leitura}</p>` : ""}
-        ${c.firdaria.proximaFirdaria ? `<p style="margin-top:5px;"><strong>Próxima Firdaria Maior (${c.firdaria.proximaFirdaria.planeta} · ${c.firdaria.proximaFirdaria.inicio} a ${c.firdaria.proximaFirdaria.fim}):</strong> ${c.firdaria.proximaFirdaria.leitura}</p>` : ""}
+        ${c.firdaria.proximaSub ? `<p><strong>Próxima Subfirdaria (${c.firdaria.proximaSub.regente}/${c.firdaria.proximaSub.subRegente} — ${c.firdaria.proximaSub.inicioCurto || c.firdaria.proximaSub.inicio} a ${c.firdaria.proximaSub.fimCurto || c.firdaria.proximaSub.fim} • ${c.firdaria.proximaSub.idadeFaixa || ""}):</strong> ${stripUnselectedStars(c.firdaria.proximaSub.leitura)}</p>` : ""}
+        ${c.firdaria.proximaFirdaria ? `<p style="margin-top:6px;"><strong>Próxima Firdaria Maior (${c.firdaria.proximaFirdaria.planeta} — ${c.firdaria.proximaFirdaria.inicioCurto || c.firdaria.proximaFirdaria.inicio} a ${c.firdaria.proximaFirdaria.fimCurto || c.firdaria.proximaFirdaria.fim} • Idade: ${c.firdaria.proximaFirdaria.idadeFaixa || ""}):</strong> ${stripUnselectedStars(c.firdaria.proximaFirdaria.leitura)}</p>` : ""}
       </div>
 
       <h3 class="sub-heading">Linha do Tempo da Firdaria (Ciclo de 75 Anos)</h3>
@@ -888,15 +1079,16 @@ app.get("/relatorio/:id", (req, res) => {
         </table>
       </div>
 
-      <h3 class="sub-heading">Profecções Mensais do Ano Atual</h3>
-      <div class="table-card allow-split">
-        <table class="data-table">
-          <thead><tr><th style="width:14%;">Mês</th><th style="width:18%;">Início</th><th style="width:16%;">Casa</th><th style="width:24%;">Signo &amp; Regente</th><th style="width:28%;">Foco Mensal</th></tr></thead>
-          <tbody>
-            ${c.profeccoes.mensais.map((m) => `<tr style="${m.ativo ? "font-weight:700;" : ""}"><td>${m.mesNumero}º mês</td><td>${m.inicio}</td><td>Casa ${m.casa}</td><td>${m.signo} (${m.regente})</td><td>${m.tema.split(",")[0]}</td></tr>`).join("")}
-          </tbody>
-        </table>
-      </div>
+      <h3 class="sub-heading">Trânsitos e Profecções Mensais — Próximos 12 Meses</h3>
+      <p class="prose">Os trânsitos marcados com <strong>[Cronocrator]</strong> envolvem o Senhor do Ano da Profecção, o regente da Firdaria ou o Regente da Profecção Mensal vigente, possuindo força efetiva para produzir acontecimentos concretos.</p>
+      ${(c.proximos12Meses || []).map((mes) => `
+        <div class="editorial-block">
+          <h3>${mes.rotuloMes} · ${mes.etiqueta} (${mes.cabecalhoCurto})</h3>
+          <p>${mes.resumo}</p>
+          ${mes.aspectos.map((asp) => `<p style="margin-top:4px;">• <strong>${asp.transito} em trânsito ${asp.glyph} ${asp.natal} natal (${asp.aspecto})</strong> (${asp.faixa}): ${asp.cronocratorTag ? `<em>${asp.cronocratorTag}</em> ` : ""}${asp.texto}</p>`).join("")}
+          <p style="margin-top:5px;"><strong>Oportunidade:</strong> ${mes.oportunidade}</p>
+          <p style="margin-top:3px;"><strong>Atenção:</strong> ${mes.atencao}</p>
+        </div>`).join("")}
     </section>
 
     <!-- CAPÍTULO 12 -->
@@ -950,7 +1142,7 @@ app.get("/relatorio/:id", (req, res) => {
 </html>`;
 
   res.send(html);
-});
+})
 
 if (!process.env.VERCEL) {
   app.listen(PORT, () => {

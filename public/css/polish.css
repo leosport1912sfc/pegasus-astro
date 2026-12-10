@@ -1,0 +1,464 @@
+/* ==========================================================================
+   PÉGASUS — CAMADA DE REFINAMENTO VISUAL (DARK GOLD & EDITORIAL PARCHMENT)
+   ========================================================================== */
+
+:root {
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 16px;
+    --ease-ui: cubic-bezier(0.22, 1, 0.36, 1);
+    --ring-gold: 0 0 0 3px rgba(212, 169, 78, 0.24);
+}
+
+/* Paleta refinada — Tema Escuro (Obsidiana & Ouro Escuro) */
+[data-theme="dark"] {
+    --bg-page: #090d16;
+    --bg-header: rgba(12, 17, 29, 0.88);
+    --bg-card: rgba(16, 22, 36, 0.92);
+    --bg-elevated: rgba(23, 31, 49, 0.92);
+    --bg-hover: rgba(31, 42, 66, 0.96);
+    --border: rgba(212, 169, 78, 0.16);
+    --border-strong: rgba(212, 169, 78, 0.38);
+    --accent: #c99b42;
+    --accent-strong: #e5be6a;
+    --accent-soft: rgba(201, 155, 66, 0.14);
+    --text-primary: #ece7dc;
+    --text-secondary: #a2adbf;
+    --success: #34d399;
+    --danger: #f87171;
+    --shadow-card: 0 10px 30px -12px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 236, 190, 0.05);
+}
+
+/* Paleta refinada — Tema Claro (Pergaminho Editorial) */
+[data-theme="light"] {
+    --bg-page: #ece2cc;
+    --bg-header: rgba(249, 244, 232, 0.9);
+    --bg-card: rgba(252, 248, 239, 0.96);
+    --bg-elevated: rgba(244, 236, 219, 0.92);
+    --bg-hover: rgba(237, 226, 202, 0.96);
+    --border: rgba(146, 108, 42, 0.22);
+    --border-strong: rgba(146, 108, 42, 0.45);
+    --accent: #9c7128;
+    --accent-strong: #7b5617;
+    --accent-soft: rgba(156, 113, 40, 0.12);
+    --text-primary: #231c14;
+    --text-secondary: #685a47;
+    --success: #15803d;
+    --danger: #b91c1c;
+    --shadow-card: 0 8px 24px -12px rgba(56, 40, 14, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+/* Tipografia & Numerais Tabulares para dados astrológicos */
+body {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+}
+
+.data-table td,
+.data-table th,
+.score-circle,
+.pill,
+.angle-box strong,
+.stat-hero,
+#active-map-meta {
+    font-variant-numeric: tabular-nums;
+}
+
+.kicker {
+    letter-spacing: 0.11em;
+    font-weight: 700;
+    opacity: 0.88;
+}
+
+/* ==========================================================================
+   CABEÇALHO, ABAS PRINCIPAIS & MODO EDITOR
+   ========================================================================== */
+header,
+.top-header {
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+}
+
+#top-tabs {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+}
+
+#top-tabs::-webkit-scrollbar {
+    display: none;
+}
+
+#top-tabs .tab-btn {
+    white-space: nowrap;
+    flex-shrink: 0;
+    padding: 8px 14px;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    transition: background 0.18s var(--ease-ui), color 0.18s var(--ease-ui), border-color 0.18s var(--ease-ui);
+}
+
+#top-tabs .tab-btn:hover {
+    background: var(--accent-soft);
+    color: var(--text-primary);
+}
+
+#top-tabs .tab-btn.active {
+    background: var(--accent-soft);
+    border-color: var(--border-strong);
+    color: var(--accent-strong);
+    font-weight: 700;
+    box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+/* Corrige o botão "Gerenciar Mapas" que esticava no banner do Modo Editor */
+#editor-banner.hidden {
+    display: none !important;
+}
+
+#editor-banner:not(.hidden) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 14px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-card);
+}
+
+#btn-abrir-gerenciador-mapas {
+    width: auto !important;
+    flex: 0 0 auto !important;
+    align-self: center;
+    padding: 7px 14px;
+}
+
+/* ==========================================================================
+   CARDS, CONTAINERS & TRANSIÇÃO DE CONTEÚDO
+   ========================================================================== */
+@keyframes pegasusFadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(5px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+#main-content>section,
+#main-content>.doc-sheet,
+#retificacao-root>section,
+#gerenciador-root>section,
+#pa-root>section {
+    animation: pegasusFadeIn 0.24s var(--ease-ui) both;
+}
+
+.card,
+.doc-section {
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-card);
+    transition: border-color 0.2s var(--ease-ui), box-shadow 0.2s var(--ease-ui);
+}
+
+.card-header {
+    padding-bottom: 10px;
+    margin-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+}
+
+/* Imagens e banners com moldura editorial */
+.chapter-banner {
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-strong);
+    box-shadow: 0 8px 22px -12px rgba(0, 0, 0, 0.45);
+}
+
+.mansion-img,
+.brand-logo,
+header img {
+    border-radius: 12px;
+}
+
+/* ==========================================================================
+   BOTÕES, SUB-ABAS & PÍLULAS
+   ========================================================================== */
+.btn {
+    border-radius: 10px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    transition: transform 0.14s var(--ease-ui), background 0.18s var(--ease-ui), border-color 0.18s var(--ease-ui), box-shadow 0.18s var(--ease-ui);
+}
+
+.btn:active:not(:disabled) {
+    transform: translateY(1px) scale(0.99);
+}
+
+.btn-primary {
+    background: linear-gradient(135deg, var(--accent-strong), var(--accent));
+    color: #161108;
+    border: 1px solid rgba(255, 232, 175, 0.35);
+    box-shadow: 0 4px 14px -6px rgba(201, 155, 66, 0.55);
+}
+
+[data-theme="light"] .btn-primary {
+    color: #fffaf0;
+}
+
+.btn-primary:hover:not(:disabled) {
+    filter: brightness(1.07);
+    box-shadow: 0 6px 18px -6px rgba(201, 155, 66, 0.65);
+}
+
+.btn-ghost {
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    color: var(--text-primary);
+}
+
+.btn-ghost:hover:not(:disabled) {
+    background: var(--bg-hover);
+    border-color: var(--border-strong);
+}
+
+/* Barra segmentada para sub-abas (Eleições, Previsões Avançadas, Talismãs, Gerenciador) */
+.subtabs {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 5px;
+    border-radius: var(--radius-md);
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+}
+
+.subtabs .btn-ghost {
+    background: transparent;
+    border-color: transparent;
+}
+
+.subtabs .btn-ghost:hover {
+    background: var(--accent-soft);
+}
+
+.pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    border-radius: 999px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    border: 1px solid var(--border);
+}
+
+.pill-ok {
+    background: rgba(52, 211, 153, 0.14);
+    color: var(--success);
+    border-color: rgba(52, 211, 153, 0.35);
+}
+
+.pill-warn {
+    background: rgba(248, 113, 113, 0.14);
+    color: var(--danger);
+    border-color: rgba(248, 113, 113, 0.35);
+}
+
+/* ==========================================================================
+   PAINEL DIÁRIO & ÁREAS DA VIDA (VISUAL CANOPY + PÉGASUS)
+   ========================================================================== */
+.canopy-deck-card {
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border);
+    background: var(--bg-elevated);
+    transition: transform 0.18s var(--ease-ui), border-color 0.18s var(--ease-ui), background 0.18s var(--ease-ui);
+}
+
+.canopy-deck-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--border-strong);
+    background: var(--bg-hover);
+}
+
+.life-area-box {
+    position: relative;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--border-strong);
+    background: var(--bg-elevated);
+    padding: 14px 16px;
+    transition: transform 0.18s var(--ease-ui), border-color 0.18s var(--ease-ui), box-shadow 0.18s var(--ease-ui);
+}
+
+.life-area-box:has(.pill-ok) {
+    border-left-color: var(--success);
+}
+
+.life-area-box:has(.pill-warn) {
+    border-left-color: var(--danger);
+}
+
+.life-area-box:hover {
+    transform: translateY(-2px);
+    border-color: var(--border-strong);
+    box-shadow: 0 10px 22px -14px rgba(0, 0, 0, 0.45);
+}
+
+/* ==========================================================================
+   LISTAS INTERATIVAS, ELEIÇÕES, GUIAS & ACCORDIONS
+   ========================================================================== */
+.aspect-row,
+.election-card,
+.angle-box,
+.qe-card {
+    border-radius: var(--radius-md);
+    transition: background 0.16s var(--ease-ui), border-color 0.16s var(--ease-ui), transform 0.16s var(--ease-ui);
+}
+
+.aspect-row.clickable:hover,
+.election-card:hover {
+    background: var(--bg-hover);
+    border-color: var(--border-strong);
+    transform: translateY(-1px);
+}
+
+.score-circle {
+    box-shadow: inset 0 0 0 2px var(--border-strong);
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+}
+
+.guide-note {
+    border-left: 3px solid var(--accent);
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    background: var(--accent-soft);
+    padding: 11px 15px;
+}
+
+details>summary {
+    user-select: none;
+    padding: 2px 0;
+    transition: color 0.16s var(--ease-ui);
+}
+
+details>summary:hover {
+    color: var(--accent-strong);
+}
+
+details[open]>summary .pill {
+    background: var(--accent-soft);
+    border-color: var(--border-strong);
+    color: var(--accent-strong);
+}
+
+/* ==========================================================================
+   FORMULÁRIOS, TABELAS & SCROLLBARS
+   ========================================================================== */
+.field input[type="text"],
+.field input[type="date"],
+.field input[type="datetime-local"],
+.field input[type="number"],
+.field select,
+.field textarea {
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--bg-elevated);
+    color: var(--text-primary);
+    padding: 9px 12px;
+    transition: border-color 0.16s var(--ease-ui), box-shadow 0.16s var(--ease-ui), background 0.16s var(--ease-ui);
+}
+
+.field input:focus,
+.field select:focus,
+.field textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: var(--ring-gold);
+}
+
+.field label {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    margin-bottom: 4px;
+}
+
+/* Evita botões gigantes esticados nos formulários de Gerenciador e Retificação */
+#gm-form-mapa button[type="submit"],
+#gm-form-mapa button[type="button"],
+#retif-form-evento button[type="submit"] {
+    width: auto;
+    min-width: 150px;
+}
+
+.table-wrap {
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border);
+    overflow: auto;
+}
+
+.data-table {
+    border-collapse: separate;
+    border-spacing: 0;
+    width: 100%;
+}
+
+.data-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--bg-elevated);
+    border-bottom: 1px solid var(--border-strong);
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--accent-strong);
+    padding: 10px 12px;
+}
+
+.data-table tbody td {
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--border);
+}
+
+.data-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.data-table tbody tr:hover td {
+    background: var(--accent-soft);
+}
+
+/* Scrollbars discretas e alinhadas ao tema */
+.card-scroll::-webkit-scrollbar,
+.table-wrap::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+}
+
+.card-scroll::-webkit-scrollbar-track,
+.table-wrap::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.card-scroll::-webkit-scrollbar-thumb,
+.table-wrap::-webkit-scrollbar-thumb {
+    background: var(--border-strong);
+    border-radius: 999px;
+}
+
+/* Kameas com célula quadrada bem definida */
+.kamea-cell {
+    border-radius: 6px;
+    border: 1px solid var(--border-strong);
+    background: var(--bg-elevated);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}

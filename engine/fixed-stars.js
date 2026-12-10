@@ -1,4 +1,5 @@
 const { norm360 } = require("./ephemeris");
+const { composeFixedStarInterpretation } = require("./fixed-stars-matrix");
 
 function dms(signIdx, deg, min) {
     return signIdx * 30 + deg + min / 60;
@@ -14,7 +15,7 @@ function fmtLon(lon) {
     const s = Math.floor(n / 30);
     const d = Math.floor(n % 30);
     const m = Math.floor((n % 1) * 60);
-    return `${String(d).padStart(2, "0")}°${String(m).padStart(2, "0")}' ${SIGN_NAMES[s]}`;
+    return `${SIGN_NAMES[s]} ${String(d).padStart(2, "0")}°${String(m).padStart(2, "0")}'`;
 }
 
 /* Catálogo de Estrelas Fixas (J2000) — Tradição Ptolemaica / Árabe */
@@ -128,43 +129,95 @@ function angularDiff(a, b) {
     return d > 180 ? 360 - d : d;
 }
 
+function getExactDecimalYear(dateInput) {
+    if (!dateInput) return null;
+    const raw = typeof dateInput === "string" && /^\d{4}-\d{2}-\d{2}$/.test(dateInput)
+        ? `${dateInput}T12:00:00Z`
+        : dateInput;
+    const dt = new Date(raw);
+    if (Number.isNaN(dt.getTime())) return null;
+    const y = dt.getUTCFullYear();
+    const start = Date.UTC(y, 0, 1);
+    const dayOfYear = (dt.getTime() - start) / 86400000;
+    return y + dayOfYear / 365.2422;
+}
+
 function getPrecessedLonFrom2000(lon2000, dateUtcStr) {
-    const dt = dateUtcStr ? new Date(dateUtcStr) : new Date();
-    const year = dt.getUTCFullYear() + dt.getUTCMonth() / 12;
-    const precessionDeg = ((year - 2000) * 50.29) / 3600;
+    const year = getExactDecimalYear(dateUtcStr) ?? getExactDecimalYear(new Date());
+    const precessionDeg = ((year - 2000.0) * 50.290966) / 3600;
     return norm360(lon2000 + precessionDeg);
 }
 
 /**
  * Orbes clássicos por magnitude (Mag 1: 2.5°, Mag 2: 2.0°, Mag 3+: 1.5°)
+ * Usa sempre a data de nascimento do mapa natal para a precessão.
  */
+const TARGET_STAR_CONTEXT = {
+    Ascendente: "na cúspide do Ascendente, imprimindo marca direta sobre a fisionomia, a postura exterior e o rumo de vida",
+    Descendente: "na cúspide do Descendente, marcando de forma direta o perfil das parcerias, o casamento e os acordos abertos",
+    "Meio do Céu": "na cúspide do Meio do Céu, destacando a vocação, a projeção profissional e o reconhecimento público",
+    "Fundo do Céu": "na cúspide do Fundo do Céu, imprimindo marca sobre as raízes familiares, o lar e o patrimônio imóvel",
+    Sol: "sobre o Sol, amplificando a visibilidade, o senso de propósito, a honra pública e a vitalidade central",
+    Lua: "sobre a Lua, tingindo o temperamento instintivo, a memória, a vida doméstica e o ritmo emocional",
+    Mercúrio: "sobre Mercúrio, aguçando o estilo intelectual, a escrita, os estudos e a forma de negociar",
+    Vênus: "sobre Vênus, refinando os afetos, a diplomacia, o magnetismo social e as escolhas estéticas",
+    Marte: "sobre Marte, intensificando a coragem executiva, o ímpeto de ação e a forma de enfrentar disputas",
+    Júpiter: "sobre Júpiter, ampliando o senso ético, a proteção natural, o prestígio e a visão de longo prazo",
+    Saturno: "sobre Saturno, aprofundando a sobriedade, a resistência estrutural e a construção de autoridade duradoura"
+};
+
 function findFixedStarConjunctions(calculo, dateUtcStr) {
+    const birthDateRef =
+        dateUtcStr ||
+        calculo?.dataNascimento ||
+        calculo?.meta?.dateUtc ||
+        calculo?.dateUtc ||
+        calculo?.birthDateUtc;
+
+    const ascSignIdx = Math.floor(norm360(calculo.angulos.asc.lon) / 30);
+    const mcSignIdx = Math.floor(norm360(calculo.angulos.mc.lon) / 30);
+
     const targets = [
         ...Object.values(calculo.planetas).map((p) => ({ alvo: p.nome, lon: p.lon, house: p.house })),
         { alvo: "Ascendente", lon: calculo.angulos.asc.lon, house: 1 },
-        { alvo: "Meio do Céu", lon: calculo.angulos.mc.lon, house: ((calculo.angulos.mc.signIndex - calculo.angulos.asc.signIndex + 12) % 12) + 1 }
+        { alvo: "Meio do Céu", lon: calculo.angulos.mc.lon, house: ((mcSignIdx - ascSignIdx + 12) % 12) + 1 }
     ];
 
     const hits = [];
     for (const star of FIXED_STARS_CATALOG) {
-        const starLon = getPrecessedLonFrom2000(star.lon2000, dateUtcStr);
+        const starLon = getPrecessedLonFrom2000(star.lon2000, birthDateRef);
+        const starSignIdx = Math.floor(starLon / 30);
         const maxOrb = star.mag <= 1 ? 2.5 : star.mag === 2 ? 2.0 : 1.5;
 
         for (const t of targets) {
             const orb = angularDiff(starLon, t.lon);
             if (orb <= maxOrb) {
+                const partil = orb <= 1.0;
+                const texto = composeFixedStarInterpretation({
+                    estrela: star.nome,
+                    natureza: star.natureza,
+                    alvo: t.alvo,
+                    casa: t.house,
+                    partil,
+                    fallback: star.influencia
+                });
+
                 hits.push({
                     estrela: star.nome,
                     subtitulo: star.sub,
                     constelacao: star.constelacao,
                     natureza: star.natureza,
                     mag: star.mag,
+                    lon: starLon,
+                    signIndex: starSignIdx,
+                    signo: SIGN_NAMES[starSignIdx],
                     posicao: fmtLon(starLon),
                     alvo: t.alvo,
                     casa: t.house,
+                    house: t.house,
                     orb: Number(orb.toFixed(2)),
-                    partil: orb <= 1.0,
-                    texto: star.influencia
+                    partil,
+                    texto
                 });
             }
         }

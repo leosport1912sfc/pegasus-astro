@@ -7,6 +7,7 @@
     <link rel="icon" href="/enif.ico" type="image/x-icon" />
     <title>Pégasus — Astrologia Árabe &amp; Medieval</title>
     <link rel="stylesheet" href="/css/styles.css" />
+    <link rel="stylesheet" href="/css/polish.css" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -20,7 +21,7 @@
             <div class="navbar-inner">
                 <div class="navbar-top">
                     <button type="button" class="brand brand-btn" id="btn-scroll-top" title="Voltar ao topo">
-                        <img src="/images/enif.png" onerror="this.onerror=null;this.src='/enif.png';"
+                        <img src="/images/uploads/enif.png" onerror="this.onerror=null;this.src='/enif.png';"
                             alt="Logo Pégasus — Enif" class="brand-logo" data-cms-img="brand_logo" />
                         <div class="brand-text">
                             <span class="kicker" data-cms-global="brand_kicker">ASTROLOGIA ÁRABE &amp; MEDIEVAL</span>
@@ -60,6 +61,7 @@
                             data-cms-global="tab_previsoes">Previsões Astrológicas</button>
                         <button type="button" class="tab-btn" data-tab="talismas"
                             data-cms-global="tab_talismas">Talismãs</button>
+                        <button class="tab-btn" data-tab="retificacao">Retificação</button>
                     </nav>
                     <div class="active-map-meta" id="active-map-meta"></div>
                 </div>
@@ -256,7 +258,8 @@
                     </select>
                 </div>
                 <div class="field field-full">
-                    <label>Seções incluídas</label>
+                    <span style="font-size:0.76rem; color:var(--text-secondary); font-weight:600;">Seções
+                        incluídas</span>
                     <div class="checks">
                         <label><input type="checkbox" value="resumo" checked /> Diagrama de Casas e
                             Ângulos-Chave</label>
@@ -289,6 +292,10 @@
     </div>
 
     <script src="/js/chart-wheel.js"></script>
+    <script src="/js/retificacao.js"></script>
+    <script src="/js/gerenciador-mapas.js"></script>
+    <script src="/js/guias-abas.js"></script>
+    <script src="/js/previsoes-avancadas.js"></script>
     <script src="/js/main.js"></script>
 </body>
 

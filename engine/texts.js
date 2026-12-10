@@ -17,6 +17,7 @@ const {
     CLASSICAL_CONSTELLATIONS,
     getDecanByLon
 } = require("./classical-catalogs");
+const { applyNatalEditorialReform } = require("./natal-prose");
 
 const SIGN_GLYPHS = ["♈︎", "♉︎", "♊︎", "♋︎", "♌︎", "♍︎", "♎︎", "♏︎", "♐︎", "♑︎", "♒︎", "♓︎"];
 
@@ -355,7 +356,7 @@ function enrichChartWithTexts(calculo, mapa, refDate = new Date()) {
     const almutenPlanet = calculo.planetas[calculo.almuten.vencedor];
     const isDiurna = calculo.seita === "Diurna";
 
-    const estrelasConjuncoes = enrichFixedStarHits(findFixedStarConjunctions(calculo, calculo.dateUtc));
+    const estrelasConjuncoes = findFixedStarConjunctions(calculo, mapa.dataNascimento);
     const estrelasAsc = estrelasConjuncoes.filter((s) => s.alvo === "Ascendente");
     const estrelasMc = estrelasConjuncoes.filter((s) => s.alvo === "Meio do Céu");
     const aspectosDetalhados = buildAspectsAndReceptions(calculo);
@@ -748,7 +749,7 @@ function enrichChartWithTexts(calculo, mapa, refDate = new Date()) {
         "Al-Qurṭubī (906–964): Ghāyat al-Ḥakīm (Picatrix) — Doutrina das 28 Mansões Lunares, 36 Decanatos, Natureza Perfeita (Daemon) e imagens celestes."
     ];
 
-    return {
+    const resultado = {
         ...calculo,
         nomeMapa: mapa.nome,
         planetas: planetsEnriched,
@@ -760,6 +761,11 @@ function enrichChartWithTexts(calculo, mapa, refDate = new Date()) {
         aspectosDetalhados,
         distribuicao,
         angulosTextos,
+        chapterIntros,
+        triadePessoal,
+        temperamentoInfo,
+        capitulo9Extras,
+        guiaQuatroTemas,
         textoSeita,
         textoAlmuten,
         textoTemperamento,
@@ -777,6 +783,8 @@ function enrichChartWithTexts(calculo, mapa, refDate = new Date()) {
         sinteseGeral,
         bibliografia
     };
+
+    return applyNatalEditorialReform(resultado, mapa, refDate);
 }
 
 module.exports = { enrichChartWithTexts };

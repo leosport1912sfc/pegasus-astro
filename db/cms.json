@@ -1,4 +1,11 @@
 {
   "global": {},
+  "styles": {
+    "fontHeading": "'Playfair Display', Georgia, serif",
+    "fontBody": "'Lora', Georgia, serif",
+    "titleScale": "1",
+    "baseSize": "15px"
+  },
+  "images": {},
   "mapas": {}
 }

@@ -10,8 +10,38 @@
     "fusoHorario": "-03:00",
     "notas": "Zodíaco Tropical · Casas de Signo Inteiro",
     "criadoEm": "2026-12-06T16:53:41.047Z",
-    "atualizadoEm": "2026-12-07T09:54:03.320Z",
+    "atualizadoEm": "2026-12-10T14:49:37.940Z",
     "sexo": "masculino",
-    "seitaModo": "auto"
+    "seitaModo": "diurna"
+  },
+  {
+    "id": "770dfb69-45c1-4ff7-90f5-2d0bf248db57",
+    "nome": "G. Am1",
+    "sexo": "feminino",
+    "seitaModo": "auto",
+    "dataNascimento": "1997-09-25",
+    "horaNascimento": "09:50:01",
+    "cidade": "Bicas, Minas Gerais, Brasil",
+    "latitude": -21.7253,
+    "longitude": -43.0594,
+    "fusoHorario": "-03:00",
+    "notas": "",
+    "criadoEm": "2026-12-07T19:29:44.644Z",
+    "atualizadoEm": "2026-12-09T01:35:33.998Z"
+  },
+  {
+    "id": "854d10ef-94e6-40da-b802-cc9dcc70f672",
+    "nome": "L. Igor",
+    "sexo": "masculino",
+    "seitaModo": "diurna",
+    "dataNascimento": "1995-03-08",
+    "horaNascimento": "09:09:01",
+    "cidade": "Belo Horizonte, Minas Gerais, Brasil",
+    "latitude": -19.9208,
+    "longitude": -43.9378,
+    "fusoHorario": "-03:00",
+    "notas": "",
+    "criadoEm": "2026-12-08T02:24:57.160Z",
+    "atualizadoEm": "2026-12-08T02:24:57.160Z"
   }
 ]

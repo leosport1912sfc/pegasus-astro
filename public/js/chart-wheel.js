@@ -225,13 +225,25 @@
         const starsPerHouse = {};
         for (const s of calculo.estrelasConjuncoes || []) {
             let h = null;
-            if (s.alvo === "Ascendente") h = 1;
-            else if (s.alvo === "Meio do Céu") h = ((calculo.angulos.mc.signIndex - ascSignIndex + 12) % 12) + 1;
-            else if (calculo.planetas[s.alvo]) h = calculo.planetas[s.alvo].house;
+            if (s.house || s.casa) {
+                h = Number(s.house || s.casa);
+            } else if (s.alvo === "Ascendente") {
+                h = 1;
+            } else if (s.alvo === "Descendente") {
+                h = 7;
+            } else if (s.alvo === "Meio do Céu") {
+                h = ((calculo.angulos.mc.signIndex - ascSignIndex + 12) % 12) + 1;
+            } else if (s.alvo === "Fundo do Céu") {
+                h = ((calculo.angulos.mc.signIndex - ascSignIndex + 18) % 12) + 1;
+            } else if (calculo.planetas[s.alvo]) {
+                h = calculo.planetas[s.alvo].house;
+            } else if (s.signIndex !== undefined) {
+                h = ((s.signIndex - ascSignIndex + 12) % 12) + 1;
+            }
 
-            if (!h) continue;
+            if (!h || h < 1 || h > 12) continue;
             starsPerHouse[h] = starsPerHouse[h] || new Set();
-            if (!starsPerHouse[h].has(s.estrela) && starsPerHouse[h].size < 2) {
+            if (!starsPerHouse[h].has(s.estrela) && starsPerHouse[h].size < 4) {
                 starsPerHouse[h].add(s.estrela);
                 houseBuckets[h].push({
                     text: `★ ${s.estrela}`,
@@ -261,8 +273,8 @@
                 cursorY += 11.2;
             }
 
-            const lineStep = items.length > 4 ? 9.6 : 11.0;
-            for (const item of items.slice(0, 6)) {
+            const lineStep = items.length > 5 ? 8.6 : items.length > 4 ? 9.6 : 11.0;
+            for (const item of items.slice(0, 8)) {
                 content += `<text x="0" y="${cursorY.toFixed(1)}" text-anchor="middle" font-size="${item.size}" font-weight="600" fill="${item.fill}">${escapeXml(item.text)}</text>`;
                 cursorY += lineStep;
             }

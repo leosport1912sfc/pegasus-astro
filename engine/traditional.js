@@ -89,6 +89,66 @@ const PLANET_NATURE = {
     Vênus: ["frio", "umido"], Marte: ["quente", "seco"], Júpiter: ["quente", "umido"], Saturno: ["frio", "seco"]
 };
 
+/* Fichas tradicionais de Honra ao Almuten (al-ʿIlāj — Ghāyat al-Ḥakīm & Al-Bīrūnī) */
+const ALMUTEN_HONOR_PROFILES = {
+    Sol: {
+        arabe: "al-Shams", anjo: "Rūqiyāʾīl", diaSemana: "Domingo",
+        metal: "Ouro (al-Dhahab)", pedra: "Rubi ou diamante", cor: "Dourado e amarelo-real",
+        incenso: "Olíbano puro e açafrão", erva: "Louro e açafrão",
+        estrelasAfins: "Regulus (Coração do Leão) · Betelgeuse",
+        honra: "Honre al-Shams pela retidão pública, generosidade serena, transparência nas decisões e cultivo de propósitos elevados durante o amanhecer e as horas do Sol.",
+        moderacao: "Modere o orgulho rígido, a necessidade de controle absoluto e o desgaste por excesso de exposição."
+    },
+    Lua: {
+        arabe: "al-Qamar", anjo: "Jibrāʾīl", diaSemana: "Segunda-feira",
+        metal: "Prata (al-Fiḍḍa)", pedra: "Pérola ou pedra-da-lua", cor: "Branco perolado e prata",
+        incenso: "Cânfora e sândalo branco", erva: "Jasmim, mirto e salgueiro",
+        estrelasAfins: "Alcíone (Plêiades) · Sirius",
+        honra: "Honre al-Qamar protegendo o ritmo do sono, o equilíbrio do lar, o cuidado com a família e o acompanhamento consciente das fases e mansões lunares.",
+        moderacao: "Modere oscilações de humor, apego ao passado e decisões tomadas sob cansaço emocional."
+    },
+    Mercúrio: {
+        arabe: "ʿUṭārid", anjo: "Mīkāʾīl", diaSemana: "Quarta-feira",
+        metal: "Ligas prateadas / azougue", pedra: "Ágata ou esmeralda clara", cor: "Azul-esverdeado e tons mesclados",
+        incenso: "Mástick e estoraque", erva: "Lavanda, funcho e manjerona",
+        estrelasAfins: "Spica · Capella · Prócion",
+        honra: "Honre ʿUṭārid pelo estudo metódico, clareza na escrita, cumprimento fiel de contratos, ensino e precisão técnica nas horas de Mercúrio.",
+        moderacao: "Modere a dispersão mental, a ansiedade por excesso de informação e a crítica apressada."
+    },
+    Vênus: {
+        arabe: "al-Zuhrah", anjo: "ʿAnyāʾīl", diaSemana: "Sexta-feira",
+        metal: "Cobre (al-Nuḥās)", pedra: "Esmeralda ou lápis-lazúli", cor: "Verde-esmeralda e rosa suave",
+        incenso: "Rosa, mirto e sândalo vermelho", erva: "Rosa, mirto e verbena",
+        estrelasAfins: "Spica · Alphecca · Vega",
+        honra: "Honre al-Zuhrah cultivando harmonia nas relações, apreço pelas artes, hospitalidade sincera, diplomacia e gestos de concórdia às sextas-feiras.",
+        moderacao: "Modere a indulgência excessiva, a hesitação diante de limites firmes e a busca por aprovação a qualquer custo."
+    },
+    Marte: {
+        arabe: "al-Mirrīkh", anjo: "Samsamāʾīl", diaSemana: "Terça-feira",
+        metal: "Ferro (al-Ḥadīd)", pedra: "Rubi ou jaspe vermelho", cor: "Vermelho rubi e carmesim",
+        incenso: "Sangue-de-dragão e pimenta", erva: "Arruda, gengibre e absinto",
+        estrelasAfins: "Aldebarã · Antares · Regulus",
+        honra: "Honre al-Mirrīkh pela coragem disciplinada, exercício físico regular, proteção dos vulneráveis e execução decidida de tarefas exigentes.",
+        moderacao: "Modere a impaciência, respostas cortantes no calor do momento e desgastes em disputas sem valor estratégico."
+    },
+    Júpiter: {
+        arabe: "al-Mushtarī", anjo: "Ṣarfiyāʾīl", diaSemana: "Quinta-feira",
+        metal: "Estanho (al-Qaṣdīr)", pedra: "Safira ou ametista", cor: "Azul-real e púrpura",
+        incenso: "Aloés (ʿŪd), cedro e açafrão", erva: "Sálvia, cravo e açafrão",
+        estrelasAfins: "Sírius · Regulus · Arcturus",
+        honra: "Honre al-Mushtarī pela justiça, magnanimidade, estudo filosófico, caridade discreta e manutenção da palavra empenhada às quintas-feiras.",
+        moderacao: "Modere promessas grandiosas demais, excesso de confiança sem conferência prática e dispersão em projetos simultâneos."
+    },
+    Saturno: {
+        arabe: "Zuḥal", anjo: "Kasfiyāʾīl", diaSemana: "Sábado",
+        metal: "Chumbo (al-Raṣāṣ)", pedra: "Ônix ou obsidiana", cor: "Preto profundo e índigo escuro",
+        incenso: "Mirra e estoraque negro", erva: "Cipreste, mirra e cominho negro",
+        estrelasAfins: "Deneb Algedi · Rigel",
+        honra: "Honre Zuḥal pela paciência construtiva, disciplina de longo prazo, respeito aos mais velhos, sobriedade e constância silenciosa aos sábados.",
+        moderacao: "Modere o pessimismo, o isolamento excessivo e o rigor severo demais consigo mesmo ou com próximos."
+    }
+};
+
 function isAboveHorizon(planetLon, ascLon) {
     const diff = norm360(ascLon - planetLon);
     return diff >= 0 && diff < 180;
@@ -129,6 +189,13 @@ function getDignityRulersAt(lon, isDiurnal) {
     };
 }
 
+function isPlanetDebilitatedInSign(planetName, signIndex) {
+    const oppSign = (signIndex + 6) % 12;
+    const inExile = SIGNS[oppSign].regente === planetName;
+    const inFall = Boolean(EXALTATION[planetName] && (EXALTATION[planetName].sign + 6) % 12 === signIndex);
+    return { inExile, inFall, debilitated: inExile || inFall };
+}
+
 function evaluatePlanet(planet, sunLon, ascSignIndex, isDiurnal) {
     const pos = decomposeLon(planet.lon);
     const rulers = getDignityRulersAt(planet.lon, isDiurnal);
@@ -144,12 +211,9 @@ function evaluatePlanet(planet, sunLon, ascSignIndex, isDiurnal) {
     if (rulers.termo === planet.nome) { dignidades.push("Termo (+2)"); essentialScore += 2; }
     if (rulers.face === planet.nome) { dignidades.push("Face (+1)"); essentialScore += 1; }
 
-    const oppSign = (pos.signIndex + 6) % 12;
-    if (SIGNS[oppSign].regente === planet.nome) { dignidades.push("Exílio (-5)"); essentialScore -= 5; }
-    if (EXALTATION[planet.nome] && (EXALTATION[planet.nome].sign + 6) % 12 === pos.signIndex) {
-        dignidades.push("Queda (-4)");
-        essentialScore -= 4;
-    }
+    const deb = isPlanetDebilitatedInSign(planet.nome, pos.signIndex);
+    if (deb.inExile) { dignidades.push("Exílio (-5)"); essentialScore -= 5; }
+    if (deb.inFall) { dignidades.push("Queda (-4)"); essentialScore -= 4; }
     if (dignidades.length === 0) dignidades.push("Peregrino");
 
     let houseScore = [1, 10].includes(house) ? 8 : [4, 7].includes(house) ? 6 : [2, 5, 8, 11].includes(house) ? 3 : -5;
@@ -224,30 +288,189 @@ function calcLunarMansion(moonLon) {
     return { numero: idx + 1, nome, natureza };
 }
 
+/* Almuten Figuris com Matriz Completa dos 5 Lugares Hilegíacos + Honra (al-ʿIlāj) */
 function calcAlmuten(raw, fortuneLon) {
     const scores = { Sol: 0, Lua: 0, Mercúrio: 0, Vênus: 0, Marte: 0, Júpiter: 0, Saturno: 0 };
-    const places = raw.hasTime
-        ? [raw.angles.asc, raw.planets.Sol.lon, raw.planets.Lua.lon, fortuneLon, raw.syzygy.lon]
-        : [raw.planets.Sol.lon, raw.planets.Lua.lon, raw.syzygy.lon];
+    const placeDefs = raw.hasTime
+        ? [
+            { nome: "Ascendente", lon: raw.angles.asc },
+            { nome: "Sol", lon: raw.planets.Sol.lon },
+            { nome: "Lua", lon: raw.planets.Lua.lon },
+            { nome: "Lote da Fortuna", lon: fortuneLon },
+            { nome: `Sizígia (${raw.syzygy.type})`, lon: raw.syzygy.lon }
+        ]
+        : [
+            { nome: "Sol", lon: raw.planets.Sol.lon },
+            { nome: "Lua", lon: raw.planets.Lua.lon },
+            { nome: `Sizígia (${raw.syzygy.type})`, lon: raw.syzygy.lon }
+        ];
 
-    for (const lon of places) {
-        const r = getDignityRulersAt(lon, raw.isDiurnal);
+    const matriz = [];
+    for (const pl of placeDefs) {
+        const pos = decomposeLon(pl.lon);
+        const r = getDignityRulersAt(pl.lon, raw.isDiurnal);
         scores[r.domicilio] += 5;
         if (r.exaltacao) scores[r.exaltacao] += 4;
         scores[r.triplicidade] += 3;
         scores[r.termo] += 2;
         scores[r.face] += 1;
+
+        matriz.push({
+            lugar: pl.nome,
+            posicao: pos.formatado,
+            domicilio: r.domicilio,
+            exaltacao: r.exaltacao || "—",
+            triplicidade: r.triplicidade,
+            termo: r.termo,
+            face: r.face
+        });
     }
 
     const ranking = Object.entries(scores)
         .map(([planeta, pontos]) => ({ planeta, pontos }))
         .sort((a, b) => b.pontos - a.pontos);
 
+    const empate = ranking.length >= 2 && ranking[0].pontos === ranking[1].pontos;
+    const vencedor = ranking[0].planeta;
+
     return {
-        vencedor: ranking[0].planeta,
+        vencedor,
         pontos: ranking[0].pontos,
         provisorio: !raw.hasTime,
+        empate,
+        notaDesempate: empate
+            ? `Empate técnico com ${ranking[1].planeta} (${ranking[0].pontos} pts): na regra de Ibn Ezra, prevalece o planeta com maior dignidade essencial, melhor posição angular ou regência do dia/hora natal.`
+            : `${vencedor} lidera com folga sobre ${ranking[1]?.planeta || "os demais"} (${ranking[0].pontos} vs. ${ranking[1]?.pontos || 0} pts), atuando como Senhor Supremo (Al-Mubtazz) da carta.`,
+        matriz,
+        honra: ALMUTEN_HONOR_PROFILES[vencedor] || ALMUTEN_HONOR_PROFILES.Sol,
         ranking
+    };
+}
+
+/* Condições da Figura (al-Aḥwāl) — Fortunas, Aflições, Hayz, Fortuna em Aversão, Poços e al-Waḥsha */
+function calcChartConditions(raw, evaluatedPlanets, partes, ascPos, isDiurnal) {
+    const list = Object.values(evaluatedPlanets);
+    const sunLon = evaluatedPlanets.Sol.lon;
+    const ascLon = ascPos.lon;
+
+    const fortunas = [];
+    const cautelas = [];
+
+    // 1. Planetas Angulares e em Júbilo
+    const angulares = list.filter((p) => [1, 4, 7, 10].includes(p.house));
+    if (angulares.length) {
+        fortunas.push({
+            titulo: `Planetas Angulares (${angulares.map((p) => `${p.nome} C.${p.house}`).join(", ")})`,
+            texto: "Na tradição árabe, planetas nos quatro ângulos (al-Awtād) possuem máxima capacidade de ação concreta e visibilidade ao longo da vida."
+        });
+    }
+    const emJubilo = list.filter((p) => p.inJoy);
+    for (const p of emJubilo) {
+        fortunas.push({
+            titulo: `${p.nome} em Júbilo (Faraḥ · Casa ${p.house})`,
+            texto: `${p.nome} ocupa sua casa de regozijo clássico, atuando com afinidade natural e maior conforto em suas significações.`
+        });
+    }
+
+    // 2. Planetas em Hayz
+    const emHayz = [];
+    for (const p of list) {
+        const diffSun = norm360(sunLon - p.lon);
+        const isOriental = p.nome === "Sol" ? true : (diffSun > 0 && diffSun < 180);
+        const isMasc = p.signIndex % 2 === 0;
+        const aboveHor = isAboveHorizon(p.lon, ascLon);
+        const isDiurnalP = ["Sol", "Júpiter", "Saturno"].includes(p.nome) || (p.nome === "Mercúrio" && isOriental);
+        const inHayz = isDiurnal
+            ? (isDiurnalP && isMasc && aboveHor) || (!isDiurnalP && !isMasc && !aboveHor)
+            : (!isDiurnalP && !isMasc && aboveHor) || (isDiurnalP && isMasc && !aboveHor);
+        if (inHayz) emHayz.push(p.nome);
+    }
+    if (emHayz.length) {
+        fortunas.push({
+            titulo: `Em Hayz (Domínio Próprio): ${emHayz.join(", ")}`,
+            texto: "Harmonia simultânea de seita, hemisfério e gênero do signo: condição de excelência que fortalece o desempenho do planeta."
+        });
+    }
+
+    // 3. Regente do Signo Lunar
+    const lua = evaluatedPlanets.Lua;
+    const regLuaNome = SIGNS[lua.signIndex].regente;
+    const regLua = evaluatedPlanets[regLuaNome];
+    if (regLua) {
+        const alvo = regLua.totalScore >= 0 ? fortunas : cautelas;
+        alvo.push({
+            titulo: `Dispositor da Lua: ${regLua.nome} em ${regLua.signo} (Casa ${regLua.house})`,
+            texto: `Como a Lua está em ${lua.signo}, ${regLua.nome} governa seu sustento emocional e físico, operando com pontuação ${regLua.totalScore >= 0 ? `+${regLua.totalScore}` : regLua.totalScore} (${regLua.dignidades.join(", ")}).`
+        });
+    }
+
+    // 4. Lote da Fortuna em Aversão ao Ascendente (Casas 2, 6, 8, 12)
+    const fortuna = partes[0];
+    const fortHouse = ((fortuna.signIndex - ascPos.signIndex + 12) % 12) + 1;
+    if ([2, 6, 8, 12].includes(fortHouse)) {
+        cautelas.push({
+            titulo: `Lote da Fortuna em Aversão ao Ascendente (Casa ${fortHouse} · ${fortuna.signo})`,
+            texto: `A Casa ${fortHouse} não forma aspecto ptolemaico com o Ascendente. A prosperidade e os frutos materiais tendem a exigir esforço deliberado e construção gradual em vez de chegarem passivamente.`
+        });
+    } else {
+        fortunas.push({
+            titulo: `Lote da Fortuna em Testemunho ao Ascendente (Casa ${fortHouse} · ${fortuna.signo})`,
+            texto: `O Ascendente enxerga diretamente o Lote da Fortuna na Casa ${fortHouse}, facilitando a conversão de iniciativas pessoais em resultados tangíveis.`
+        });
+    }
+
+    // 5. Regentes da Casa 8 e Casa 12
+    const c12Sign = SIGNS[(ascPos.signIndex + 11) % 12];
+    const reg12 = evaluatedPlanets[c12Sign.regente];
+    if (reg12) {
+        cautelas.push({
+            titulo: `Senhor da Casa 12 (${c12Sign.nome}): ${reg12.nome} na Casa ${reg12.house}`,
+            texto: `Regendo a casa dos bastidores e provas ocultas, ${reg12.nome} pede vigilância, discrição e preparo preventivo nos temas da Casa ${reg12.house}.`
+        });
+    }
+
+    // 6. Graus Poços (al-Ḥufar) e Condições Solares / Retrógrados
+    const emPoco = list.filter((p) => p.pitted);
+    if (emPoco.length) {
+        cautelas.push({
+            titulo: `Graus Poços (al-Ḥufar): ${emPoco.map((p) => `${p.nome} (${p.ordinalDeg}º ${p.signo})`).join(", ")}`,
+            texto: "Na doutrina árabe, planetas em graus poços (al-Ḥufar) podem sentir bloqueios pontuais e se beneficiam de apoio externo, paciência ou recepção por aspectos."
+        });
+    }
+
+    const combustosOuRx = list.filter((p) => p.retrograde || (p.solarCondition && p.solarCondition !== "Livre" && p.solarCondition !== "Cazimi"));
+    for (const p of combustosOuRx) {
+        const flags = [];
+        if (p.retrograde) flags.push("Retrógrado (Rājiʿ)");
+        if (p.solarCondition !== "Livre" && p.solarCondition !== "Cazimi") flags.push(p.solarCondition);
+        cautelas.push({
+            titulo: `${p.nome}: ${flags.join(" · ")}`,
+            texto: `${p.nome} requer revisão, tempo extra de amadurecimento ou atuação mais reservada nos temas da Casa ${p.house}.`
+        });
+    }
+
+    // 7. Rejeição / Aborrecimento Mútuo (al-Waḥsha)
+    const rejeicoesMutuas = [];
+    for (let i = 0; i < list.length; i++) {
+        for (let j = i + 1; j < list.length; j++) {
+            const a = list[i], b = list[j];
+            const aRejeitaB = isPlanetDebilitatedInSign(b.nome, a.signIndex).debilitated;
+            const bRejeitaA = isPlanetDebilitatedInSign(a.nome, b.signIndex).debilitated;
+            const aEmSignoDeB = SIGNS[a.signIndex].regente === b.nome;
+            const bEmSignoDeA = SIGNS[b.signIndex].regente === a.nome;
+            if (aRejeitaB && bRejeitaA && !aEmSignoDeB && !bEmSignoDeA) {
+                rejeicoesMutuas.push({
+                    par: `${a.nome} (${a.signo}) × ${b.nome} (${b.signo})`,
+                    texto: `Rejeição mútua (al-Waḥsha): ${a.nome} ocupa o signo de debilidade de ${b.nome} e vice-versa. As duas esferas operam com interesses divergentes, pedindo mediação consciente para evitar autossabotagem.`
+                });
+            }
+        }
+    }
+
+    return {
+        fortunas,
+        cautelas,
+        rejeicoesMutuas
     };
 }
 
@@ -303,6 +526,7 @@ function analyzeTraditionalChart(raw, options = {}) {
     const almuten = calcAlmuten({ ...raw, isDiurnal: effectiveDiurnal }, partes[0].lon);
     const temperamento = calcTemperament(raw, ascPos.signIndex);
     const mansaoLunar = calcLunarMansion(raw.planets.Lua.lon);
+    const condicoesFigura = calcChartConditions(raw, evaluatedPlanets, partes, ascPos, effectiveDiurnal);
 
     return {
         seita: effectiveDiurnal ? "Diurna" : "Noturna",
@@ -322,7 +546,8 @@ function analyzeTraditionalChart(raw, options = {}) {
         partes,
         mansaoLunar,
         almuten,
-        temperamento
+        temperamento,
+        condicoesFigura
     };
 }
 
@@ -332,6 +557,7 @@ module.exports = {
     TRIPLICITY,
     EGYPTIAN_TERMS,
     CHALDEAN_FACES,
+    ALMUTEN_HONOR_PROFILES,
     decomposeLon,
     getDignityRulersAt,
     isAboveHorizon
