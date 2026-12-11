@@ -94,14 +94,9 @@ module.exports = function createRetificacaoRouter(db) {
       if (!horario) return res.status(400).json({ erro: "Horário inválido." });
 
       const dadosAtualizados = { ...mapa, horaNascimento: horario };
-      let atualizado = dadosAtualizados;
-      if (typeof db.atualizar === "function") {
-        atualizado = db.atualizar(mapa.id, dadosAtualizados);
-      } else if (typeof db.editar === "function") {
-        atualizado = db.editar(mapa.id, dadosAtualizados);
-      } else if (typeof db.salvar === "function") {
-        atualizado = db.salvar(dadosAtualizados);
-      }
+      const atualizado = typeof db.atualizarMapa === "function"
+        ? db.atualizarMapa(mapa.id, dadosAtualizados)
+        : dadosAtualizados;
 
       res.json({ ok: true, mapa: atualizado });
     } catch (err) {

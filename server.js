@@ -131,7 +131,7 @@ function computeFullChart(mapa, refDate = new Date()) {
 
   const todasEstrelasCatalogo = buildFullPrecessedStarsCatalog(rawStarsList, mapa, calculo);
 
-  return {
+  const fullChart = {
     ...calculo,
     direcoesPrimarias,
     sintesePreditiva,
@@ -139,6 +139,8 @@ function computeFullChart(mapa, refDate = new Date()) {
     kameas: KAMEAS,
     todasEstrelasCatalogo
   };
+
+  return applyNatalEditorialReform(fullChart, mapa, refDate);
 }
 
 /* ==========================================================================
@@ -240,7 +242,7 @@ app.delete("/api/mapas/:id", (req, res) => {
   res.status(204).send();
 });
 
-app.use("/api/geo", require("./routes/geo")())
+app.use("/api/geo", require("./routes/geo")());
 
 /* ==========================================================================
    ROTAS ASTROLÓGICAS (NATAL, PREVISÕES, HOJE, ELEIÇÕES & TALISMÃS)
@@ -263,7 +265,7 @@ app.get("/api/mapas/:id/previsoes", (req, res) => {
     const refDate = req.query.data ? new Date(`${req.query.data}T12:00:00Z`) : new Date();
     const safeDate = Number.isNaN(refDate.getTime()) ? new Date() : refDate;
     const c = computeFullChart(mapa, safeDate);
-    res.json({
+    const payload = {
       mapa,
       dataReferencia: safeDate.toISOString().slice(0, 10),
       firdaria: c.firdaria,
@@ -271,8 +273,11 @@ app.get("/api/mapas/:id/previsoes", (req, res) => {
       profeccoes: c.profeccoes,
       revolucaoSolar: c.revolucaoSolar,
       retornosPlanetarios: c.retornosPlanetarios,
-      sintesePreditiva: c.sintesePreditiva
-    });
+      sintesePreditiva: c.sintesePreditiva,
+      proximos12Meses: c.proximos12Meses
+    };
+    applyPrevisoesEditorialReform(payload, c, mapa, safeDate);
+    res.json(payload);
   } catch (err) {
     res.status(500).json({ erro: "Falha ao calcular previsões.", detalhe: err.message });
   }
@@ -379,9 +384,9 @@ app.get("/api/mapas/:id/talismas/semana", (req, res) => {
   } catch (err) {
     res.status(500).json({ erro: "Falha ao calcular talismãs da semana.", detalhe: err.message });
   }
-
-  app.use("/api/mapas/:id/previsoes-avancadas", require("./routes/previsoes-avancadas")(db));
 });
+
+app.use("/api/mapas/:id/previsoes-avancadas", require("./routes/previsoes-avancadas")(db));
 
 // ==========================================================================
 // ROTAS DE RETIFICAÇÃO DO MAPA NATAL (TAṢḤĪḤ AL-ṬĀLIʿ)
@@ -475,8 +480,17 @@ app.get("/relatorio/:id", (req, res) => {
   const cParaSvg = { ...c, nomeMapa: mapa.nome, estrelasConjuncoes: estrelasFiltradas };
 
   const theme = req.query.theme === "dark" ? "dark" : "light";
-  const bgSolid = theme === "dark" ? "#0a1931" : "#f5eedc";
-  const pageNumColor = theme === "dark" ? "#d4a94e" : "#7d5313";
+  const isDark = theme === "dark";
+  const bgSolid = isDark ? "#13233b" : "#f5eedc";
+  const bgViewport = isDark ? "#0d1a2e" : "#e9e0cb";
+  const pageNumColor = isDark ? "#e2b85c" : "#7d5313";
+  const pageBorderScreen = isDark ? "rgba(226, 178, 86, 0.52)" : "rgba(154, 114, 46, 0.48)";
+  const cronoTagColor = isDark ? "#e8c16d" : "#8b5e2b";
+
+  // Padrão estrelado sutil em SVG (funciona offline e imprime no PDF sem poluir a leitura)
+  const starStroke = isDark ? "%23e2b85c" : "%239a722e";
+  const starDot = isDark ? "%23fff6e0" : "%237d5313";
+  const starBgSvg = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none'%3E%3Cpath d='M24 18 L25.2 21.8 L29 23 L25.2 24.2 L24 28 L22.8 24.2 L19 23 L22.8 21.8 Z' fill='${starStroke}' fill-opacity='${isDark ? "0.18" : "0.13"}'/%3E%3Cpath d='M92 78 L93 81 L96 82 L93 83 L92 86 L91 83 L88 82 L91 81 Z' fill='${starStroke}' fill-opacity='${isDark ? "0.15" : "0.11"}'/%3E%3Ccircle cx='68' cy='28' r='1.1' fill='${starDot}' fill-opacity='${isDark ? "0.18" : "0.12"}'/%3E%3Ccircle cx='18' cy='88' r='1.0' fill='${starDot}' fill-opacity='${isDark ? "0.14" : "0.10"}'/%3E%3Ccircle cx='104' cy='24' r='0.9' fill='${starStroke}' fill-opacity='${isDark ? "0.16" : "0.10"}'/%3E%3Ccircle cx='54' cy='96' r='1.1' fill='${starDot}' fill-opacity='${isDark ? "0.14" : "0.10"}'/%3E%3C/g%3E%3C/svg%3E")`;
   const listaPlanetas = Object.values(c.planetas);
 
   const capaImg = getChapterImageUrl("capa");
@@ -512,20 +526,6 @@ app.get("/relatorio/:id", (req, res) => {
     { id: "sec-bib", key: "title_bib", titulo: "Bibliografia Básica: Fontes e Referências de Estudo" }
   ];
 
-  const renderPdfPlanet = (p) => {
-  if (!p) return "";
-  return `
-    <div class="pdf-astro-block">
-      <div class="pdf-astro-head">
-        <div class="pdf-astro-title">${p.tituloCabecalho || `${p.nome} em ${p.formatado} · Casa ${p.house}`}</div>
-        <div class="pdf-astro-sub">${p.subtituloCabecalho || `Regente: ${p.dispositor || ""}`}</div>
-      </div>
-      <div>${p.textoSigno || ""}</div>
-      <div style="margin-top:8px;">${p.textoCasa || ""}</div>
-    </div>
-  `;
-};
-
   const html = `<!DOCTYPE html>
 <html lang="pt-BR" data-theme="${theme}">
 <head>
@@ -547,6 +547,7 @@ app.get("/relatorio/:id", (req, res) => {
       size: A4 portrait;
       margin: 17mm 15mm 19mm 15mm;
       background-color: ${bgSolid};
+      background-image: ${starBgSvg};
       @bottom-center {
         content: "— " counter(page) " —";
         font-family: Georgia, serif;
@@ -558,8 +559,9 @@ app.get("/relatorio/:id", (req, res) => {
     @page :first { margin: 0; @bottom-center { content: none; } }
     html, body { margin: 0 !important; padding: 0 !important; background-color: ${bgSolid} !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
     body { padding: 24px 0 48px !important; }
-    .report-sheet { max-width: 820px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; position: relative; z-index: 2; }
-    .report-actions { display: flex; justify-content: flex-end; gap: 10px; padding: 0 8px; }
+    .report-sheet { max-width: 820px; margin: 0 auto; display: block; position: relative; z-index: 2; }
+    .report-actions { display: flex; justify-content: flex-end; gap: 10px; padding: 0 8px; margin-bottom: 18px; }
+    .pdf-cover, .pdf-chapter { margin-bottom: 22px; }
     .pdf-cover { min-height: 90vh; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 40px 32px; border-radius: 16px; background: var(--bg-card); border: 1.5px solid var(--border-strong); box-shadow: var(--shadow-card); }
     .pdf-cover .cover-emblem { width: 82px; height: 82px; object-fit: contain; border-radius: 16px; background: #070b14; padding: 8px; border: 1.5px solid var(--border-strong); margin-bottom: 22px; }
     .pdf-cover .cover-art { max-width: 280px; width: 100%; border-radius: 14px; border: 2px solid var(--border-strong); margin: 22px auto; display: block; }
@@ -570,6 +572,17 @@ app.get("/relatorio/:id", (req, res) => {
     .toc-list { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
     .toc-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 4px 2px; text-decoration: none; color: var(--text-primary); font-size: 0.92rem; }
     .toc-dots { flex: 1; border-bottom: 1px dotted var(--border-strong); margin: 0 8px; }
+    .toc-page { font-weight: 700; color: var(--accent-strong); min-width: 26px; text-align: right; }
+    .pagedjs_page {
+      margin: 18px auto;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.16);
+    }
+    @media print {
+      .pagedjs_page {
+        margin: 0 !important;
+        box-shadow: none !important;
+      }
+    }
     .editorial-block { background: transparent; border: none; border-left: 3.5px solid var(--accent); padding: 4px 0 4px 14px; margin-bottom: 14px; break-inside: avoid; page-break-inside: avoid; }
     .editorial-block h3 { font-family: var(--cms-font-heading); font-size: 0.96rem; color: var(--accent-strong); margin-bottom: 5px; }
     .editorial-block p { font-size: 0.85rem; line-height: 1.6; color: var(--text-primary); text-align: justify; }
@@ -587,67 +600,122 @@ app.get("/relatorio/:id", (req, res) => {
     @media print {
       body { padding: 0 !important; background-color: ${bgSolid} !important; }
       .report-actions { display: none !important; }
-      .report-sheet { width: 100%; max-width: 100%; margin: 0; gap: 0; }
+      .report-sheet { width: 100%; max-width: 100%; margin: 0; }
+      .pdf-cover, .pdf-chapter { margin-bottom: 0; }
       .pdf-cover { min-height: 297mm; height: 297mm; padding: 24mm 18mm; border: none; border-radius: 0; box-shadow: none; background: transparent; }
       .pdf-chapter { border: none; border-radius: 0; box-shadow: none; background: transparent; padding: 0; width: 100%; }
       .editorial-block, .table-card, tr { break-inside: avoid; page-break-inside: avoid; }
       .table-card.allow-split { break-inside: auto; page-break-inside: auto; }
     }
-      .pdf-months-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.pdf-month-card {
-  border: 1px solid #d9ccb4;
-  border-left: 3px solid #9a7b4f;
-  background: #fbf8f1;
-  border-radius: 6px;
-  padding: 9px 12px;
-  page-break-inside: avoid;
-  break-inside: avoid;
-  font-size: 10.2px;
-  line-height: 1.36;
-}
-.pdf-month-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  border-bottom: 1px solid #e5dac5;
-  padding-bottom: 4px;
-  margin-bottom: 5px;
-  font-weight: 700;
-  font-size: 10.8px;
-  color: #7c5c2e;
-}
-.pdf-month-sub {
-  font-weight: 600;
-  font-size: 9.6px;
-  color: #6b5b47;
-}
-.pdf-month-list {
-  margin: 5px 0;
-  padding-left: 14px;
-}
-.pdf-month-list li {
-  margin-bottom: 3px;
-}
-.pdf-month-foot {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin-top: 5px;
-  padding-top: 5px;
-  border-top: 1px dashed #e2d6bf;
-  font-size: 9.8px;
-}
+    .pdf-months-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .pdf-month-card {
+      border: 1px solid ${isDark ? "rgba(226, 178, 86, 0.28)" : "#d9ccb4"};
+      border-left: 3px solid ${isDark ? "#d4a94e" : "#9a7b4f"};
+      background: ${isDark ? "rgba(25, 43, 72, 0.90)" : "rgba(251, 248, 241, 0.92)"};
+      color: ${isDark ? "#edf2f7" : "#241d15"};
+      border-radius: 6px;
+      padding: 9px 12px;
+      page-break-inside: avoid;
+      break-inside: avoid;
+      font-size: 10.2px;
+      line-height: 1.36;
+    }
+    .pdf-month-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      border-bottom: 1px solid ${isDark ? "rgba(226, 178, 86, 0.22)" : "#e5dac5"};
+      padding-bottom: 4px;
+      margin-bottom: 5px;
+      font-weight: 700;
+      font-size: 10.8px;
+      color: ${isDark ? "#e8c16d" : "#7c5c2e"};
+    }
+    .pdf-month-sub {
+      font-weight: 600;
+      font-size: 9.6px;
+      color: ${isDark ? "#b8c7dc" : "#6b5b47"};
+    }
+    .pdf-month-list {
+      margin: 5px 0;
+      padding-left: 14px;
+    }
+    .pdf-month-list li {
+      margin-bottom: 3px;
+    }
+    .pdf-month-foot {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 5px;
+      padding-top: 5px;
+      border-top: 1px dashed ${isDark ? "rgba(226, 178, 86, 0.24)" : "#e2d6bf"};
+      font-size: 9.8px;
+    }
+  </style>
+  <script>
+    window.PagedConfig = { auto: false };
+  </script>
+  <script src="https://unpkg.com/pagedjs/dist/paged.polyfill.js"></script>
+  <style data-pagedjs-ignore>
+    body {
+      background-color: ${bgViewport} !important;
+      margin: 0 !important;
+      padding: 64px 0 48px !important;
+    }
+    .pagedjs_pages {
+      display: flex !important;
+      flex-direction: column !important;
+      align-items: center !important;
+      width: 100% !important;
+      margin: 0 auto !important;
+    }
+    .pagedjs_page {
+      margin: 18px auto !important;
+      border: 1.5px solid ${pageBorderScreen} !important;
+      border-radius: 6px !important;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, ${isDark ? "0.42" : "0.18"}) !important;
+      background-color: ${bgSolid} !important;
+      background-image: ${starBgSvg} !important;
+    }
+    #pdf-floating-bar {
+      position: fixed;
+      top: 14px;
+      right: 22px;
+      z-index: 99999;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      background: rgba(19, 35, 59, 0.94);
+      color: #f5f0e4;
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(226, 178, 86, 0.6);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 0.84rem;
+    }
+    @media print {
+      body { padding: 0 !important; background-color: ${bgSolid} !important; }
+      #pdf-floating-bar { display: none !important; }
+      .pagedjs_pages { display: block !important; width: auto !important; margin: 0 !important; }
+      .pagedjs_page {
+        margin: 0 !important;
+        border: none !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        background-color: ${bgSolid} !important;
+        background-image: ${starBgSvg} !important;
+      }
+    }
   </style>
 </head>
 <body>
   <div class="report-sheet">
-    <div class="report-actions">
-      <button class="btn btn-primary" onclick="window.print()">Salvar / Imprimir PDF</button>
-    </div>
 
     <!-- CAPA -->
     <section class="pdf-cover" data-cms-sec="capa">
@@ -667,11 +735,11 @@ app.get("/relatorio/:id", (req, res) => {
       <span class="kicker">FIHRIS AL-KITĀB · ESTRUTURA DA OBRA</span>
       <h2 class="chapter-title">Sumário</h2>
       <div class="toc-list">
-        ${tocItems.map((item, idx) => `
-          <a href="#${item.id}" class="toc-row">
+        ${tocItems.map((item) => `
+          <a href="#${item.id}" class="toc-row" data-toc-link="${item.id}">
             <span data-cms-global="${item.key}">${item.titulo}</span>
             <span class="toc-dots"></span>
-            <span class="muted">${String(idx + 1).padStart(2, "0")}</span>
+            <span class="toc-page" data-toc-page="${item.id}">—</span>
           </a>`).join("")}
       </div>
     </section>
@@ -811,9 +879,9 @@ app.get("/relatorio/:id", (req, res) => {
       </div>
 
       ${["Sol", "Lua"].map((k) => {
-        const p = c.planetas[k];
-        if (!p) return "";
-        return `
+    const p = c.planetas[k];
+    if (!p) return "";
+    return `
         <div class="editorial-block">
           <div style="margin-bottom:8px; line-height:1.35;">
             <h3 style="margin:0;">${p.tituloCabecalho || `${p.nome} em ${p.formatado} · Casa ${p.house}`}</h3>
@@ -822,7 +890,7 @@ app.get("/relatorio/:id", (req, res) => {
           <div>${p.textoSigno || ""}</div>
           <div style="margin-top:8px;">${p.textoCasa || ""}</div>
         </div>`;
-      }).join("")}
+  }).join("")}
     </section>
 
     <!-- CAPÍTULO 3 -->
@@ -831,9 +899,9 @@ app.get("/relatorio/:id", (req, res) => {
       <h2 class="chapter-title" data-cms-global="title_cap3">Capítulo 3: Mercúrio, Vênus e Marte</h2>
       <p class="prose">${c.chapterIntros.cap3}</p>
       ${["Mercúrio", "Vênus", "Marte"].map((k) => {
-        const p = c.planetas[k];
-        if (!p) return "";
-        return `
+    const p = c.planetas[k];
+    if (!p) return "";
+    return `
         <div class="editorial-block">
           <div style="margin-bottom:8px; line-height:1.35;">
             <h3 style="margin:0;">${p.tituloCabecalho || `${p.nome} em ${p.formatado} · Casa ${p.house}`}</h3>
@@ -842,7 +910,7 @@ app.get("/relatorio/:id", (req, res) => {
           <div>${p.textoSigno || ""}</div>
           <div style="margin-top:8px;">${p.textoCasa || ""}</div>
         </div>`;
-      }).join("")}
+  }).join("")}
     </section>
 
     <!-- CAPÍTULO 4 -->
@@ -851,9 +919,9 @@ app.get("/relatorio/:id", (req, res) => {
       <h2 class="chapter-title" data-cms-global="title_cap4">Capítulo 4: Júpiter, Saturno e Nodos Lunares</h2>
       <p class="prose">${c.chapterIntros.cap4}</p>
       ${["Júpiter", "Saturno"].map((k) => {
-        const p = c.planetas[k];
-        if (!p) return "";
-        return `
+    const p = c.planetas[k];
+    if (!p) return "";
+    return `
         <div class="editorial-block">
           <div style="margin-bottom:8px; line-height:1.35;">
             <h3 style="margin:0;">${p.tituloCabecalho || `${p.nome} em ${p.formatado} · Casa ${p.house}`}</h3>
@@ -862,7 +930,7 @@ app.get("/relatorio/:id", (req, res) => {
           <div>${p.textoSigno || ""}</div>
           <div style="margin-top:8px;">${p.textoCasa || ""}</div>
         </div>`;
-      }).join("")}
+  }).join("")}
 
       <div class="editorial-block">
         <div>${c.nodosTextos?.norte || `<strong>Nodo Norte (${c.angulos.nodoNorte.formatado}):</strong> Natureza amplificadora e expansiva.`}</div>
@@ -1152,7 +1220,6 @@ app.get("/relatorio/:id", (req, res) => {
         <h3>Revolução Solar Vigente (${c.revolucaoSolar.ano} · ${c.revolucaoSolar.dataFormatada})</h3>
         <p>${c.revolucaoSolar.explicacaoTecnica}</p>
         <p style="margin-top:6px;"><strong>Leitura do Ano:</strong> ${c.revolucaoSolar.leitura}</p>
-        <p style="margin-top:6px;"><strong>Síntese Integrada:</strong> ${c.revolucaoSolar.sinteseIntegrada}</p>
       </div>
 
       <h3 class="sub-heading">Guia de Mapeamento dos 4 Temas (Carreira, Relacionamentos, Finanças e Saúde)</h3>
@@ -1187,7 +1254,7 @@ app.get("/relatorio/:id", (req, res) => {
             <p style="margin:0 0 4px;">${m.resumo}</p>
             <ul class="pdf-month-list">
               ${(m.aspectos || []).map((a) => `
-                <li><strong>${a.transito} ${a.glyph} ${a.natal} natal</strong> (${a.aspecto}, ${a.faixa})${a.cronocratorTag ? ` <span style="color:#8b5e2b; font-weight:600;">${a.cronocratorTag}</span>` : ""} — ${a.texto}</li>
+                <li><strong>${a.transito} ${a.glyph} ${a.natal} natal</strong> (${a.aspecto}, ${a.faixa})${a.cronocratorTag ? ` <span style="color:${cronoTagColor}; font-weight:600;">${a.cronocratorTag}</span>` : ""} — ${a.texto}</li>
               `).join("")}
             </ul>
             <div class="pdf-month-foot">
@@ -1231,18 +1298,96 @@ app.get("/relatorio/:id", (req, res) => {
         });
       }
       const mapEdits = cmsData.mapas && cmsData.mapas[mapId];
-      if (!mapEdits) return;
-      document.querySelectorAll("[data-cms-sec]").forEach((sec) => {
-        const secName = sec.dataset.cmsSec;
-        sec.querySelectorAll("h3, h4, p, th, td, .kicker, .native-banner-line").forEach((el, idx) => {
-          if (el.hasAttribute("data-cms-global")) return;
-          const k = secName + "_txt_" + idx;
-          if (mapEdits.texts && mapEdits.texts[k] !== undefined) el.innerHTML = mapEdits.texts[k];
+      if (mapEdits) {
+        document.querySelectorAll("[data-cms-sec]").forEach((sec) => {
+          const secName = sec.dataset.cmsSec;
+          sec.querySelectorAll("h3, h4, p, th, td, .kicker, .native-banner-line").forEach((el, idx) => {
+            if (el.hasAttribute("data-cms-global")) return;
+            const k = secName + "_txt_" + idx;
+            if (mapEdits.texts && mapEdits.texts[k] !== undefined) el.innerHTML = mapEdits.texts[k];
+          });
+          sec.querySelectorAll("img.chapter-banner, img.mansion-img, img.cover-art").forEach((img, idx) => {
+            const k = secName + "_img_" + idx;
+            if (mapEdits.images && mapEdits.images[k]) img.src = mapEdits.images[k];
+          });
         });
-        sec.querySelectorAll("img.chapter-banner, img.mansion-img, img.cover-art").forEach((img, idx) => {
-          const k = secName + "_img_" + idx;
-          if (mapEdits.images && mapEdits.images[k]) img.src = mapEdits.images[k];
+      }
+
+      // Marca cada título de capítulo antes da paginação
+      document.querySelectorAll("section[id^='sec-']").forEach((sec) => {
+        const h2 = sec.querySelector("h2.chapter-title");
+        if (h2) h2.setAttribute("data-toc-target", sec.id);
+      });
+
+      function preencherSumarioPorPagedJS() {
+        const pages = Array.from(document.querySelectorAll(".pagedjs_page"));
+        if (!pages.length) return false;
+        const pageMap = {};
+        pages.forEach((pg, idx) => {
+          const num = Number(pg.getAttribute("data-page-number")) || (idx + 1);
+          pg.querySelectorAll("[data-toc-target]").forEach((el) => {
+            const id = el.getAttribute("data-toc-target");
+            if (id && !pageMap[id]) pageMap[id] = num;
+          });
         });
+        document.querySelectorAll("[data-toc-page]").forEach((span) => {
+          const id = span.getAttribute("data-toc-page");
+          if (pageMap[id]) span.textContent = String(pageMap[id]).padStart(2, "0");
+        });
+        return true;
+      }
+
+      function preencherSumarioFallback() {
+        const PAGE_H = 1020;
+        const blocks = Array.from(document.querySelectorAll(".pdf-cover, .pdf-chapter"));
+        let curPage = 1;
+        const pageMap = {};
+        blocks.forEach((el, idx) => {
+          if (idx > 0 && el.classList.contains("page-break")) curPage += 1;
+          if (el.id) pageMap[el.id] = curPage;
+          const extra = Math.max(0, Math.ceil(el.getBoundingClientRect().height / PAGE_H) - 1);
+          curPage += extra;
+        });
+        document.querySelectorAll("[data-toc-page]").forEach((span) => {
+          const id = span.getAttribute("data-toc-page");
+          if (pageMap[id]) span.textContent = String(pageMap[id]).padStart(2, "0");
+        });
+      }
+
+      function montarBarraImpressao(pronto, totalPaginas) {
+        let bar = document.getElementById("pdf-floating-bar");
+        if (!bar) {
+          bar = document.createElement("div");
+          bar.id = "pdf-floating-bar";
+          document.body.appendChild(bar);
+        }
+        if (pronto) {
+          const rotulo = totalPaginas ? (totalPaginas + " páginas prontas") : "Relatório pronto";
+          bar.innerHTML =
+            '<span>' + rotulo + '</span>' +
+            '<button type="button" class="btn btn-primary" style="cursor:pointer;" onclick="window.print()">🖨 Salvar / Imprimir PDF</button>';
+        } else {
+          bar.innerHTML = '<span>⏳ Calculando numeração das páginas...</span>';
+        }
+      }
+
+      montarBarraImpressao(false, 0);
+
+      window.addEventListener("load", async () => {
+        let total = 0;
+        try {
+          if (window.PagedPolyfill && typeof window.PagedPolyfill.preview === "function") {
+            await window.PagedPolyfill.preview();
+            preencherSumarioPorPagedJS();
+            total = document.querySelectorAll(".pagedjs_page").length;
+          } else {
+            preencherSumarioFallback();
+          }
+        } catch (err) {
+          console.error("Erro ao paginar:", err);
+          preencherSumarioFallback();
+        }
+        montarBarraImpressao(true, total);
       });
     })();
   </script>
@@ -1250,7 +1395,7 @@ app.get("/relatorio/:id", (req, res) => {
 </html>`;
 
   res.send(html);
-})
+});
 
 if (!process.env.VERCEL) {
   app.listen(PORT, () => {

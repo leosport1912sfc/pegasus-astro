@@ -1250,15 +1250,79 @@ function enrichPredictiveTexts(target, calculo) {
 function buildNext12MonthsTransitsAndProfections(calculo, mapa, refDate = new Date()) {
     const MESES_FULL = ["JANEIRO", "FEVEREIRO", "MARÇO", "ABRIL", "MAIO", "JUNHO", "JULHO", "AGOSTO", "SETEMBRO", "OUTUBRO", "NOVEMBRO", "DEZEMBRO"];
     const MESES_SHORT = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
-    const ascSignIdx = Math.floor(calculo.angulos.asc.lon / 30);
-    const [, bMonth, bDay] = String(mapa.dataNascimento).split("-").map(Number);
+    const ascSignIdx = Math.floor(norm360(calculo.angulos.asc.lon) / 30);
+    const [bYear, bMonth, bDay] = String(mapa.dataNascimento).split("-").map(Number);
+    const birthMs = Date.UTC(bYear, bMonth - 1, bDay, 12, 0, 0);
+    const isDiurna = (calculo.seita || "Diurna") === "Diurna";
 
     const casaDeLon = (lon) => ((Math.floor(norm360(lon) / 30) - ascSignIdx + 12) % 12) + 1;
     const signoDeLon = (lon) => SIGNS[Math.floor(norm360(lon) / 30)].nome;
 
-    const senhorAno = calculo.profeccoes?.atual?.senhorAno;
-    const firdMaior = calculo.firdaria?.ativo?.planeta;
-    const firdSub = calculo.firdaria?.subAtivo?.subRegente;
+    // Calcula Profecção Anual, Senhor do Ano e Profecção Mensal para qualquer data exata (y, m0, day)
+    const getProfectionAt = (y, m0, day) => {
+        const m1 = m0 + 1;
+        let age = y - bYear;
+        if (m1 < bMonth || (m1 === bMonth && day < bDay)) age -= 1;
+        age = Math.max(0, age);
+
+        let mSince = (m1 - bMonth + 12) % 12;
+        if (day < bDay) mSince = (mSince + 11) % 12;
+
+        const profAnualCasa = (age % 12) + 1;
+        const profAnualSign = SIGNS[(ascSignIdx + profAnualCasa - 1) % 12];
+        const profMensalCasa = ((profAnualCasa - 1 + mSince) % 12) + 1;
+        const profMensalSign = SIGNS[(ascSignIdx + profMensalCasa - 1) % 12];
+
+        return {
+            age,
+            profAnualCasa,
+            profAnualSigno: profAnualSign.nome,
+            senhorAno: profAnualSign.regente,
+            profMensalCasa,
+            profMensalSigno: profMensalSign.nome,
+            regMensal: profMensalSign.regente
+        };
+    };
+
+    // Calcula Firdaria Maior e Subfirdaria vigentes na data exata ms
+    const FIRD_SEQ = isDiurna
+        ? [["Sol", 10], ["Vênus", 8], ["Mercúrio", 13], ["Lua", 9], ["Saturno", 11], ["Júpiter", 12], ["Marte", 7], ["Nodo Norte", 3], ["Nodo Sul", 2]]
+        : [["Lua", 9], ["Saturno", 11], ["Júpiter", 12], ["Marte", 7], ["Sol", 10], ["Vênus", 8], ["Mercúrio", 13], ["Nodo Norte", 3], ["Nodo Sul", 2]];
+    const CHALDEAN_SUB = ["Sol", "Vênus", "Mercúrio", "Lua", "Saturno", "Júpiter", "Marte"];
+
+    const getFirdariaAt = (ms) => {
+        const periodos = calculo.firdaria?.periodos || [];
+        for (const per of periodos) {
+            const pIni = parseBrDateToMs(per.inicio);
+            const pFim = parseBrDateToMs(per.fim);
+            if (pIni && pFim && ms >= pIni && ms < pFim) {
+                const subs = per.subperiodos || [];
+                for (const sub of subs) {
+                    const sIni = parseBrDateToMs(sub.inicio);
+                    const sFim = parseBrDateToMs(sub.fim);
+                    if (sIni && sFim && ms >= sIni && ms < sFim) {
+                        return { major: per.planeta, sub: sub.subRegente };
+                    }
+                }
+                return { major: per.planeta, sub: per.planeta };
+            }
+        }
+        const ageY = (((ms - birthMs) / (365.2422 * 86400000)) % 75 + 75) % 75;
+        let acc = 0;
+        for (const [planeta, dur] of FIRD_SEQ) {
+            if (ageY < acc + dur) {
+                if (planeta.startsWith("Nodo")) return { major: planeta, sub: planeta };
+                const subIdx = Math.min(6, Math.floor(((ageY - acc) / dur) * 7));
+                const startIdx = CHALDEAN_SUB.indexOf(planeta);
+                return { major: planeta, sub: CHALDEAN_SUB[(startIdx + subIdx) % 7] };
+            }
+            acc += dur;
+        }
+        return {
+            major: calculo.firdaria?.ativo?.planeta || "Sol",
+            sub: calculo.firdaria?.subAtivo?.subRegente || calculo.firdaria?.ativo?.planeta || "Sol"
+        };
+    };
 
     const pontosNatais = [
         ...Object.values(calculo.planetas).map((p) => ({ nome: p.nome, lon: p.lon, casa: p.house })),
@@ -1292,16 +1356,23 @@ function buildNext12MonthsTransitsAndProfections(calculo, mapa, refDate = new Da
         const m = dtFirst.getUTCMonth();
         const daysInMonth = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
         const dtMid = new Date(Date.UTC(y, m, 15, 12, 0, 0));
+        const dtEnd = new Date(Date.UTC(y, m, daysInMonth, 12, 0, 0));
 
-        let age = y - Number(String(mapa.dataNascimento).slice(0, 4));
-        if (m + 1 < bMonth || (m + 1 === bMonth && 15 < bDay)) age -= 1;
-        age = Math.max(0, age);
-        let mSince = ((m + 1) - bMonth + 12) % 12;
-        if (15 < bDay) mSince = (mSince + 11) % 12;
-        const profAnualCasa = (age % 12) + 1;
-        const profMensalCasa = ((profAnualCasa - 1 + mSince) % 12) + 1;
-        const profSign = SIGNS[(ascSignIdx + profMensalCasa - 1) % 12];
-        const regMensal = profSign.regente;
+        // Profecção e Firdaria no início, meio e fim do mês (detecta viradas dentro do mês)
+        const profIni = getProfectionAt(y, m, 1);
+        const profMid = getProfectionAt(y, m, 15);
+        const profFim = getProfectionAt(y, m, daysInMonth);
+        const firdIni = getFirdariaAt(dtFirst.getTime());
+        const firdFim = getFirdariaAt(dtEnd.getTime());
+
+        const notasVirada = [];
+        if (m + 1 === bMonth && bDay >= 1 && bDay <= daysInMonth) {
+            const bDayStr = `${String(bDay).padStart(2, "0")}/${String(bMonth).padStart(2, "0")}/${y}`;
+            notasVirada.push(`Virada anual em ${bDayStr} (${profFim.age} anos): a Profecção avança para a Casa ${profFim.profAnualCasa} em ${profFim.profAnualSigno} e ${profFim.senhorAno} assume como Senhor do Ano.`);
+        }
+        if (firdIni.major !== firdFim.major || firdIni.sub !== firdFim.sub) {
+            notasVirada.push(`Troca de ciclo na Firdaria neste mês: o governo passa de ${firdIni.major}/${firdIni.sub} para ${firdFim.major}/${firdFim.sub}.`);
+        }
 
         const tmMid = Astronomy.MakeTime(dtMid);
         const tmNext = Astronomy.MakeTime(new Date(dtMid.getTime() + 86400000));
@@ -1342,18 +1413,21 @@ function buildNext12MonthsTransitsAndProfections(calculo, mapa, refDate = new Da
             }
         }
 
-        const cronoTags = (tr, nat) => {
+        // Avalia os Cronocratores vigentes no DIA EXATO DO PICO de cada trânsito
+        const cronoTagsAtDay = (tr, nat, picoDia) => {
+            const pDay = getProfectionAt(y, m, picoDia);
+            const fDay = getFirdariaAt(Date.UTC(y, m, picoDia, 12, 0, 0));
             const tags = [];
-            if (tr === senhorAno || nat === senhorAno) tags.push(`Senhor do Ano ${senhorAno}`);
-            if (tr === firdMaior || nat === firdMaior) tags.push(`Firdaria de ${firdMaior}`);
-            if (firdSub && firdSub !== firdMaior && (tr === firdSub || nat === firdSub)) tags.push(`Subfirdaria de ${firdSub}`);
-            if (tr === regMensal || nat === regMensal) tags.push(`Regente Mensal ${regMensal}`);
+            if (tr === pDay.senhorAno || nat === pDay.senhorAno) tags.push(`Senhor do Ano ${pDay.senhorAno}`);
+            if (tr === fDay.major || nat === fDay.major) tags.push(`Firdaria de ${fDay.major}`);
+            if (fDay.sub && fDay.sub !== fDay.major && (tr === fDay.sub || nat === fDay.sub)) tags.push(`Subfirdaria de ${fDay.sub}`);
+            if (tr === pDay.regMensal || nat === pDay.regMensal) tags.push(`Regente Mensal ${pDay.regMensal}`);
             return tags;
         };
 
         const eventosMes = [...foundMap.values()]
             .map((ev) => {
-                const tags = cronoTags(ev.transito, ev.natal);
+                const tags = cronoTagsAtDay(ev.transito, ev.natal, ev.picoDia);
                 const prio = (tags.length ? 20 : 0) + (["Saturno", "Júpiter"].includes(ev.transito) ? 10 : ev.transito === "Marte" ? 7 : 4) - ev.minOrb;
                 const cT = ev.transitoCasa;
                 const cN = ev.natalCasa;
@@ -1397,12 +1471,13 @@ function buildNext12MonthsTransitsAndProfections(calculo, mapa, refDate = new Da
 
         const solC = casaDeLon(solLon), jupC = casaDeLon(jupLon), satC = casaDeLon(satLon);
         const venC = casaDeLon(venLon), marC = casaDeLon(marLon), merC = casaDeLon(merLon);
+        const viradaTxt = notasVirada.length ? ` ${notasVirada.join(" ")}` : "";
 
         meses.push({
             rotuloMes: `${MESES_FULL[m]} DE ${y}`,
             etiqueta: mOff === 0 ? "MÊS ATUAL" : `MÊS +${mOff}`,
-            cabecalhoCurto: `Profecção Casa ${profMensalCasa} · Regente ${regMensal} · Sol Casa ${solC} · Júpiter Casa ${jupC}`,
-            resumo: `A Profecção Mensal ativa a Casa ${profMensalCasa} em ${profSign.nome}, sob o governo de ${regMensal}, colocando em evidência ${HOUSE_THEMES[profMensalCasa].curto}. No céu do mês, o Sol percorre a Casa ${solC} em ${signoDeLon(solLon)} iluminando ${HOUSE_THEMES[solC].curto}, Júpiter na Casa ${jupC} em ${signoDeLon(jupLon)} ampara ${HOUSE_THEMES[jupC].curto}, e Saturno na Casa ${satC} em ${signoDeLon(satLon)} pede disciplina em ${HOUSE_THEMES[satC].curto}.`,
+            cabecalhoCurto: `Profecção Casa ${profMid.profMensalCasa} · Regente ${profMid.regMensal} · Senhor do Ano ${profMid.senhorAno} · Sol Casa ${solC}`,
+            resumo: `A Profecção Mensal ativa a Casa ${profMid.profMensalCasa} em ${profMid.profMensalSigno}, sob o governo de ${profMid.regMensal}, colocando em evidência ${HOUSE_THEMES[profMid.profMensalCasa].curto}.${viradaTxt} No céu do mês, o Sol percorre a Casa ${solC} em ${signoDeLon(solLon)} iluminando ${HOUSE_THEMES[solC].curto}, Júpiter na Casa ${jupC} em ${signoDeLon(jupLon)} ampara ${HOUSE_THEMES[jupC].curto}, e Saturno na Casa ${satC} em ${signoDeLon(satLon)} pede disciplina em ${HOUSE_THEMES[satC].curto}.`,
             aspectos: eventosMes,
             oportunidade: `Aproveitar a passagem de Vênus pela Casa ${venC} em ${signoDeLon(venLon)} e de Júpiter na Casa ${jupC} para consolidar ${HOUSE_THEMES[venC].curto} e ${HOUSE_THEMES[jupC].curto}, ${merRetro ? `usando Mercúrio retrógrado na Casa ${merC} para revisar documentos antes de assinar.` : `com Mercúrio direto na Casa ${merC} favorecendo acordos claros.`}`,
             atencao: `Com Marte na Casa ${marC} em ${signoDeLon(marLon)}, moderar a pressa e evitar atritos em ${HOUSE_THEMES[marC].curto}, respeitando o ritmo exigido por Saturno na Casa ${satC}.`
@@ -1483,3 +1558,4 @@ module.exports = {
     applyNatalEditorialReform,
     applyPrevisoesEditorialReform
 };
+

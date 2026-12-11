@@ -1655,7 +1655,7 @@ function render() {
           ${c.sintesePreditiva ? `<div class="guide-note" style="color:var(--text-primary);"><strong>Síntese Integrada (Regra da Repetição):</strong> ${c.sintesePreditiva.resumoIntegrado}</div>` : ""}
           ${c.direcoesPrimarias ? `<div class="guide-note" style="color:var(--text-primary);"><strong>Direções Primárias (Tasyīr) &amp; Divisor (${c.direcoesPrimarias.divisor}):</strong> ${c.direcoesPrimarias.leituraAtual}</div>` : ""}
           <div class="guide-note" style="color:var(--text-primary);"><strong>Ano Profectado Atual (Casa ${c.profeccoes.atual.casa} · ${c.profeccoes.atual.signo} · ${c.profeccoes.atual.inicio} a ${c.profeccoes.atual.fim}):</strong> ${c.profeccoes.atual.leitura}</div>
-          <div class="guide-note" style="color:var(--text-primary);"><strong>Revolução Solar (${c.revolucaoSolar.ano} · ${c.revolucaoSolar.dataFormatada}):</strong> ${c.revolucaoSolar.leitura} ${c.revolucaoSolar.sinteseIntegrada}</div>
+          <div class="guide-note" style="color:var(--text-primary);"><strong>Revolução Solar (${c.revolucaoSolar.ano} · ${c.revolucaoSolar.dataFormatada}):</strong> ${c.revolucaoSolar.leitura}</div>
           <h3 class="qe-heading">Guia de Mapeamento dos 4 Temas</h3>
           <div class="table-wrap" style="margin-bottom:14px;">
             <table class="data-table">
@@ -2363,7 +2363,8 @@ function render() {
     const semJanelas = State.talismasSemana?.janelas || [];
 
     elContent.innerHTML = `
-      ${getChapterBannerTag("talismas", "Talismãs") ? `${window.GuiasAbasUI?.buildGuideHTML("talismas") || ""}""}<section class="card col-12" style="padding:14px;">${getChapterBannerTag("talismas", "Talismãs")}</section>` : ""}
+      ${window.GuiasAbasUI?.buildGuideHTML("talismas") || ""}
+      ${getChapterBannerTag("talismas", "Talismãs") ? `<section class="card col-12" style="padding:14px;">${getChapterBannerTag("talismas", "Talismãs")}</section>` : ""}
 
       <section class="card col-12">
         <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px;">
