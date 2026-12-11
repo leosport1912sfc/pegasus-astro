@@ -3,6 +3,7 @@ const fs = require("fs");
 const path = require("path");
 const db = require("./db/database");
 const cms = require("./db/cms");
+const { applyNatalEditorialReform, applyPrevisoesEditorialReform } = require("./engine/natal-prose");
 
 const { calculateChartPositions, toUtcDate } = require("./engine/ephemeris");
 const { analyzeTraditionalChart } = require("./engine/traditional");
@@ -592,6 +593,54 @@ app.get("/relatorio/:id", (req, res) => {
       .editorial-block, .table-card, tr { break-inside: avoid; page-break-inside: avoid; }
       .table-card.allow-split { break-inside: auto; page-break-inside: auto; }
     }
+      .pdf-months-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pdf-month-card {
+  border: 1px solid #d9ccb4;
+  border-left: 3px solid #9a7b4f;
+  background: #fbf8f1;
+  border-radius: 6px;
+  padding: 9px 12px;
+  page-break-inside: avoid;
+  break-inside: avoid;
+  font-size: 10.2px;
+  line-height: 1.36;
+}
+.pdf-month-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  border-bottom: 1px solid #e5dac5;
+  padding-bottom: 4px;
+  margin-bottom: 5px;
+  font-weight: 700;
+  font-size: 10.8px;
+  color: #7c5c2e;
+}
+.pdf-month-sub {
+  font-weight: 600;
+  font-size: 9.6px;
+  color: #6b5b47;
+}
+.pdf-month-list {
+  margin: 5px 0;
+  padding-left: 14px;
+}
+.pdf-month-list li {
+  margin-bottom: 3px;
+}
+.pdf-month-foot {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 5px;
+  padding-top: 5px;
+  border-top: 1px dashed #e2d6bf;
+  font-size: 9.8px;
+}
   </style>
 </head>
 <body>
@@ -1126,16 +1175,28 @@ app.get("/relatorio/:id", (req, res) => {
         </table>
       </div>
 
-      <h3 class="sub-heading">Trânsitos e Profecções Mensais — Próximos 12 Meses</h3>
-      <p class="prose">Os trânsitos marcados com <strong>[Cronocrator]</strong> envolvem o Senhor do Ano da Profecção, o regente da Firdaria ou o Regente da Profecção Mensal vigente, possuindo força efetiva para produzir acontecimentos concretos.</p>
-      ${(c.proximos12Meses || []).map((mes) => `
-        <div class="editorial-block">
-          <h3>${mes.rotuloMes} · ${mes.etiqueta} (${mes.cabecalhoCurto})</h3>
-          <p>${mes.resumo}</p>
-          ${mes.aspectos.map((asp) => `<p style="margin-top:4px;">• <strong>${asp.transito} em trânsito ${asp.glyph} ${asp.natal} natal (${asp.aspecto})</strong> (${asp.faixa}): ${asp.cronocratorTag ? `<em>${asp.cronocratorTag}</em> ` : ""}${asp.texto}</p>`).join("")}
-          <p style="margin-top:5px;"><strong>Oportunidade:</strong> ${mes.oportunidade}</p>
-          <p style="margin-top:3px;"><strong>Atenção:</strong> ${mes.atencao}</p>
-        </div>`).join("")}
+      <h3 style="margin:14px 0 6px;">Trânsitos e Profecções Mensais — Próximos 12 Meses</h3>
+      <p class="prose" style="margin-bottom:8px; font-size:10.5px;">Os trânsitos marcados como Cronocrator envolvem o Senhor do Ano da Profecção, o regente da Firdaria ou o Regente da Profecção Mensal vigente, possuindo força efetiva para produzir acontecimentos concretos.</p>
+      <div class="pdf-months-grid">
+        ${(c.proximos12Meses || []).map((m) => `
+          <div class="pdf-month-card">
+            <div class="pdf-month-head">
+              <span>${m.rotuloMes} · ${m.etiqueta}</span>
+              <span class="pdf-month-sub">${m.cabecalhoCurto}</span>
+            </div>
+            <p style="margin:0 0 4px;">${m.resumo}</p>
+            <ul class="pdf-month-list">
+              ${(m.aspectos || []).map((a) => `
+                <li><strong>${a.transito} ${a.glyph} ${a.natal} natal</strong> (${a.aspecto}, ${a.faixa})${a.cronocratorTag ? ` <span style="color:#8b5e2b; font-weight:600;">${a.cronocratorTag}</span>` : ""} — ${a.texto}</li>
+              `).join("")}
+            </ul>
+            <div class="pdf-month-foot">
+              <div><strong>Oportunidade:</strong> ${m.oportunidade}</div>
+              <div><strong>Atenção:</strong> ${m.atencao}</div>
+            </div>
+          </div>
+        `).join("")}
+      </div>
     </section>
 
     <!-- CAPÍTULO 12 -->

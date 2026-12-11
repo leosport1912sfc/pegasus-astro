@@ -2309,6 +2309,43 @@ function render() {
         <hr class="divider" />
         <p style="font-size:0.83rem;"><strong>Saturno (${ret.saturno.natal}):</strong> ${ret.saturno.retornos.map((r) => `${r.ciclo.split(" ")[0]} ~${r.dataAprox}`).join(" · ")}</p>
         <p style="font-size:0.83rem; margin-top:5px;"><strong>Júpiter (${ret.jupiter.natal}):</strong> ${ret.jupiter.retornos.slice(0, 5).map((r) => `${r.ciclo.split(" ")[0]} ~${r.dataAprox}`).join(" · ")}</p>
+      </section>
+
+      <section class="card col-12">
+        <div class="card-header">
+          <div>
+            <span class="kicker">CALENDÁRIO MENSAL DE TRÂNSITOS &amp; PROFECÇÕES</span>
+            <h2 class="serif-title">Trânsitos e Profecções Mensais — Próximos 12 Meses</h2>
+          </div>
+        </div>
+        <p class="muted" style="margin:0 0 12px; color:var(--text-primary);">
+          Os trânsitos marcados como <strong>Cronocrator</strong> envolvem o Senhor do Ano, o regente da Firdaria ou o Regente da Profecção Mensal vigente, concentrando maior força efetiva para produzir acontecimentos concretos.
+        </p>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(360px, 1fr)); gap:14px;">
+          ${(pv.proximos12Meses || State.calculoAtivo?.proximos12Meses || []).map((m) => `
+            <div class="guide-note" style="margin:0; padding:14px; color:var(--text-primary); display:flex; flex-direction:column; justify-content:space-between;">
+              <div>
+                <div style="display:flex; justify-content:space-between; align-items:baseline; gap:8px; border-bottom:1px solid var(--border); padding-bottom:6px; margin-bottom:6px;">
+                  <strong style="color:var(--accent-strong);">${m.rotuloMes}</strong>
+                  <span class="pill">${m.etiqueta}</span>
+                </div>
+                <div class="muted" style="font-size:0.78rem; margin-bottom:8px;">${m.cabecalhoCurto}</div>
+                <p style="margin:0 0 8px; font-size:0.86rem; line-height:1.55;">${m.resumo}</p>
+                <ul style="margin:0 0 10px; padding-left:16px; font-size:0.83rem; line-height:1.48;">
+                  ${(m.aspectos || []).map((a) => `
+                    <li style="margin-bottom:5px;">
+                      <strong>${a.transito} ${a.glyph} ${a.natal} natal</strong> · ${a.aspecto}, ${a.faixa}${a.cronocratorTag ? ` <em style="color:var(--accent-strong); font-weight:600;">${a.cronocratorTag}</em>` : ""} — ${a.texto}
+                    </li>
+                  `).join("")}
+                </ul>
+              </div>
+              <div style="border-top:1px dashed var(--border); padding-top:8px; font-size:0.82rem; line-height:1.45;">
+                <div style="margin-bottom:4px;"><strong>Oportunidade:</strong> ${m.oportunidade}</div>
+                <div><strong>Atenção:</strong> ${m.atencao}</div>
+              </div>
+            </div>
+          `).join("")}
+        </div>
       </section>`;
     applyCmsEdits(mapa.id);
 
