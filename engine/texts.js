@@ -501,11 +501,11 @@ function enrichChartWithTexts(calculo, mapa, refDate = new Date()) {
 
     // 5. Ângulos & Sizígia (Tabela Cap. 1)
     const angulosTextos = [
-        { nome: "Ascendente (al-Ṭāliʿ)", pos: calculo.angulos.asc.formatado, regente: `${ascMeta.regente} (C.${ascRuler.house})`, texto: `Sobe em ${ascMeta.nome} (${ascMeta.elemento}, ${ascMeta.qualidade}): constituição física, postura exterior e rumo geral da vida (${ascMeta.resumo}).` },
-        { nome: "Meio do Céu (Wasaṭ al-Samāʾ)", pos: calculo.angulos.mc.formatado, regente: `${mcMeta.regente} (C.${mcRuler.house})`, texto: `Culmina em ${mcMeta.nome}: ofício, reputação pública, autoridade e realizações profissionais (${mcMeta.resumo}).` },
-        { nome: "Descendente (al-Ghārib)", pos: calculo.angulos.dsc.formatado, regente: `${dscMeta.regente} (C.${dscRuler.house})`, texto: `Põe-se em ${dscMeta.nome}: cônjuge, sociedades comerciais, contratos e adversários declarados.` },
-        { nome: "Fundo do Céu (Wasaṭ al-Arḍ)", pos: calculo.angulos.ic.formatado, regente: `${icMeta.regente} (C.${icRuler.house})`, texto: `Firma-se em ${icMeta.nome}: pais, família de origem, bens imóveis e desfecho das coisas.` },
-        { nome: "Vértex (Nuqṭat al-Qadar)", pos: calculo.angulos.vertex.formatado, regente: `${getSignMeta(calculo.angulos.vertex.signIndex).regente}`, texto: `Ponto auxiliar ocidental em ${calculo.angulos.vertex.signo}: encontros e acontecimentos marcantes quando ativado por trânsitos.` },
+        { nome: "Ascendente", pos: calculo.angulos.asc.formatado, regente: `${ascMeta.regente} (C.${ascRuler.house})`, texto: `Sobe em ${ascMeta.nome} (${ascMeta.elemento}, ${ascMeta.qualidade}): constituição física, postura exterior e rumo geral da vida (${ascMeta.resumo}).` },
+        { nome: "Meio do Céu", pos: calculo.angulos.mc.formatado, regente: `${mcMeta.regente} (C.${mcRuler.house})`, texto: `Culmina em ${mcMeta.nome}: ofício, reputação pública, autoridade e realizações profissionais (${mcMeta.resumo}).` },
+        { nome: "Descendente", pos: calculo.angulos.dsc.formatado, regente: `${dscMeta.regente} (C.${dscRuler.house})`, texto: `Põe-se em ${dscMeta.nome}: cônjuge, sociedades comerciais, contratos e adversários declarados.` },
+        { nome: "Fundo do Céu", pos: calculo.angulos.ic.formatado, regente: `${icMeta.regente} (C.${icRuler.house})`, texto: `Firma-se em ${icMeta.nome}: pais, família de origem, bens imóveis e desfecho das coisas.` },
+        { nome: "Vértex", pos: calculo.angulos.vertex.formatado, regente: `${getSignMeta(calculo.angulos.vertex.signIndex).regente}`, texto: `Ponto auxiliar ocidental em ${calculo.angulos.vertex.signo}: encontros e acontecimentos marcantes quando ativado por trânsitos.` },
         { nome: `Sizígia Pré-Natal (${calculo.sizigiaPrenatal.type})`, pos: calculo.sizigiaPrenatal.formatado, regente: `${getSignMeta(calculo.sizigiaPrenatal.signIndex).regente}`, texto: `Lunação que precedeu o nascimento em ${calculo.sizigiaPrenatal.signo}; um dos cinco lugares considerados no cálculo do Almuten Figuris.` }
     ];
 

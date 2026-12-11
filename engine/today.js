@@ -1005,13 +1005,14 @@ function analyzeToday(mapa, targetDateIso, options = {}) {
         const influenciasCasa = [];
         const influenciasAspectos = [];
 
-        const CASAS_BOAS = [1, 5, 7, 9, 10, 11];
+        const CASAS_BOAS = [1, 4, 5, 7, 9, 10, 11];
         const CASAS_DIFICEIS = [6, 8, 12];
+        const LUMINARES = ["Sol", "Lua"];
 
         const pesoOrbeCl = (orb) => {
             if (orb <= 1.0) return 3.0; // Partil
             if (orb <= 2.5) return 2.2; // Estreito
-            if (orb <= 4.0) return 1.4; // Ativo
+            if (orb <= 4.5) return 1.3; // Ativo
             if (orb <= 6.0) return 0.6; // Moderado
             return 0;                   // Largo: apenas informativo
         };
@@ -1021,13 +1022,13 @@ function analyzeToday(mapa, targetDateIso, options = {}) {
             const tc = transitosCasas.find((x) => x.planeta === pNome);
             if (!tc) continue;
 
-            if (CASAS_BOAS.includes(tc.casaNatal) || tc.casaNatal === area.casas[0]) score += 0.4;
+            if (CASAS_BOAS.includes(tc.casaNatal) || tc.casaNatal === area.casas[0]) score += 0.5;
             else if (CASAS_DIFICEIS.includes(tc.casaNatal)) score -= 0.5;
 
             const digs = (tc.dignidades || []).join(" ");
             if (digs.includes("Domicílio") || digs.includes("Exaltação")) score += 0.5;
             else if (digs.includes("Triplicidade") || digs.includes("Termo") || digs.includes("Face")) score += 0.2;
-            else if (digs.includes("Exílio") || digs.includes("Queda")) score -= 0.6;
+            if (digs.includes("Exílio") || digs.includes("Queda")) score -= 0.6;
             if (tc.retrograde) score -= 0.3;
 
             const rotulo = `${tc.planeta} na sua Casa ${tc.casaNatal}ª (${tc.dignidades.join(", ")}${tc.retrograde ? ", Retrógrado" : ""})`;
@@ -1055,20 +1056,20 @@ function analyzeToday(mapa, targetDateIso, options = {}) {
 
                 let delta = 0;
                 if (t.natureza === "benéfico") {
-                    delta = baseOrb * fatorAplic * (envolveMalefico ? 0.75 : 1.25);
+                    delta = baseOrb * fatorAplic * (envolveMalefico ? 0.85 : 1.25);
                     harmonySum += delta;
                 } else if (t.natureza === "foco") {
                     if (MALEFICOS.includes(t.transito) && !BENEFICOS.includes(t.natal)) {
-                        delta = -(baseOrb * fatorAplic * 1.5);
+                        delta = -(baseOrb * fatorAplic * 1.35);
                         tensionSum += Math.abs(delta);
                     } else {
-                        delta = baseOrb * fatorAplic * (envolveBenefico ? 1.4 : 0.8);
+                        delta = baseOrb * fatorAplic * (envolveBenefico ? 1.4 : 0.85);
                         harmonySum += delta;
                     }
                 } else if (t.natureza === "tensão") {
                     const multTensao = envolveMalefico
-                        ? 1.65
-                        : (BENEFICOS.includes(t.transito) ? 0.55 : 1.1);
+                        ? 1.35
+                        : (BENEFICOS.includes(t.transito) ? 0.55 : 1.0);
                     delta = -(baseOrb * fatorAplic * multTensao);
                     tensionSum += Math.abs(delta);
                     if (envolveMalefico && t.orb <= 3.5) {
@@ -1119,15 +1120,42 @@ function analyzeToday(mapa, targetDateIso, options = {}) {
             }
         });
 
+        // 8D. Hóspede não-maléfico na casa primária da área com aspecto benéfico aplicativo
+        for (const tc of transitosCasas) {
+            if (tc.casaNatal !== area.casas[0] || area.planetas.includes(tc.planeta)) continue;
+            if (MALEFICOS.includes(tc.planeta)) continue;
+
+            const maxOrbHosp = LUMINARES.includes(tc.planeta) ? 8.0 : 5.0;
+            const aspBenefHosp = transits
+                .filter((t) => t.transito === tc.planeta && t.natureza === "benéfico" && t.applying && t.orb <= maxOrbHosp)
+                .sort((a, b) => {
+                    const aMal = MALEFICOS.includes(a.natal) ? 1 : 0;
+                    const bMal = MALEFICOS.includes(b.natal) ? 1 : 0;
+                    return (aMal - bMal) || (a.orb - b.orb);
+                })[0];
+
+            if (aspBenefHosp) {
+                const delta = 0.9;
+                score += delta;
+                harmonySum += delta;
+                const rotuloHosp = `${aspBenefHosp.transito} ${aspBenefHosp.aspecto.toLowerCase()} ${aspBenefHosp.natal} natal (${aspBenefHosp.orb}° · aplic.)`;
+                if (!fatores.includes(rotuloHosp)) fatores.unshift(rotuloHosp);
+                if (delta > maiorPesoAspecto) {
+                    maiorPesoAspecto = delta;
+                    aspectoDestaque = aspBenefHosp;
+                }
+            }
+        }
+
         // Ordena os aspectos: tensões primeiro, depois neutros (30°/150°), depois conjunções e harmônicos
         const catOrder = { tensão: 0, neutro: 1, foco: 2, benéfico: 3 };
         influenciasAspectos.sort((a, b) => (catOrder[a.natureza] - catOrder[b.natureza]) || (a.orb - b.orb));
 
         const normScore = score / Math.sqrt(area.planetas.length);
         const status =
-            (normScore <= -1.2 || (hasSevereMaleficTension && tensionSum > harmonySum))
+            (normScore <= -1.1 || (hasSevereMaleficTension && tensionSum > harmonySum * 1.5))
                 ? "Precaução"
-                : normScore >= 1.2
+                : normScore >= 1.0
                     ? "Favorável"
                     : "Neutro";
 

@@ -1410,8 +1410,25 @@ function render() {
           <span class="kicker">CAPÍTULO 2</span>
           <h2 class="serif-title" data-cms-global="title_cap2" style="margin:6px 0 12px; border-left:3.5px solid var(--accent); padding-left:12px;">Capítulo 2: Sol, Lua e Ascendente</h2>
           <p class="muted" style="color:var(--text-primary); margin-bottom:10px;">${c.chapterIntros.cap2}</p>
-          <div class="guide-note" style="color:var(--text-primary);"><strong>Ascendente em ${c.angulos.asc.formatado}</strong><p style="margin-top:4px;">${c.angulosTextos[0].texto} ${c.triadePessoal.asc.texto}</p></div>
-          ${["Sol", "Lua"].map((k) => `<div class="guide-note" style="color:var(--text-primary);"><strong>${c.planetas[k].nome} (${c.planetas[k].arabe}) em ${c.planetas[k].formatado} · Casa ${c.planetas[k].house}</strong><p style="margin-top:4px;">${c.planetas[k].textoSigno}</p><p style="margin-top:4px;">${c.planetas[k].textoCasa}</p></div>`).join("")}
+          <div class="guide-note" style="color:var(--text-primary);">
+            <div style="margin-bottom:8px;">
+              <strong>${c.ascendenteTitulo || `Ascendente em ${c.angulos.asc.formatado}`}</strong><br>
+              <span style="font-size:0.9em;opacity:0.85;">${c.ascendenteSubtitulo || ""}</span>
+            </div>
+            <div>${c.ascendenteTextoFluido || c.angulosTextos[0].texto}</div>
+          </div>
+          ${["Sol", "Lua"].map((k) => {
+            const p = c.planetas[k];
+            if (!p) return "";
+            return `<div class="guide-note" style="color:var(--text-primary); margin-top:12px;">
+              <div class="planet-card-header" style="margin-bottom:8px;">
+                <strong>${p.tituloCabecalho || `${p.nome} em ${p.formatado} · Casa ${p.house}`}</strong><br>
+                <span style="font-size:0.9em;opacity:0.85;">${p.subtituloCabecalho || `Regente: ${p.dispositor || ""}`}</span>
+              </div>
+              <div>${p.textoSigno || ""}</div>
+              <div style="margin-top:10px;">${p.textoCasa || ""}</div>
+            </div>`;
+          }).join("")}
         </section>
 
         <!-- CAPÍTULO 3 -->
@@ -1419,7 +1436,18 @@ function render() {
           <span class="kicker">CAPÍTULO 3</span>
           <h2 class="serif-title" data-cms-global="title_cap3" style="margin:6px 0 12px; border-left:3.5px solid var(--accent); padding-left:12px;">Capítulo 3: Mercúrio, Vênus e Marte</h2>
           <p class="muted" style="color:var(--text-primary); margin-bottom:10px;">${c.chapterIntros.cap3}</p>
-          ${["Mercúrio", "Vênus", "Marte"].map((k) => `<div class="guide-note" style="color:var(--text-primary);"><strong>${c.planetas[k].nome} (${c.planetas[k].arabe}) em ${c.planetas[k].formatado} · Casa ${c.planetas[k].house}</strong><p style="margin-top:4px;">${c.planetas[k].textoSigno}</p><p style="margin-top:4px;">${c.planetas[k].textoCasa}</p></div>`).join("")}
+          ${["Mercúrio", "Vênus", "Marte"].map((k) => {
+            const p = c.planetas[k];
+            if (!p) return "";
+            return `<div class="guide-note" style="color:var(--text-primary); margin-top:12px;">
+              <div class="planet-card-header" style="margin-bottom:8px;">
+                <strong>${p.tituloCabecalho || `${p.nome} em ${p.formatado} · Casa ${p.house}`}</strong><br>
+                <span style="font-size:0.9em;opacity:0.85;">${p.subtituloCabecalho || `Regente: ${p.dispositor || ""}`}</span>
+              </div>
+              <div>${p.textoSigno || ""}</div>
+              <div style="margin-top:10px;">${p.textoCasa || ""}</div>
+            </div>`;
+          }).join("")}
         </section>
 
         <!-- CAPÍTULO 4 -->
@@ -1427,15 +1455,24 @@ function render() {
           <span class="kicker">CAPÍTULO 4</span>
           <h2 class="serif-title" data-cms-global="title_cap4" style="margin:6px 0 12px; border-left:3.5px solid var(--accent); padding-left:12px;">Capítulo 4: Júpiter, Saturno e Nodos Lunares</h2>
           <p class="muted" style="color:var(--text-primary); margin-bottom:10px;">${c.chapterIntros.cap4}</p>
-          ${["Júpiter", "Saturno"].map((k) => `<div class="guide-note" style="color:var(--text-primary);"><strong>${c.planetas[k].nome} (${c.planetas[k].arabe}) em ${c.planetas[k].formatado} · Casa ${c.planetas[k].house}</strong><p style="margin-top:4px;">${c.planetas[k].textoSigno}</p><p style="margin-top:4px;">${c.planetas[k].textoCasa}</p></div>`).join("")}
-          <div class="guide-note" style="color:var(--text-primary);">
-            <div class="guide-note" style="color:var(--text-primary);">
-                 <strong>Nodos Lunares — Cabeça (al-Raʾs) e Cauda do Dragão (al-Dhanab)</strong>
-                 <p style="margin-top:6px;">${c.nodosTextos?.norte || ""}</p>
-                 <p style="margin-top:6px;">${c.nodosTextos?.sul || ""}</p>
-           </div>
-        </section>
+          ${["Júpiter", "Saturno"].map((k) => {
+            const p = c.planetas[k];
+            if (!p) return "";
+            return `<div class="guide-note" style="color:var(--text-primary); margin-top:12px;">
+              <div class="planet-card-header" style="margin-bottom:8px;">
+                <strong>${p.tituloCabecalho || `${p.nome} em ${p.formatado} · Casa ${p.house}`}</strong><br>
+                <span style="font-size:0.9em;opacity:0.85;">${p.subtituloCabecalho || `Regente: ${p.dispositor || ""}`}</span>
+              </div>
+              <div>${p.textoSigno || ""}</div>
+              <div style="margin-top:10px;">${p.textoCasa || ""}</div>
+            </div>`;
+          }).join("")}
 
+          <div class="guide-note" style="color:var(--text-primary); margin-top:12px;">
+            <div>${c.nodosTextos?.norte || ""}</div>
+            <div>${c.nodosTextos?.sul || ""}</div>
+          </div>
+        </section>
         <!-- CAPÍTULO 5 -->
         <section id="doc-cap5" class="doc-section" data-cms-sec="cap5">
           ${getChapterBannerTag("partes", "Casas, Estrelas e Partes")}
@@ -1469,8 +1506,8 @@ function render() {
           <p class="muted" style="margin-bottom:8px;">${c.chapterIntros.estrelas}</p>
           <div class="table-wrap" style="margin-bottom:16px;">
             ${estrelasFiltradas.length
-  ? `<table class="data-table"><thead><tr><th>Estrela</th><th>Mag.</th><th>Posição</th><th>Contato</th><th>Orbe</th><th>Natureza &amp; Influência</th></tr></thead><tbody>${estrelasFiltradas.map((s) => `<tr><td><strong>${s.estrela}</strong><div class="muted" style="font-size:0.74rem;">${s.constelacao}</div></td><td>${s.mag ? `${s.mag}ª` : "—"}</td><td>${s.posicao}</td><td>${s.alvo === `Casa ${s.casa}` ? `Casa ${s.casa}` : `${s.alvo} (C.${s.casa})`}</td><td>${s.orb !== null && s.orb !== undefined ? `${s.orb}°${s.partil ? " (P)" : ""}` : "—"}</td><td><strong>${s.natureza}:</strong> ${s.texto}</td></tr>`).join("")}</tbody></table>`
-  : `<p class="muted">Nenhuma estrela fixa selecionada.</p>`}
+        ? `<table class="data-table"><thead><tr><th>Estrela</th><th>Mag.</th><th>Posição</th><th>Contato</th><th>Orbe</th><th>Natureza &amp; Influência</th></tr></thead><tbody>${estrelasFiltradas.map((s) => `<tr><td><strong>${s.estrela}</strong><div class="muted" style="font-size:0.74rem;">${s.constelacao}</div></td><td>${s.mag ? `${s.mag}ª` : "—"}</td><td>${s.posicao}</td><td>${s.alvo === `Casa ${s.casa}` ? `Casa ${s.casa}` : `${s.alvo} (C.${s.casa})`}</td><td>${s.orb !== null && s.orb !== undefined ? `${s.orb}°${s.partil ? " (P)" : ""}` : "—"}</td><td><strong>${s.natureza}:</strong> ${s.texto}</td></tr>`).join("")}</tbody></table>`
+        : `<p class="muted">Nenhuma estrela fixa selecionada.</p>`}
           </div>
 
           <h3 class="qe-heading">Partes Árabes (al-Sihām · ${partesFiltradas.length} exibidas)</h3>

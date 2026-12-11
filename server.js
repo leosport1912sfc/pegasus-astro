@@ -511,6 +511,20 @@ app.get("/relatorio/:id", (req, res) => {
     { id: "sec-bib", key: "title_bib", titulo: "Bibliografia Básica: Fontes e Referências de Estudo" }
   ];
 
+  const renderPdfPlanet = (p) => {
+  if (!p) return "";
+  return `
+    <div class="pdf-astro-block">
+      <div class="pdf-astro-head">
+        <div class="pdf-astro-title">${p.tituloCabecalho || `${p.nome} em ${p.formatado} · Casa ${p.house}`}</div>
+        <div class="pdf-astro-sub">${p.subtituloCabecalho || `Regente: ${p.dispositor || ""}`}</div>
+      </div>
+      <div>${p.textoSigno || ""}</div>
+      <div style="margin-top:8px;">${p.textoCasa || ""}</div>
+    </div>
+  `;
+};
+
   const html = `<!DOCTYPE html>
 <html lang="pt-BR" data-theme="${theme}">
 <head>
@@ -738,9 +752,28 @@ app.get("/relatorio/:id", (req, res) => {
       <span class="kicker">CAPÍTULO 2</span>
       <h2 class="chapter-title" data-cms-global="title_cap2">Capítulo 2: Sol, Lua e Ascendente</h2>
       <p class="prose">${c.chapterIntros.cap2}</p>
-      <div class="editorial-block"><h3>Ascendente em ${c.angulos.asc.formatado}</h3><p>${c.ascendenteTextoFluido || c.angulosTextos[0].texto}</p></div>
-      <div class="editorial-block"><h3>Sol (${c.planetas.Sol.arabe}) em ${c.planetas.Sol.formatado} · Casa ${c.planetas.Sol.house}</h3><p><strong>No Signo (${c.planetas.Sol.signo}):</strong> ${c.planetas.Sol.textoSigno}</p><p style="margin-top:5px;"><strong>Na Casa ${c.planetas.Sol.house}:</strong> ${c.planetas.Sol.textoCasa}</p></div>
-      <div class="editorial-block"><h3>Lua (${c.planetas.Lua.arabe}) em ${c.planetas.Lua.formatado} · Casa ${c.planetas.Lua.house}</h3><p><strong>No Signo (${c.planetas.Lua.signo}):</strong> ${c.planetas.Lua.textoSigno}</p><p style="margin-top:5px;"><strong>Na Casa ${c.planetas.Lua.house}:</strong> ${c.planetas.Lua.textoCasa}</p></div>
+
+      <div class="editorial-block">
+        <div style="margin-bottom:8px; line-height:1.35;">
+          <h3 style="margin:0;">${c.ascendenteTitulo || `Ascendente em ${c.angulos.asc.formatado}`}</h3>
+          ${c.ascendenteSubtitulo ? `<div style="font-size:0.88em; opacity:0.8;">${c.ascendenteSubtitulo}</div>` : ""}
+        </div>
+        <div>${c.ascendenteTextoFluido || c.angulosTextos[0].texto}</div>
+      </div>
+
+      ${["Sol", "Lua"].map((k) => {
+        const p = c.planetas[k];
+        if (!p) return "";
+        return `
+        <div class="editorial-block">
+          <div style="margin-bottom:8px; line-height:1.35;">
+            <h3 style="margin:0;">${p.tituloCabecalho || `${p.nome} em ${p.formatado} · Casa ${p.house}`}</h3>
+            <div style="font-size:0.88em; opacity:0.8;">${p.subtituloCabecalho || `Regente: ${p.dispositor || ""}`}</div>
+          </div>
+          <div>${p.textoSigno || ""}</div>
+          <div style="margin-top:8px;">${p.textoCasa || ""}</div>
+        </div>`;
+      }).join("")}
     </section>
 
     <!-- CAPÍTULO 3 -->
@@ -748,12 +781,19 @@ app.get("/relatorio/:id", (req, res) => {
       <span class="kicker">CAPÍTULO 3</span>
       <h2 class="chapter-title" data-cms-global="title_cap3">Capítulo 3: Mercúrio, Vênus e Marte</h2>
       <p class="prose">${c.chapterIntros.cap3}</p>
-      ${["Mercúrio", "Vênus", "Marte"].map((k) => `
+      ${["Mercúrio", "Vênus", "Marte"].map((k) => {
+        const p = c.planetas[k];
+        if (!p) return "";
+        return `
         <div class="editorial-block">
-          <h3>${c.planetas[k].nome} (${c.planetas[k].arabe}) em ${c.planetas[k].formatado} · Casa ${c.planetas[k].house}</h3>
-          <p><strong>No Signo (${c.planetas[k].signo}):</strong> ${c.planetas[k].textoSigno}</p>
-          <p style="margin-top:5px;"><strong>Na Casa ${c.planetas[k].house}:</strong> ${c.planetas[k].textoCasa}</p>
-        </div>`).join("")}
+          <div style="margin-bottom:8px; line-height:1.35;">
+            <h3 style="margin:0;">${p.tituloCabecalho || `${p.nome} em ${p.formatado} · Casa ${p.house}`}</h3>
+            <div style="font-size:0.88em; opacity:0.8;">${p.subtituloCabecalho || `Regente: ${p.dispositor || ""}`}</div>
+          </div>
+          <div>${p.textoSigno || ""}</div>
+          <div style="margin-top:8px;">${p.textoCasa || ""}</div>
+        </div>`;
+      }).join("")}
     </section>
 
     <!-- CAPÍTULO 4 -->
@@ -761,16 +801,23 @@ app.get("/relatorio/:id", (req, res) => {
       <span class="kicker">CAPÍTULO 4</span>
       <h2 class="chapter-title" data-cms-global="title_cap4">Capítulo 4: Júpiter, Saturno e Nodos Lunares</h2>
       <p class="prose">${c.chapterIntros.cap4}</p>
-      ${["Júpiter", "Saturno"].map((k) => `
+      ${["Júpiter", "Saturno"].map((k) => {
+        const p = c.planetas[k];
+        if (!p) return "";
+        return `
         <div class="editorial-block">
-          <h3>${c.planetas[k].nome} (${c.planetas[k].arabe}) em ${c.planetas[k].formatado} · Casa ${c.planetas[k].house}</h3>
-          <p><strong>No Signo (${c.planetas[k].signo}):</strong> ${c.planetas[k].textoSigno}</p>
-          <p style="margin-top:5px;"><strong>Na Casa ${c.planetas[k].house}:</strong> ${c.planetas[k].textoCasa}</p>
-        </div>`).join("")}
+          <div style="margin-bottom:8px; line-height:1.35;">
+            <h3 style="margin:0;">${p.tituloCabecalho || `${p.nome} em ${p.formatado} · Casa ${p.house}`}</h3>
+            <div style="font-size:0.88em; opacity:0.8;">${p.subtituloCabecalho || `Regente: ${p.dispositor || ""}`}</div>
+          </div>
+          <div>${p.textoSigno || ""}</div>
+          <div style="margin-top:8px;">${p.textoCasa || ""}</div>
+        </div>`;
+      }).join("")}
+
       <div class="editorial-block">
-        <h3>Nodos Lunares — Cabeça (al-Raʾs) e Cauda do Dragão (al-Dhanab)</h3>
-        <p>${c.nodosTextos?.norte || `<strong>Nodo Norte (${c.angulos.nodoNorte.formatado}):</strong> Natureza amplificadora e expansiva.`}</p>
-        <p style="margin-top:6px;">${c.nodosTextos?.sul || `<strong>Nodo Sul (${c.angulos.nodoSul.formatado}):</strong> Natureza redutora que convida à sobriedade.`}</p>
+        <div>${c.nodosTextos?.norte || `<strong>Nodo Norte (${c.angulos.nodoNorte.formatado}):</strong> Natureza amplificadora e expansiva.`}</div>
+        <div>${c.nodosTextos?.sul || `<strong>Nodo Sul (${c.angulos.nodoSul.formatado}):</strong> Natureza redutora que convida à sobriedade.`}</div>
       </div>
     </section>
 

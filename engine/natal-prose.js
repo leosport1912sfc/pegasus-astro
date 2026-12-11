@@ -156,59 +156,64 @@ const HOUSE_THEMES = {
     }
 };
 
-/* Matriz Clássica dos 7 Planetas — Linguagem Clara e Demonstrativa */
+//* Descrição expandida e limpa dos 12 Signos (sem dignidades, seita ou parênteses) */
+const SIGN_CLEAN_TEXT = {
+    Áries: "<strong>Áries</strong> é um signo de <strong>Fogo</strong> e natureza cardeal, marcado pelo vigor da iniciativa, pela franqueza nas palavras e pela disposição de abrir caminhos próprios. Expressa coragem diante de disputas, rapidez nas decisões e um ânimo que prefere agir diretamente em vez de esperar por terceiros. Quando bem canalizado, produz liderança firme, entusiasmo genuíno e capacidade de vencer obstáculos; pede apenas medida contra a impaciência e os gestos precipitados.",
+    Touro: "<strong>Touro</strong> é um signo de <strong>Terra</strong> e natureza fixa, associado à firmeza de vontade, à paciência nos trabalhos e à constância nos propósitos. Valoriza a segurança material, a paz doméstica, as boas maneiras e tudo o que é sólido, útil e duradouro. Quem carrega esta marca costuma avançar sem pressa, porém sem recuar com facilidade, governando os seus bens com prudência e colhendo frutos consistentes pelo próprio esforço.",
+    Gêmeos: "<strong>Gêmeos</strong> é um signo de <strong>Ar</strong> e natureza mutável, ligado ao engenho vivo, à curiosidade intelectual e à facilidade para aprender e comunicar. Expressa agilidade no raciocínio, boa fala, trato cortês com pessoas diferentes e grande aptidão para letras, estudos, contas e negociações. Sua principal riqueza está na versatilidade e na troca de ideias, pedindo apenas disciplina para não dispersar a atenção em muitos rumos ao mesmo tempo.",
+    Câncer: "<strong>Câncer</strong> é um signo de <strong>Água</strong> e natureza cardeal, marcado pela memória longa, pela sensibilidade perceptiva e pelo instinto de proteção. Valoriza profundamente a família, as raízes, o lar e a preservação do patrimônio construído ao longo do tempo. Embora se mostre discreto e cauteloso no primeiro contato, possui grande firmeza silenciosa para defender os seus e sustentar projetos que exijam zelo e dedicação contínua.",
+    Leão: "<strong>Leão</strong> é um signo de <strong>Fogo</strong> e natureza fixa, expressão de grandeza de ânimo, calor vital e senso de honra. Inclina à lealdade para com os amigos, à palavra cumprida e ao desejo natural de ocupar lugares de crédito público, liderança e responsabilidade. Confere porte digno, generosidade e firmeza nas determinações, pedindo apenas cuidado para que o orgulho não endureça o trato quando houver contrariedades.",
+    Virgem: "<strong>Virgem</strong> é um signo de <strong>Terra</strong> e natureza mutável, voltado para o rigor técnico, o método e o discernimento prático. Caracteriza um espírito observador, circunspecto e amigo do estudo, da escrita e da boa ordem em todas as tarefas. Destaca-se pela fidelidade na administração de bens e rotinas, sabendo separar o útil do supérfluo e aperfeiçoar o trabalho por meio da atenção minuciosa aos detalhes.",
+    Libra: "<strong>Libra</strong> é um signo de <strong>Ar</strong> e natureza cardeal, símbolo de civilidade, senso de proporção e amor pela justiça. Busca o equilíbrio nas decisões, a concórdia nas relações e a solução diplomática para conflitos, unindo bom gosto estético a um juízo ponderado. Revela talento natural para contratos, parcerias, negociações equilibradas e tudo o que exige medida, cortesia e discernimento social.",
+    Escorpião: "<strong>Escorpião</strong> é um signo de <strong>Água</strong> e natureza fixa, definido pela profundidade, pela reserva estratégica e pela tenacidade diante de provas difíceis. Não se contenta com aparências nem recua com facilidade perante obstáculos, preferindo investigar as situações até a raiz antes de agir. Confere lealdade intensa, autocontrole e grande capacidade de regeneração, transformando desafios exigentes em força interior.",
+    Sagitário: "<strong>Sagitário</strong> é um signo de <strong>Fogo</strong> e natureza mutável, movido pelo coração franco, pela visão ampla e pelo amor à liberdade e ao saber superior. Inclina a propósitos nobres, interesse por filosofia, leis, ensino e horizontes distantes, além de boa disposição no convívio com os amigos. Mesmo diante de contratempos, tende a recuperar o ânimo com facilidade, buscando sempre sentido elevado e crescimento honesto.",
+    Capricórnio: "<strong>Capricórnio</strong> é um signo de <strong>Terra</strong> e natureza cardeal, ligado à sobriedade, à paciência no trabalho e ao senso de realidade. Prefere agir com cálculo, economia e perseverança, assumindo responsabilidades sérias e construindo projetos pensados para o longo prazo. Embora o início dos seus caminhos possa exigir esforço redobrado, a constância e a prudência tendem a conduzir a posições de respeito e autoridade estável.",
+    Aquário: "<strong>Aquário</strong> é um signo de <strong>Ar</strong> e natureza fixa, marcado pela independência de pensamento, pela visão sistêmica e pela fidelidade aos próprios princípios. Combina a clareza racional e a urbanidade no trato com uma constância firme nas ideias, nas amizades escolhidas e nos estudos. Valoriza a ciência, as leis bem ordenadas e a liberdade intelectual, preferindo compreender o funcionamento amplo das coisas antes de julgar.",
+    Peixes: "<strong>Peixes</strong> é um signo de <strong>Água</strong> e natureza mutável, expressão de compaixão, receptividade e imaginação fértil. Inclina à bondade, à hospitalidade, à fé e ao apreço pelas artes, pela música e pelo saber pacífico. Pouco dado a contendas diretas, alcança resultados expressivos por meio da empatia, da flexibilidade, da conciliação e da sensibilidade para perceber o que passa despercebido aos demais."
+};
+
+/* Matriz Expandida dos 7 Planetas — Foco puro em interpretação */
 const PLANET_MATRIX = {
     Sol: {
-        abertura: "O Sol é o rei dos astros, fonte do espírito vital, da luz consciente, da honra, da autoridade e da figura paterna.",
-        forte: "Estando forte por dignidade essencial, confere liderança legítima, vitalidade firme, autonomia e apoio de pessoas de autoridade.",
-        debil: "Encontrando-se em debilidade essencial, exige esforço constante e maturidade para conquistar reconhecimento, podendo enfrentar períodos em que a autoridade depende da aprovação de terceiros.",
-        moderado: "Sem dignidade maior neste signo, apoia-se na força da casa que ocupa, no estado do seu dispositor e nos aspectos recebidos para firmar o seu crédito.",
-        efeitoCasa: (ht) => `Quando o Sol ocupa esta casa, faz com que a dignidade, a palavra e o brio pessoal se voltem para ${ht.longo}. Dá mente elevada, fidelidade às promessas e desejo de realizar obras respeitáveis neste setor.`
+        planeta: "O <strong>Sol</strong> é o centro luminoso da carta, fonte do <strong>espírito vital</strong>, da consciência clara, da honra e da autoridade legítima. Representa o senso de propósito, a integridade da palavra dada, a busca por autonomia e o modo como você deseja ser reconhecido pelas suas obras. Também se associa à figura paterna, aos mentores e às pessoas de comando que marcam a sua trajetória, indicando o campo onde o seu brio pessoal precisa brilhar com dignidade.",
+        casa: (ht) => `Nesta casa, o <strong>Sol</strong> concentra a sua vitalidade, o seu senso de valor e o seu desejo de realização sobre <strong>${ht.longo}</strong>. Faz com que você encare esses assuntos com seriedade e brio, buscando autonomia, respeito e resultados concretos que reflitam a sua verdadeira identidade.`,
+        resumoFoco: "honra, clareza de propósito e autoridade pessoal"
     },
     Lua: {
-        abertura: "A Lua é a senhora do corpo físico, da memória, dos humores, do sustento cotidiano, da figura materna e do trato com o público.",
-        forte: "Bem dignificada neste signo, traz estabilidade emocional e física, boa memória, simpatia popular e fluidez nos assuntos materiais e domésticos.",
-        debil: "Debilitada neste signo, aponta maior sensibilidade a variações de humor ou de saúde e exige disciplina para estabilizar a rotina e o sustento.",
-        moderado: "Em condição moderada neste signo, molda o ritmo cotidiano ao temperamento do seu dispositor e às configurações que recebe.",
-        efeitoCasa: (ht) => `A presença da Lua nesta casa mostra onde o ânimo busca segurança diária e onde ocorrem as maiores mudanças práticas: direciona atenção e engenho para ${ht.longo}, favorecendo adaptação e trato próximo com pessoas.`
+        planeta: "A <strong>Lua</strong> governa o <strong>corpo físico</strong>, a alma sensitiva, a memória, os humores e o fluxo dos acontecimentos cotidianos. Representa a necessidade de acolhimento, o vínculo com a figura materna, a vida doméstica, o trato com o público e a administração do sustento diário. Por refletir o ritmo vivo das mudanças, revela como você reage instintivamente às situações, o que lhe traz sossego e onde a sua rotina pede nutrição e cuidado constante.",
+        casa: (ht) => `Nesta posição, a <strong>Lua</strong> mostra o terreno onde ocorrem as maiores movimentações práticas e onde o seu ânimo procura segurança diária. Volta a atenção, a sensibilidade e o engenho para <strong>${ht.longo}</strong>, trazendo forte capacidade de adaptação e envolvimento direto com o cotidiano desse setor.`,
+        resumoFoco: "rotina, estabilidade emocional e sustento diário"
     },
     Mercúrio: {
-        abertura: "Mercúrio governa a razão, a fala, a escrita, o cálculo, a memória lógica e toda a destreza nos ofícios, no comércio e nas ciências.",
-        forte: "Forte em dignidade essencial, dá mente ágil, juízo preciso, excelente expressão verbal e grande habilidade nos estudos, documentos e negociações.",
-        debil: "Em debilidade essencial, inclina ao pensamento disperso ou excessivamente abstrato, pedindo método consciente para evitar mal-entendidos ou erros de cálculo.",
-        moderado: "Como astro versátil, assume a coloração dos planetas que o aspectam e rende melhor quando amparado por estudo contínuo e revisão atenta.",
-        efeitoCasa: (ht) => `Neste signo e casa, aguça o intelecto para investigar, ordenar e resolver questões ligadas a ${ht.longo}. Favorece o domínio de escritos, contratos, sistemas e negociações com proveito prático.`
+        planeta: "<strong>Mercúrio</strong> é o astro do <strong>intelecto</strong>, da razão, da fala, da escrita e da destreza técnica. Governa o modo como você aprende, organiza informações, calcula, negocia e traduz pensamentos em palavras ou obras práticas. Também rege o comércio, os contratos, os estudos, as viagens curtas e o convívio com irmãos ou colegas, revelando a agilidade do seu raciocínio e o estilo da sua comunicação no mundo.",
+        casa: (ht) => `Neste setor, <strong>Mercúrio</strong> coloca a mente em atividade constante, aguçando a curiosidade para investigar, ordenar e resolver questões ligadas a <strong>${ht.longo}</strong>. Favorece o domínio de documentos, acordos, estudos e sistemas, permitindo tirar proveito prático da sua inteligência neste campo.`,
+        resumoFoco: "raciocínio, comunicação e destreza técnica"
     },
     Vênus: {
-        abertura: "Vênus é a fortuna menor, autora da concórdia, da beleza, da afeição, do casamento, da limpeza nos costumes e da graça social.",
-        forte: "Forte em dignidade essencial, manifesta afetividade generosa, bom gosto, facilidade social, sorte nos vínculos e proveito material sem desgaste extremo.",
-        debil: "Debilitada neste signo, afasta-se da sua brandura habitual, podendo gerar atritos afetivos, pragmatismo excessivo ou paixões turbulentas que pedem medida.",
-        moderado: "Em condição moderada, conserva o pendor conciliador e traduz simpatia e bom gosto em frutos sólidos conforme o apoio do dispositor e dos aspectos.",
-        efeitoCasa: (ht) => `Onde Vênus se aloja, suaviza os trabalhos e atrai estima sem violência: nesta casa, inclina o coração para ${ht.longo}, favorecendo alianças justas, bom gosto e auxílio de pessoas pacíficas e cultas.`
+        planeta: "<strong>Vênus</strong> é o astro da <strong>concórdia</strong>, do amor, do casamento, da beleza e da graça no trato social. Representa o modo como você demonstra afeto, cultiva amizades, aprecia as artes, busca harmonia nos ambientes e atrai bens e parcerias sem recorrer à força. Onde atua, suaviza os esforços, desperta o bom gosto e favorece acordos justos, prazeres honestos e vínculos construídos sobre estima mútua.",
+        casa: (ht) => `Alojada nesta casa, <strong>Vênus</strong> inclina o coração e o senso estético para <strong>${ht.longo}</strong>. Facilita o entendimento com outras pessoas, atrai simpatia e boas alianças e mostra que você colhe os melhores frutos deste setor quando age com diplomacia, apreço e serenidade.`,
+        resumoFoco: "concórdia, vínculos harmoniosos e bom gosto"
     },
     Marte: {
-        abertura: "Marte é o planeta da força executiva, da coragem, da audácia, do corte e do combate, que não teme perigos nem suporta inércia.",
-        forte: "Forte em dignidade essencial, canaliza o vigor com iniciativa firme, boa estratégia de defesa e vitória sobre obstáculos exigentes.",
-        debil: "Debilitado neste signo, inclina a ações apressadas, desgaste energético ou irritabilidade, pedindo governo da razão e cálculo antes de agir.",
-        moderado: "Em condição moderada, precisa de metas bem definidas para converter o ardor combativo em conquistas úteis, sem desperdício de força.",
-        efeitoCasa: (ht) => `A presença de Marte nesta casa indica onde se despende maior energia, firmeza de pulso e espírito de defesa: aplica a iniciativa sobre ${ht.longo}. Bem governado pela razão, vence obstáculos; pede apenas moderação contra a pressa e disputas vãs.`
+        planeta: "<strong>Marte</strong> é o planeta da <strong>ação executiva</strong>, da coragem, da audácia e da capacidade de defesa. Governa a energia física, o impulso para vencer a inércia, o enfrentamento de disputas, os cortes necessários e a disposição para conquistar objetivos pelo próprio esforço. Bem guiado pela razão, entrega valentia, prontidão e firmeza diante de provas exigentes; sem medida, alerta contra a pressa, a irritação e os atritos desnecessários.",
+        casa: (ht) => `Nesta casa, <strong>Marte</strong> aponta o campo em que você despende maior vigor, iniciativa e espírito de defesa, aplicando a sua força diretamente sobre <strong>${ht.longo}</strong>. Dá coragem para superar barreiras e proteger o que é seu, recomendando apenas calma estratégica para não transformar firmeza em desgaste.`,
+        resumoFoco: "coragem executiva, iniciativa e defesa de limites"
     },
     Júpiter: {
-        abertura: "Júpiter é a grande fortuna, autor da temperança, da justiça, da fé, da sabedoria superior e da prosperidade honrada.",
-        forte: "Forte em dignidade essencial, promete prosperidade duradoura, conduta reta, apoio institucional, livramentos em crises e crescimento seguro.",
-        debil: "Debilitado neste signo, restringe a sua amplitude natural, fazendo com que os frutos amadureçam mais devagar e exijam cuidado contra promessas mal medidas.",
-        moderado: "Em condição moderada, mantém a índole benévola e protetora, entregando bons resultados quando aliado a estudo sério e honestidade.",
-        efeitoCasa: (ht) => `Por natureza benéfica, Júpiter aumenta, protege e enobrece os assuntos da casa em que habita: traz amparo, conselho reto e crescimento sólido em ${ht.longo}, atraindo apoio de pessoas sábias e autoridades.`
+        planeta: "<strong>Júpiter</strong> é o planeta da <strong>expansão ordenada</strong>, da sabedoria, da justiça, da fé e da prosperidade honrada. Representa a visão de longo prazo, a generosidade, o senso ético, o apoio de conselheiros ou instituições e a capacidade de crescer com equilíbrio. Onde se posiciona na carta, tende a ampliar horizontes, proteger contra desgastes maiores e abrir caminhos de confiança, estudo elevado e abundância consistente.",
+        casa: (ht) => `Nesta morada, <strong>Júpiter</strong> protege, fortalece e amplia os assuntos ligados a <strong>${ht.longo}</strong>. Traz boas oportunidades, conselho reto, reputação respeitável e facilidade para desenvolver projetos de maior alcance quando conduzidos com honestidade e prudência.`,
+        resumoFoco: "proteção, justiça e crescimento sólido"
     },
     Saturno: {
-        abertura: "Saturno é o mais alto e lento dos planetas, senhor do tempo, da reflexão profunda, da paciência no trabalho, da economia e das obras duradouras.",
-        forte: "Forte em dignidade essencial, converte o rigor em disciplina inabalável, prudência administrativa, alicerces firmes e autoridade respeitada com os anos.",
-        debil: "Debilitado neste signo, acentua atrasos, rigidez, receios ou encargos externos pesados, cobrando resiliência e paciência estratégica.",
-        moderado: "Em condição moderada, exige seriedade, economia de esforços e planejamento realista, recompensando a constância após provas de perseverança.",
-        efeitoCasa: (ht) => `Onde Saturno reside, pede estudo demorado e constância: faz com que ${ht.longo} exijam esforço paciente e maturação ao longo dos anos, mas recompensa a prudência com solidez e obras que resistem ao tempo.`
+        planeta: "<strong>Saturno</strong> é o senhor do <strong>tempo</strong>, da reflexão profunda, da disciplina e das obras duradouras. Governa a paciência no trabalho, a economia de recursos, a responsabilidade séria, os limites práticos e a maturidade conquistada pela experiência. Embora imponha ritmo mais lento e cobre preparo rigoroso nos primeiros passos, recompensa a constância com alicerces firmes, autoridade respeitada e estabilidade que resiste aos anos.",
+        casa: (ht) => `Onde reside, <strong>Saturno</strong> faz com que <strong>${ht.longo}</strong> peçam seriedade, método e paciência ao longo do tempo. Pode trazer exigências maiores ou avanços graduais no início, mas converte a sua perseverança em solidez real, domínio técnico e segurança duradoura.`,
+        resumoFoco: "disciplina, paciência e solidez duradoura"
     }
 };
 
+/* ==========================================================================
+   1. CAPÍTULO 2 — ASCENDENTE (3 PARÁGRAFOS CORRIDOS E LIMPOS)
+   ========================================================================== */
 const PLANET_FIRDARIA_TONE = {
     Sol: "clareza pessoal, protagonismo e busca por reconhecimento digno",
     Lua: "mudanças importantes, sensibilidade e atenção redobrada ao lar, à família e aos recursos diários",
@@ -297,246 +302,229 @@ function summarizePlanetAspects(pNome, calculo) {
     return partes.length ? ` Pelos aspectos, ${partes.join("; ")}.` : "";
 }
 
-/* ==========================================================================
-   1. CAPÍTULO 2 — ASCENDENTE (AL-ṬĀLIʿ)
-   ========================================================================== */
-function buildAscendantProse(calculo, isFem) {
+function buildAscendantProse(calculo) {
     const ascSign = calculo.angulos.asc.signo;
     const sp = SIGN_PROSE[ascSign] || SIGN_PROSE.Áries;
+    const signDesc = SIGN_CLEAN_TEXT[ascSign] || "";
     const regNome = SIGNS.find((s) => s.nome === ascSign)?.regente || "Sol";
     const regP = calculo.planetas[regNome];
     const regHouse = regP?.house || 1;
     const htReg = HOUSE_THEMES[regHouse] || HOUSE_THEMES[1];
     const tipoCasaReg = classifyHouseType(regHouse);
-
     const ocupantes1 = Object.values(calculo.planetas || {}).filter((p) => p.house === 1);
+
+    // Parágrafo 1: Ascendente + Signo (expandidos)
+    const p1 = `O <strong>Ascendente</strong> é a âncora da natividade e o leme da vida. Governa o <strong>corpo físico</strong>, a aparência, a vitalidade, o temperamento primário e o modo espontâneo como você inicia projetos, reage ao ambiente e se apresenta ao mundo. ${signDesc}`;
+
+    // Parágrafo 2: Desenvolvimento do Ascendente no Signo e direção do Regente
     const ocupTxt = ocupantes1.length
-        ? ` A presença corpórea de ${ocupantes1.map((p) => `${p.nome} (${p.formatado})`).join(" e ")} na Primeira Casa marca diretamente a aparência, a postura e os modos.`
-        : ` Não havendo planetas na Primeira Casa, a aparência e o temperamento seguem com pureza a natureza de ${ascSign} e a condição do seu regente.`;
+        ? `A presença física de <strong>${ocupantes1.map((p) => p.nome).join(" e ")}</strong> na Primeira Casa acrescenta traços marcantes à fisionomia, à postura e aos modos.`
+        : `Sem planetas corpóreos na Primeira Casa, a postura exterior e o temperamento seguem com pureza a natureza de <strong>${ascSign}</strong>.`;
 
-    const direcaoReg = regHouse === 1
-        ? `O senhor do Ascendente é ${regNome}, que se encontra domiciliado na própria Primeira Casa: esta posição dá autonomia, vigor próprio e capacidade de conduzir o destino pelas próprias mãos.`
-        : `O senhor do Ascendente é ${regNome}, posicionado na Casa ${regHouse} em ${regP?.signo || ascSign} (casa ${tipoCasaReg}). Porque o regente da vida foi para a Casa ${regHouse}, o rumo e os esforços principais voltam-se para ${htReg.longo}.`;
+    const casaRegTxt = regHouse === 1
+        ? `Por estar situado na própria <strong>Casa 1</strong>, ${regNome} reforça a autonomia, o vigor pessoal e a capacidade de conduzir o destino pelas próprias mãos.`
+        : `Como o regente da vida encontra-se na <strong>Casa ${regHouse}</strong>, a sua energia vital e as escolhas mais importantes direcionam-se naturalmente para <strong>${htReg.longo}</strong>. ${tipoCasaReg === "angular" ? "Essa posição confere protagonismo, visibilidade e impacto direto nas suas realizações." : tipoCasaReg === "sucedente" ? "Essa posição favorece a construção gradual de estabilidade e resultados consistentes." : "Essa posição inclina a uma atuação mais reservada e reflexiva, pedindo iniciativa consciente para firmar o próprio rumo."}`;
 
-    const forcaCasaReg = regHouse === 1
-        ? ""
-        : tipoCasaReg === "angular"
-            ? ` Por estar num ângulo, atua com vigor, visibilidade e iniciativa própria.`
-            : tipoCasaReg === "sucedente"
-                ? ` Por ocupar uma casa sucedente, firma os seus propósitos de forma gradual e consistente.`
-                : ` Por estar numa casa cadente, age com maior reserva ou sujeição às circunstâncias, pedindo direção deliberada.`;
+    const p2 = `Subindo em <strong>${ascSign}</strong>, o leme da carta fica sob o governo de <strong>${regNome}</strong>, situado em <strong>${regP?.signo || ascSign}</strong> na <strong>Casa ${regHouse}</strong>. ${ocupTxt} ${casaRegTxt}`;
 
-    const tierReg = getDignityTier(regP);
-    const digRegTxt = tierReg === "forte"
-        ? ` Bem dignificado em ${regP.signo}, dispõe de recursos próprios para sustentar as suas escolhas.`
-        : tierReg === "debil"
-            ? ` Debilitado em ${regP.signo}, pede paciência e boas alianças para firmar o seu potencial.`
-            : ` Em estado moderado (${(regP.dignidades || []).join(", ")}), apoia-se na casa ocupada e nos aspectos recebidos.`;
+    // Parágrafo 3: Resumo geral
+    const p3 = `Com <strong>Ascendente em ${ascSign}</strong> e <strong>${regNome}</strong> na <strong>Casa ${regHouse}</strong>, você encara a vida com ${sp.qualidade}, encontrando firmeza e direção clara ao dedicar os seus esforços a <strong>${htReg.curto}</strong>.`;
 
-    return `${sp.asc(isFem)}${ocupTxt} ${direcaoReg}${forcaCasaReg}${digRegTxt}${summarizePlanetAspects(regNome, calculo)}`;
+    return `<p>${p1}</p><p style="margin-top:10px;">${p2}</p><p style="margin-top:10px;">${p3}</p>`;
 }
 
 /* ==========================================================================
-   2. CAPÍTULOS 2, 3 E 4 — OS 7 PLANETAS CLÁSSICOS
+   2. CAPÍTULOS 2, 3 E 4 — OS 7 PLANETAS (3 PARÁGRAFOS CORRIDOS E LIMPOS)
    ========================================================================== */
-function buildPlanetSignAndHouseProse(p, calculo) {
+function buildPlanetSignAndHouseProse(p) {
     const sp = SIGN_PROSE[p.signo] || SIGN_PROSE.Áries;
+    const signDesc = SIGN_CLEAN_TEXT[p.signo] || "";
     const pm = PLANET_MATRIX[p.nome];
     const ht = HOUSE_THEMES[p.house] || HOUSE_THEMES[1];
-    const seita = calculo.seita || "Diurna";
-    const tier = getDignityTier(p);
-    const emSeita = isPlanetInSect(p.nome, seita);
-
-    const dispNome = SIGNS.find((s) => s.nome === p.signo)?.regente;
-    const dispP = calculo.planetas[dispNome];
-    const digLabel = (p.dignidades || []).join(", ") || "Peregrino";
-
-    const estadoAcidental = [];
-    if (p.retrograde) estadoAcidental.push("retrógrado");
-    else if (!["Sol", "Lua"].includes(p.nome)) estadoAcidental.push("direto");
-    if (p.solarCondition && p.solarCondition !== "Livre") estadoAcidental.push(p.solarCondition.toLowerCase());
-    else if (p.nome !== "Sol") estadoAcidental.push("livre de combustão");
-
-    let blocoSigno = `${pm.abertura} Neste mapa está a ${p.formatado}, na Casa ${p.house} (${digLabel}; ${estadoAcidental.join(", ")}). `;
-    blocoSigno += `Em ${p.signo} (${sp.elem}, ${sp.mod}), age com ${sp.qualidade}. `;
-    blocoSigno += tier === "forte" ? `${pm.forte} ` : tier === "debil" ? `${pm.debil} ` : `${pm.moderado} `;
-
-    if (emSeita === true) {
-        blocoSigno += `Sendo a natividade ${seita.toLowerCase()}, opera na própria seita, agindo com medida, juízo reto e proveito constante.`;
-    } else if (emSeita === false) {
-        blocoSigno += `Atuando fora de seita nesta carta ${seita.toLowerCase()}, mostra-se mais exigente e pede maior governo da razão para evitar excessos.`;
-    }
-
-    if (p.retrograde) {
-        blocoSigno += " O movimento retrógrado volta parte da sua força para dentro, pedindo revisão e paciência antes de concluir assuntos.";
-    }
-    if (p.solarCondition && p.solarCondition !== "Livre") {
-        blocoSigno += ` Por estar ${p.solarCondition.toLowerCase()}, tem a ação inicialmente encoberta até que os seus frutos ganhem clareza.`;
-    }
-    if (p.pitted) {
-        blocoSigno += " Situado num Grau Poço, pode encontrar travas no começo, superadas com persistência e apoio externo.";
-    }
-    if (dispP && dispNome !== p.nome) {
-        blocoSigno += ` O seu dispositor é ${dispNome} (Casa ${dispP.house}, ${dispP.signo}), que fornece os meios concretos para realizar o que promete.`;
-    }
-
     const tipoCasa = classifyHouseType(p.house);
-    const forcaLocal = tipoCasa === "angular"
-        ? `Por estar num ângulo (Casa ${p.house}), manifesta os seus efeitos com vigor, clareza e impacto visível.`
+
+    // Parágrafo 1: Significado expandido do Planeta + Signo
+    const p1 = `${pm.planeta} ${signDesc}`;
+
+    // Parágrafo 2: Desenvolvimento interpretativo de Planeta + Signo + Casa
+    const retroTxt = p.retrograde
+        ? " Em movimento <strong>retrógrado</strong>, volta parte dessa força para a reflexão interior, pedindo revisão cuidadosa e paciência antes de decisões definitivas."
+        : "";
+
+    const ritmoCasa = tipoCasa === "angular"
+        ? "Por atuar numa casa de grande destaque, manifesta esses traços com protagonismo, clareza e impacto visível no seu cotidiano."
         : tipoCasa === "sucedente"
-            ? `Por ocupar uma casa sucedente (Casa ${p.house}), consolida os seus frutos de modo contínuo ao longo do tempo.`
-            : `Por estar numa casa cadente (Casa ${p.house}), atua de maneira mais discreta ou preparatória, pedindo iniciativa consciente.`;
+            ? "Os frutos desta posição tendem a consolidar-se de modo contínuo, ganhando firmeza e constância com o amadurecimento."
+            : "Sua atuação tende a ser mais discreta, preparatória ou voltada ao aprendizado, rendendo melhor quando há iniciativa deliberada.";
 
-    const blocoCasa = `${pm.efeitoCasa(ht)} ${forcaLocal}${summarizePlanetAspects(p.nome, calculo)}`;
+    const p2 = `Posicionado em <strong>${p.signo}</strong> na <strong>Casa ${p.house}</strong>, ${p.nome} expressa a sua natureza por meio de ${sp.qualidade}.${retroTxt} ${pm.casa(ht)} ${ritmoCasa}`;
 
-    return { textoSigno: blocoSigno.trim(), textoCasa: blocoCasa.trim() };
-}
-
-/* ==========================================================================
-   3. CAPÍTULO 4 — NODOS LUNARES (CABEÇA E CAUDA DO DRAGÃO)
-   ========================================================================== */
-function buildNodesProse(calculo) {
-    const ascSignIdx = Math.floor(norm360(calculo.angulos.asc.lon) / 30);
-    const nnCasa = ((Math.floor(norm360(calculo.angulos.nodoNorte.lon) / 30) - ascSignIdx + 12) % 12) + 1;
-    const nsCasa = ((Math.floor(norm360(calculo.angulos.nodoSul.lon) / 30) - ascSignIdx + 12) % 12) + 1;
-
-    const htN = HOUSE_THEMES[nnCasa];
-    const htS = HOUSE_THEMES[nsCasa];
-
-    const planetasN = Object.values(calculo.planetas || {}).filter((p) => p.house === nnCasa);
-    const planetasS = Object.values(calculo.planetas || {}).filter((p) => p.house === nsCasa);
-
-    let extraN = "";
-    if (planetasN.length) {
-        const temBen = planetasN.some((p) => BENEFICOS.includes(p.nome));
-        const temMal = planetasN.some((p) => MALEFICOS.includes(p.nome));
-        extraN = ` Estando na mesma casa que ${planetasN.map((p) => p.nome).join(" e ")}, ${temBen && !temMal
-                ? "multiplica o proveito e o amparo desse testemunho benéfico"
-                : temMal
-                    ? "aumenta o volume e a intensidade desses assuntos, exigindo medida embora ainda traga ganho material"
-                    : "dá maior destaque e alcance prático a essa posição"
-            }.`;
-    }
-
-    let extraS = "";
-    if (planetasS.length) {
-        const temMal = planetasS.some((p) => MALEFICOS.includes(p.nome));
-        extraS = ` Dividindo a casa com ${planetasS.map((p) => p.nome).join(" e ")}, ${temMal
-                ? "pede cautela redobrada contra perdas, desgastes ou contratempos neste setor"
-                : "convida à sobriedade e ao desapego de excessos, preservando apenas o essencial"
-            }.`;
-    }
+    // Parágrafo 3: Resumo geral
+    const p3 = `Com <strong>${p.nome} em ${p.signo}</strong> na <strong>Casa ${p.house}</strong>, você une ${sp.qualidade} aos temas de <strong>${ht.curto}</strong>, direcionando ${pm.resumoFoco} para este setor da vida.`;
 
     return {
-        norte: `Nodo Norte (Cabeça do Dragão) em ${calculo.angulos.nodoNorte.signo} (${calculo.angulos.nodoNorte.formatado} · Casa ${nnCasa}): De natureza benéfica (semelhante a Júpiter e Vênus), aumenta, expande e traz ganho material ou visibilidade ao lugar que ocupa. Na Casa ${nnCasa} (${htN.titulo}), amplia as oportunidades e os frutos ligados a ${htN.longo}.${extraN}`,
-        sul: `Nodo Sul (Cauda do Dragão) em ${calculo.angulos.nodoSul.signo} (${calculo.angulos.nodoSul.formatado} · Casa ${nsCasa}): De natureza maléfica e redutora (semelhante a Saturno e Marte), diminui, esvazia ou espiritualiza os assuntos onde cai. Na Casa ${nsCasa} (${htS.titulo}), recomenda prudência, medida e desapego nos temas de ${htS.longo}.${extraS}`
+        textoSigno: `<p>${p1}</p>`,
+        textoCasa: `<p>${p2}</p><p style="margin-top:10px;">${p3}</p>`
     };
 }
 
 /* ==========================================================================
+   3. CAPÍTULO 4 — NODOS LUNARES (TÍTULO COM SÍMBOLO/GRAU + 3 PARÁGRAFOS LIMPOS)
+   ========================================================================== */
+function buildNodesProse(calculo) {
+    const ascSignIdx = Math.floor(norm360(calculo.angulos.asc.lon) / 30);
+    const nnSign = calculo.angulos.nodoNorte.signo;
+    const nsSign = calculo.angulos.nodoSul.signo;
+    const nnCasa = ((Math.floor(norm360(calculo.angulos.nodoNorte.lon) / 30) - ascSignIdx + 12) % 12) + 1;
+    const nsCasa = ((Math.floor(norm360(calculo.angulos.nodoSul.lon) / 30) - ascSignIdx + 12) % 12) + 1;
+
+    const fmtDegMin = (lon) => {
+        const n = norm360(lon) % 30;
+        const d = Math.floor(n);
+        const m = Math.floor((n - d) * 60);
+        return `${String(d).padStart(2, "0")}°${String(m).padStart(2, "0")}'`;
+    };
+
+    const nnGrau = fmtDegMin(calculo.angulos.nodoNorte.lon);
+    const nsGrau = fmtDegMin(calculo.angulos.nodoSul.lon);
+
+    const htN = HOUSE_THEMES[nnCasa];
+    const htS = HOUSE_THEMES[nsCasa];
+    const spN = SIGN_PROSE[nnSign] || SIGN_PROSE.Áries;
+    const spS = SIGN_PROSE[nsSign] || SIGN_PROSE.Áries;
+
+    const planetasN = Object.values(calculo.planetas || {}).filter((p) => p.house === nnCasa);
+    const planetasS = Object.values(calculo.planetas || {}).filter((p) => p.house === nsCasa);
+
+    const extraN = planetasN.length
+        ? ` Compartilhando a casa com <strong>${planetasN.map((p) => p.nome).join(" e ")}</strong>, amplia o alcance prático e a visibilidade dessa presença.`
+        : "";
+    const extraS = planetasS.length
+        ? ` Dividindo a casa com <strong>${planetasS.map((p) => p.nome).join(" e ")}</strong>, recomenda sobriedade redobrada e desapego de excessos nesse terreno.`
+        : "";
+
+    const norte = [
+        `<div style="margin-bottom:8px;"><strong>Nodo Norte ☊︎ em ${nnSign} ${nnGrau} · Casa ${nnCasa}</strong><br><span style="font-size:0.9em;opacity:0.85;">Natureza: Expansiva</span></div>`,
+        `<p style="margin-top:8px;">O <strong>Nodo Norte</strong>, conhecido como a Cabeça do Dragão, possui natureza expansiva e benéfica. Ele aumenta, multiplica e traz ganho material, destaque e oportunidades de crescimento ao ponto do mapa onde se encontra.</p>`,
+        `<p style="margin-top:10px;">Situado em <strong>${nnSign}</strong> na <strong>Casa ${nnCasa}</strong>, esse impulso de expansão manifesta-se com ${spN.qualidade}, ampliando horizontes, volume e projeção em <strong>${htN.longo}</strong>.${extraN}</p>`,
+        `<p style="margin-top:10px;">Em conjunto, o Nodo Norte em <strong>${nnSign}</strong> na <strong>Casa ${nnCasa}</strong> aponta um campo fértil de aprendizado e ganho concreto em <strong>${htN.curto}</strong>.</p>`
+    ].join("");
+
+    const sul = [
+        `<div style="margin-top:18px;margin-bottom:8px;"><strong>Nodo Sul ☋︎ em ${nsSign} ${nsGrau} · Casa ${nsCasa}</strong><br><span style="font-size:0.9em;opacity:0.85;">Natureza: Redutora</span></div>`,
+        `<p style="margin-top:8px;">O <strong>Nodo Sul</strong>, conhecido como a Cauda do Dragão, possui natureza redutora e depuradora. Ele diminui, esvazia ou espiritualiza os assuntos onde cai, convidando a abandonar excessos e a conservar apenas o que tem valor duradouro.</p>`,
+        `<p style="margin-top:10px;">Situado em <strong>${nsSign}</strong> na <strong>Casa ${nsCasa}</strong>, convida a equilibrar ${spS.qualidade} com sobriedade, trazendo discernimento e desapego nos temas de <strong>${htS.longo}</strong>.${extraS}</p>`,
+        `<p style="margin-top:10px;">Em conjunto, o Nodo Sul em <strong>${nsSign}</strong> na <strong>Casa ${nsCasa}</strong> orienta a evitar teimosias e a conduzir com medida tudo o que envolve <strong>${htS.curto}</strong>.</p>`
+    ].join("");
+
+    return { norte, sul };
+}
+/* ==========================================================================
    4. CAPÍTULO 5 — AS 12 CASAS (ROTEIRO CLÁSSICO DE 4 PASSOS, SEM LOTES/ESTRELAS)
+   ========================================================================== */
+/* Descrição expandida e limpa das 12 Casas (sem parênteses, traços ou jargões) */
+const HOUSE_EXPANDED_DESC = {
+    1: "A <strong>Primeira Casa</strong> é a âncora da natividade e representa a vida, o corpo físico, a fisionomia, o temperamento primário e a postura espontânea diante do mundo. Mostra o modo como você inicia projetos, reage às circunstâncias e constrói a própria presença pessoal ao longo dos anos.",
+    2: "A <strong>Segunda Casa</strong> governa o sustento material, os ganhos financeiros obtidos pelo próprio trabalho, os bens móveis e o modo como você administra e conserva recursos. Revela a relação prática com o dinheiro, a capacidade de gerar provisão e a segurança material construída passo a passo.",
+    3: "A <strong>Terceira Casa</strong> rege a comunicação cotidiana, os escritos, os estudos práticos, os irmãos, os parentes próximos, a vizinhança e os deslocamentos curtos. Mostra como você troca informações, organiza ideias no dia a dia e constrói laços com o ambiente imediato.",
+    4: "A <strong>Quarta Casa</strong> representa as raízes, a linhagem familiar, os pais, o lar, a terra natal, os bens imóveis e o desfecho das etapas da vida. Indica a base privada que sustenta o seu equilíbrio, o vínculo com a casa própria e a serenidade buscada na maturidade.",
+    5: "A <strong>Quinta Casa</strong> governa os filhos, a criatividade, as obras autorais, os romances, os prazeres honestos e os momentos de alegria. Mostra aquilo que traz contentamento genuíno ao coração, bem como a capacidade de gerar frutos afetivos e criativos.",
+    6: "A <strong>Sexta Casa</strong> trata da rotina diária, do serviço técnico, do trabalho contínuo, dos subordinados e dos cuidados preventivos com a saúde física. Aponta o ritmo dos deveres cotidianos, a resistência do organismo diante do esforço e a importância da disciplina nos hábitos.",
+    7: "A <strong>Sétima Casa</strong> governa o casamento, o cônjuge, as sociedades comerciais, os contratos formais e os acordos abertos com outras pessoas. Também revela o perfil de quem se aproxima como parceiro de longo prazo e a forma como você lida com negociações e divergências declaradas.",
+    8: "A <strong>Oitava Casa</strong> rege os recursos compartilhados, os bens do cônjuge ou de sócios, as heranças, as partilhas, as dívidas e as transições profundas de ciclo. Mostra como você administra valores que envolvem terceiros e como atravessa encerramentos que renovam a vida.",
+    9: "A <strong>Nona Casa</strong> governa o ensino superior, a filosofia, a fé, as leis, os livros, o aconselhamento sábio e as longas viagens. Indica a busca por conhecimento elevado, a visão de mundo que orienta as suas convicções e a abertura para horizontes distantes.",
+    10: "A <strong>Décima Casa</strong> é o ponto mais alto do mapa e governa a carreira, o ofício, a autoridade, a reputação pública, as chefias e o legado social. Mostra o tipo de responsabilidade que você assume perante o mundo e o caminho pelo qual conquista respeito e crédito profissional.",
+    11: "A <strong>Décima Primeira Casa</strong> rege as amizades fiéis, os protetores, os conselheiros, as alianças em grupo, as esperanças e os frutos provenientes da carreira. Aponta o apoio que chega por meio de pessoas bem intencionadas e a realização concreta de projetos de longo alcance.",
+    12: "A <strong>Décima Segunda Casa</strong> governa o recolhimento, a vida interior, a privacidade, os bastidores, as provações silenciosas e a superação de limites ocultos. Mostra o valor do silêncio, do estudo reservado e da vigilância prudente para preservar a paz de espírito."
+};
+
+/* Significado sintético de cada planeta como regente de casa */
+const PLANET_RULER_MEANING = {
+    Sol: "o <strong>Sol</strong> representa vitalidade, honra, clareza de propósito, autonomia e desejo de reconhecimento digno",
+    Lua: "a <strong>Lua</strong> representa sensibilidade, memória, rotina cotidiana, acolhimento, trato com o público e sustento diário",
+    Mercúrio: "<strong>Mercúrio</strong> representa intelecto, fala, escrita, cálculo, estudo prático, negociações e destreza técnica",
+    Vênus: "<strong>Vênus</strong> representa concórdia, afeto, beleza, diplomacia, parcerias harmoniosas e bom gosto",
+    Marte: "<strong>Marte</strong> representa coragem, iniciativa direta, vigor executivo, defesa de limites e firmeza diante de disputas",
+    Júpiter: "<strong>Júpiter</strong> representa sabedoria, justiça, proteção, visão ampla, generosidade e crescimento ordenado",
+    Saturno: "<strong>Saturno</strong> representa disciplina, paciência, sobriedade, método, responsabilidade séria e solidez duradoura"
+};
+
+const SIGN_GLYPHS_PROSE = [
+    "♈︎", "♉︎", "♊︎", "♋︎", "♌︎", "♍︎",
+    "♎︎", "♏︎", "♐︎", "♑︎", "♒︎", "♓︎"
+];
+
+/* ==========================================================================
+   4. CAPÍTULO 5 — AS 12 CASAS (3 PARÁGRAFOS CORRIDOS E LIMPOS)
    ========================================================================== */
 function buildTwelveHousesProse(calculo) {
     const ascSignIdx = Math.floor(norm360(calculo.angulos.asc.lon) / 30);
-    const seita = calculo.seita || "Diurna";
     const todasCasas = [];
+
+    const extrairGrau = (fmt) => {
+        const m = String(fmt || "").match(/\d{1,2}°\d{2}'/);
+        return m ? m[0] : "";
+    };
 
     for (let h = 1; h <= 12; h++) {
         const signIdx = (ascSignIdx + h - 1) % 12;
         const signObj = SIGNS[signIdx];
-        const sp = SIGN_PROSE[signObj.nome];
+        const glyph = SIGN_GLYPHS_PROSE[signIdx] || "";
+        const sp = SIGN_PROSE[signObj.nome] || SIGN_PROSE.Áries;
+        const signDesc = SIGN_CLEAN_TEXT[signObj.nome] || "";
         const ht = HOUSE_THEMES[h];
         const regNome = signObj.regente;
         const regP = calculo.planetas[regNome];
         const regHouse = regP?.house || 1;
-        const htReg = HOUSE_THEMES[regHouse];
+        const regSign = regP?.signo || signObj.nome;
+        const spReg = SIGN_PROSE[regSign] || SIGN_PROSE.Áries;
+        const htReg = HOUSE_THEMES[regHouse] || HOUSE_THEMES[1];
         const regTipoCasa = classifyHouseType(regHouse);
-        const regTier = getDignityTier(regP);
 
         const ocupantes = Object.values(calculo.planetas || {}).filter((p) => p.house === h);
 
-        // 1. Casa e Signo
-        let p1 = `Casa ${ht.classif}, que governa ${ht.longo}. ${ht.notaBase} Com ${signObj.nome} (${sp.elem}, ${sp.mod}) neste setor, estes assuntos são conduzidos com ${sp.qualidade}.`;
-
-        if (h === 5) {
-            if (SIGNOS_FERTEIS.includes(signObj.nome)) {
-                p1 += ` Sendo ${signObj.nome} signo fértil, favorece a fecundidade, a alegria e a abundância criativa.`;
-            } else if (SIGNOS_ESTEREIS.includes(signObj.nome)) {
-                p1 += ` Sendo ${signObj.nome} signo estéril, indica critério seletivo, demoras ou maior ponderação no tocante a filhos e romances.`;
-            }
-        }
-        if (h === 6) {
-            const natDoenca = ["Marte", "Sol"].includes(regNome)
-                ? "indisposições de natureza quente ou inflamatória"
-                : ["Saturno", "Lua"].includes(regNome)
-                    ? "indisposições frias, úmidas ou de evolução lenta"
-                    : "desgastes nervosos ou ligados ao excesso de rotina";
-            p1 += ` Como ${regNome} governa esta casa, convém prevenir sobretudo ${natDoenca}.`;
-        }
-
-        // 2. Planetas presentes
-        let p2 = "";
-        if (ocupantes.length) {
-            const descOcup = ocupantes.map((op) => {
-                const tierOp = getDignityTier(op);
-                const emSeitaOp = isPlanetInSect(op.nome, seita);
-                if (BENEFICOS.includes(op.nome)) {
-                    return `${op.nome} (${op.formatado}, ${(op.dignidades || []).join(", ")}), fortuna que protege e facilita o curso destes assuntos`;
-                }
-                if (MALEFICOS.includes(op.nome)) {
-                    const amenizado = tierOp === "forte" || emSeitaOp === true;
-                    return `${op.nome} (${op.formatado}, ${(op.dignidades || []).join(", ")}), que impõe esforço, testes ou atrasos${amenizado ? " — atenuados pela boa dignidade ou seita, convertendo trabalho em firmeza" : " — exigindo prudência e autodomínio para evitar desgastes"}`;
-                }
-                return `${op.nome} (${op.formatado}, ${(op.dignidades || []).join(", ")}), que coloca movimento direto e atenção constante nesta área`;
-            }).join("; além de ");
-            p2 = ` Ocupa fisicamente a casa ${descOcup}.`;
-        } else {
-            p2 = ` Como não há planetas corpóreos neste signo, os resultados desta área dependem da força e dos aspectos do seu regente (${regNome}).`;
-        }
-
-        // 3. Regente da Casa (evita repetição quando está domiciliado na própria casa)
-        let p3 = "";
-        if (regHouse === h) {
-            p3 = ` O senhor da casa é ${regNome}, domiciliado dentro da própria Casa ${h}: esta autonomia indica que os assuntos de ${ht.curto} sustentam-se por si mesmos e respondem diretamente à iniciativa pessoal.`;
-        } else {
-            const relSigno = getAspectBetweenSigns(signIdx, regP.signIndex);
-            let relTxt = "";
-            if (relSigno === "aversão") {
-                relTxt = `Porque está em aversão à própria casa (sem vê-la por aspecto), pede atenção deliberada e organização para que os assuntos não corram soltos.`;
-            } else if (relSigno === "trígono" || relSigno === "sextil") {
-                relTxt = `Testemunhando a própria casa por ${relSigno}, facilita acordos e cooperação prática.`;
-            } else {
-                relTxt = `Formando ${relSigno} com a casa que governa, entrega resultados mediante esforço ativo e superação de contrastes.`;
-            }
-
-            const condReg = regTier === "forte"
-                ? `Forte por dignidade (${(regP.dignidades || []).join(", ")}), dispõe de meios plenos para cumprir o que promete.`
-                : regTier === "debil"
-                    ? `Debilitado (${(regP.dignidades || []).join(", ")}), pede paciência e método diante de entraves iniciais.`
-                    : `Em condição moderada (${(regP.dignidades || []).join(", ")}), realiza os seus frutos com constância.`;
-
-            p3 = ` O senhor desta casa é ${regNome}, posicionado na Casa ${regHouse} em ${regP.signo} (casa ${regTipoCasa}): esta ligação une diretamente ${ht.curto} a ${htReg.longo}, mostrando que uma área movimenta e sustenta a outra. ${relTxt} ${condReg}`;
-        }
-
-        // 4. Aspectos ao Regente
-        const aspReg = summarizePlanetAspects(regNome, calculo);
-
-        const angSub = h === 1
-            ? calculo.angulos.asc.formatado
+        // Subtítulo no formato: Signo: Touro (♉︎) em 03°08' • Regente: Vênus (na Casa 10)
+        const grauAngulo = h === 1
+            ? extrairGrau(calculo.angulos.asc?.formatado)
             : h === 4
-                ? calculo.angulos.ic?.formatado || `${signObj.nome} 00°00'`
+                ? extrairGrau(calculo.angulos.ic?.formatado)
                 : h === 7
-                    ? calculo.angulos.dsc?.formatado || `${signObj.nome} 00°00'`
+                    ? extrairGrau(calculo.angulos.dsc?.formatado)
                     : h === 10
-                        ? calculo.angulos.mc.formatado
-                        : `${signObj.nome} 00°00'`;
+                        ? extrairGrau(calculo.angulos.mc?.formatado)
+                        : "";
+
+        const subtitulo = `Signo: ${signObj.nome} (${glyph})${grauAngulo ? ` em ${grauAngulo}` : ""} • Regente: ${regNome} (na Casa ${regHouse})`;
+
+        // Parágrafo 1: Significado da Casa + Significado do Signo + Relação entre os dois
+        const p1 = `${HOUSE_EXPANDED_DESC[h]} ${signDesc} Na <strong>Casa ${h}</strong>, a presença de <strong>${signObj.nome}</strong> mostra que você conduz os assuntos ligados a <strong>${ht.curto}</strong> com ${sp.qualidade}, moldando a forma prática como esta área se desenvolve na sua vida.`;
+
+        // Parágrafo 2: Planeta regente, seu significado no mapa, posição e ligação (+ ocupantes se houver)
+        let regPosTxt = "";
+        if (regHouse === h) {
+            regPosTxt = `Neste mapa, <strong>${regNome}</strong> encontra-se na própria <strong>Casa ${h}</strong> em <strong>${regSign}</strong>. Essa posição confere autonomia direta a este setor, indicando que os assuntos de <strong>${ht.curto}</strong> sustentam-se pela sua própria iniciativa e respondem de modo imediato às suas escolhas.`;
+        } else {
+            const destaqueLocal = regTipoCasa === "angular"
+                ? "Por ocupar uma casa de grande destaque, essa ligação ganha protagonismo e impacto visível."
+                : regTipoCasa === "sucedente"
+                    ? "Por ocupar uma casa voltada à estabilidade, os frutos dessa ligação constroem-se de forma contínua e consistente."
+                    : "Por ocupar uma casa mais reservada e voltada ao preparo, essa ligação rende melhor quando conduzida com atenção deliberada.";
+
+            regPosTxt = `Neste mapa, <strong>${regNome}</strong> posiciona-se em <strong>${regSign}</strong> na <strong>Casa ${regHouse}</strong>. Essa posição liga diretamente <strong>${ht.curto}</strong> aos temas de <strong>${htReg.longo}</strong>, fazendo com que a condução deste setor passe por ${spReg.qualidade}. ${destaqueLocal}`;
+        }
+
+        const ocupTxt = ocupantes.length
+            ? ` Além do regente, a presença física de <strong>${ocupantes.map((op) => op.nome).join(" e ")}</strong> nesta casa reforça a atenção voltada para este setor, trazendo ${ocupantes.map((op) => PLANET_MATRIX[op.nome]?.resumoFoco || "foco prático").join(" e ")} para o cotidiano.`
+            : "";
+
+        const p2 = `O planeta regente desta casa é <strong>${regNome}</strong>. No mapa natal, ${PLANET_RULER_MEANING[regNome]}. ${regPosTxt}${ocupTxt}`;
 
         todasCasas.push({
             numero: h,
             titulo: ht.titulo,
             classificacao: ht.classif,
-            subtitulo: `Signo: ${signObj.nome} (${sp.elem}, ${sp.mod}) · Referência: ${angSub} · Regente: ${regNome} (Casa ${regHouse})`,
-            leitura: `${p1}${p2}${p3}${aspReg}`.trim()
+            subtitulo,
+            leitura: `<p>${p1}</p><p style="margin-top:10px;">${p2}</p>`
         });
     }
 
@@ -1003,16 +991,34 @@ function applyNatalEditorialReform(calculo, mapa, refDate = new Date()) {
     // Capítulo 2: Ascendente (texto completo no estilo clássico)
     calculo.ascendenteTextoFluido = buildAscendantProse(calculo, isFem);
 
-    // Capítulo 1 (tabela Ângulos-Chave): apenas 1 frase curta e objetiva
-    if (calculo.angulosTextos?.[0]) {
-        const ascSign = calculo.angulos.asc.signo;
-        const spAsc = SIGN_PROSE[ascSign] || SIGN_PROSE.Áries;
-        calculo.angulosTextos[0].texto = `Sobe em ${ascSign} (${spAsc.elem}, ${spAsc.mod}): constituição física, postura exterior e rumo geral da vida (${spAsc.qualidade}).`;
-    }
+    const PLANET_GLYPHS_PROSE = {
+        Sol: "☉︎", Lua: "☽︎", Mercúrio: "☿︎", Vênus: "♀︎",
+        Marte: "♂︎", Júpiter: "♃︎", Saturno: "♄︎"
+    };
 
-    // Capítulos 2, 3 e 4: 7 Planetas Clássicos
+    const fmtDegMin = (lon) => {
+        const n = norm360(lon) % 30;
+        const d = Math.floor(n);
+        const m = Math.floor((n - d) * 60);
+        return `${String(d).padStart(2, "0")}°${String(m).padStart(2, "0")}'`;
+    };
+
+    // Cabeçalho do Ascendente
+    const ascIdx = Math.floor(norm360(calculo.angulos.asc.lon) / 30);
+    const ascSignObj = SIGNS[ascIdx];
+    calculo.ascendenteTitulo = `Ascendente em ${ascSignObj.nome} ${SIGN_GLYPHS_PROSE[ascIdx]} ${fmtDegMin(calculo.angulos.asc.lon)}`;
+    calculo.ascendenteSubtitulo = `Regente: ${ascSignObj.regente}`;
+
+    // Capítulos 2, 3 e 4: 7 Planetas Clássicos + Cabeçalhos padronizados
     for (const p of Object.values(calculo.planetas || {})) {
-        const { textoSigno, textoCasa } = buildPlanetSignAndHouseProse(p, calculo);
+        const { textoSigno, textoCasa } = buildPlanetSignAndHouseProse(p);
+        const sIdx = Math.floor(norm360(p.lon) / 30);
+        const sObj = SIGNS[sIdx];
+        const pGlyph = PLANET_GLYPHS_PROSE[p.nome] || "";
+        const sGlyph = SIGN_GLYPHS_PROSE[sIdx] || "";
+
+        p.tituloCabecalho = `${p.nome} ${pGlyph} em ${sObj.nome} ${sGlyph} ${fmtDegMin(p.lon)} · Casa ${p.house}`;
+        p.subtituloCabecalho = `Regente: ${sObj.regente}`;
         p.textoSigno = textoSigno;
         p.textoCasa = textoCasa;
     }
