@@ -472,7 +472,7 @@ function buildTwelveHousesProse(calculo) {
                         ? extrairGrau(calculo.angulos.mc?.formatado)
                         : "";
 
-        const subtitulo = `Signo: ${signObj.nome} (${glyph})${grauAngulo ? ` em ${grauAngulo}` : ""} • Regente: ${regNome} (na Casa ${regHouse})`;
+        const subtitulo = `Signo: ${signObj.nome} (${glyph})${grauAngulo ? ` em ${grauAngulo}` : ""} • Regente: ${regNome} (na Casa ${regHouse}) • ${ht.classif}`;
 
         const p1 = `${HOUSE_EXPANDED_DESC[h]} ${signDesc} Na <strong>Casa ${h}</strong>, a presença de <strong>${signObj.nome}</strong> mostra que você conduz os assuntos ligados a <strong>${ht.curto}</strong> com ${sp.qualidade}, moldando a forma prática como esta área se desenvolve na sua vida.`;
 
@@ -734,11 +734,79 @@ function computePlanetaryContrasts(calculo) {
     });
 }
 
+/* Dicionários interpretativos para o Capítulo 7 */
+const PARTNER_SIGN_PROFILE = {
+    Áries: "uma pessoa direta, corajosa, independente e de iniciativa pronta, que valoriza franqueza e não aprecia rodeios",
+    Touro: "uma pessoa leal, constante, afetuosa e pé no chão, que valoriza estabilidade, conforto e compromissos duradouros",
+    Gêmeos: "uma pessoa comunicativa, inteligente, curiosa e versátil, com quem a conversa flui facilmente e mantém o interesse sempre vivo",
+    Câncer: "uma pessoa protetora, sensível, dedicada ao lar e de memória afetiva profunda, que constrói vínculos baseados em cuidado e confiança",
+    Leão: "uma pessoa calorosa, generosa, leal e de presença marcante, que preza admiração mútua, honra e franqueza de coração",
+    Virgem: "uma pessoa atenta, criteriosa, prestativa e organizada, que demonstra afeto por meio de cuidado concreto, método e apoio prático",
+    Libra: "uma pessoa elegante, diplomática, justa e de trato agradável, que busca harmonia, diálogo equilibrado e parceria verdadeira",
+    Escorpião: "uma pessoa observadora, reservada, protetora e emocionalmente intensa, que preza intimidade verdadeira e confiança sem meias medidas",
+    Sagitário: "uma pessoa franca, otimista, generosa e de mente aberta, que amplia horizontes e valoriza liberdade com lealdade",
+    Capricórnio: "uma pessoa madura, responsável, reservada e confiável, que demonstra amor por meio de constância, seriedade e construção de futuro",
+    Aquário: "uma pessoa independente, lúcida, original e leal aos próprios princípios, com quem o vínculo nasce da afinidade mental e do respeito à liberdade",
+    Peixes: "uma pessoa empática, acolhedora, sensível e conciliadora, que oferece ternura, compreensão silenciosa e sintonia profunda"
+};
+
+const PARTNER_HOUSE_STRENGTHENING = {
+    1: "a convivência próxima, o alinhamento de identidade e a presença mútua na vida cotidiana",
+    2: "a construção de segurança financeira, a administração conjunta de recursos e o apoio material recíproco",
+    3: "o diálogo constante, os estudos em comum, a troca intelectual e a cumplicidade no dia a dia",
+    4: "a edificação do lar, o acolhimento familiar, a conquista de patrimônio imóvel e o desejo de criar raízes sólidas",
+    5: "a alegria compartilhada, a criatividade, o romance vivo e a construção de uma vida afetiva calorosa",
+    6: "o apoio mútuo na rotina diária, a organização prática, o cuidado com a saúde e a divisão equilibrada de tarefas",
+    7: "a parceria direta, a lealdade nos acordos, o convívio social harmonioso e o compromisso declarado",
+    8: "a profundidade emocional, a confiança em decisões financeiras compartilhadas e a capacidade de atravessar transformações juntos",
+    9: "a afinidade de valores, os estudos superiores, as viagens, a fé e a expansão conjunta de horizontes",
+    10: "a carreira, o prestígio social, o apoio às ambições profissionais e a construção de realizações públicas em comum",
+    11: "a amizade verdadeira como base do amor, os projetos de futuro em comum e o convívio em círculos de confiança",
+    12: "a vida interior, a cumplicidade reservada, o respeito à privacidade e o apoio silencioso nos momentos de recolhimento"
+};
+
+const PLANET_CONFLICT_STYLE = {
+    Sol: "da franqueza, da generosidade e do respeito à dignidade de ambos",
+    Lua: "do acolhimento, da escuta sensível e do cuidado com o ambiente doméstico",
+    Mercúrio: "do diálogo claro, da negociação inteligente e da disposição para ouvir argumentos",
+    Vênus: "da diplomacia, da concórdia, da ternura e do afeto sincero",
+    Marte: "da sinceridade direta, da coragem para resolver pendências sem rancor e da proteção mútua",
+    Júpiter: "da boa fé, da tolerância, da justiça e da visão ampla sobre o futuro do casal",
+    Saturno: "da paciência, da responsabilidade, do cumprimento da palavra e da maturidade ao longo do tempo"
+};
+
+const VOCATION_DOMAINS = {
+    Sol: "liderança institucional, coordenação de equipes, representação pública, direção criativa e cargos de autoridade e confiança",
+    Lua: "atendimento e trato com o público, logística, administração cotidiana, cuidados, mediação social e gestão de fluxos e recursos",
+    Mercúrio: "análise de dados, sistemas e tecnologia, administração, escrita técnica, ensino, contabilidade, pesquisa, comércio especializado e mediação de informações",
+    Vênus: "artes, diplomacia, estética, relações públicas, arquitetura de ambientes, conciliação, cultura e comércio de alto valor",
+    Marte: "execução estratégica, engenharia, liderança em cenários exigentes, segurança, esportes, cirurgia e resolução direta de crises",
+    Júpiter: "direito, magistratura, ensino superior, gestão pública, consultoria financeira ou institucional, administração de grandes recursos e cargos de conselho",
+    Saturno: "planejamento estrutural, gestão de longo prazo, auditoria, administração patrimonial, engenharia de base, pesquisa aprofundada e funções de rigor técnico"
+};
+
+const ROOTS_SIGN_TONE = {
+    Áries: "franqueza, iniciativa e busca precoce por independência",
+    Touro: "apego à estabilidade, valorização do patrimônio e busca por um lar pacífico e seguro",
+    Gêmeos: "diálogo, curiosidade, movimentação e circulação constante de ideias em família",
+    Câncer: "memória afetiva longa, proteção mútua e forte vínculo emocional com a origem",
+    Leão: "orgulho familiar, lealdade, senso de honra e presença marcante das figuras de autoridade",
+    Virgem: "senso de dever, organização prática, cuidado detalhista e aprendizado pelo serviço",
+    Libra: "busca por harmonia, boas maneiras, conciliação e equilíbrio nas relações domésticas",
+    Escorpião: "intensidade emocional, reserva, lealdade profunda e vivências familiares transformadoras",
+    Sagitário: "visão ampla, apreço pela cultura ou pela fé e desejo de expandir horizontes além da origem",
+    Capricórnio: "seriedade, responsabilidades precoces, disciplina e construção paciente de alicerces duradouros",
+    Aquário: "independência emocional, originalidade na forma de viver em família e respeito ao espaço individual",
+    Peixes: "empatia, sensibilidade silenciosa, conciliação e profunda memória simbólica da linhagem"
+};
+
 /* ==========================================================================
-   6B. CAPÍTULO 7 — RELACIONAMENTOS, CARREIRA E RAÍZES (REFORMA ROBUSTA)
+   6B. CAPÍTULO 7 — RELACIONAMENTOS, CARREIRA E RAÍZES (DISSERTATIVO)
    ========================================================================== */
-function enrichChapter7Prose(calculo) {
-    const seita = calculo.seita || "Diurna";
+function enrichChapter7Prose(calculo, mapa) {
+    const isFem = mapa?.sexo === "feminino";
+    const isMasc = mapa?.sexo === "masculino";
+
     const ascSign = calculo.angulos.asc.signo;
     const dscSign = calculo.angulos.dsc.signo;
     const mcSign = calculo.angulos.mc.signo;
@@ -759,67 +827,113 @@ function enrichChapter7Prose(calculo) {
     const merc = calculo.planetas.Mercúrio;
     const lua = calculo.planetas.Lua;
     const sol = calculo.planetas.Sol;
-    const sat = calculo.planetas.Saturno;
+    const marte = calculo.planetas.Marte;
     const almNome = calculo.almuten?.vencedor || regMcNome;
 
+    const spRegDsc = SIGN_PROSE[regDsc.signo] || SIGN_PROSE.Áries;
+    const spVen = SIGN_PROSE[venus.signo] || SIGN_PROSE.Áries;
+    const spRegMc = SIGN_PROSE[regMc.signo] || SIGN_PROSE.Áries;
+
     const loteCasamento = (calculo.partes || []).find((pt) => pt.nome.toLowerCase().includes("casamento"));
+    const loteEros = (calculo.partes || []).find((pt) => pt.nome.toLowerCase().includes("eros"));
     const loteEspirito = (calculo.partes || []).find((pt) => pt.nome.toLowerCase().includes("espírito"));
 
     if (calculo.chapterIntros) {
-        calculo.chapterIntros.cap7 = "Três pilares sustentam a vida prática do nativo: a qualidade das parcerias e do casamento, a vocação profissional e o crédito público, e a firmeza das raízes familiares e do lar. A leitura a seguir reúne os ângulos correspondentes, os seus regentes e os significadores naturais de cada assunto.";
+        calculo.chapterIntros.cap7 = "Três grandes pilares estruturam a vida prática: a qualidade das parcerias e do casamento, a vocação profissional e o crédito público, e a solidez das raízes familiares. As leituras a seguir traduzem os testemunhos da carta em dinâmicas concretas de convivência, ofício e amadurecimento.";
     }
 
-    // 1. Relacionamentos e Parcerias (Casa 7)
+    /* ------------------------------------------------------------------------
+       1. RELACIONAMENTOS E PARCERIAS
+       ------------------------------------------------------------------------ */
+    const erosTxt = loteEros ? ` e o Lote de Eros em ${loteEros.signo} na Casa ${loteEros.house}` : "";
+    const casTxt = loteCasamento ? `, com o Lote do Casamento em ${loteCasamento.signo} na Casa ${loteCasamento.house}` : "";
+
+    const relIntro = `Para compreender o casamento e as parcerias duradouras, observamos a Sétima Casa, o seu regente, Vênus e os Lotes ligados à união. Com ${ascSign} no Ascendente, a Sétima Casa abre-se em ${dscSign}, regida por ${regDscNome} na Casa ${regDsc.house} em ${regDsc.signo}. Na prática, você tende a valorizar na parceria ${spDsc.qualidade}, construindo a união em torno de ${HOUSE_THEMES[regDsc.house].longo}. Com Vênus em ${venus.signo} na Casa ${venus.house}${erosTxt}${casTxt}, a harmonia afetiva pede ${spVen.qualidade}, respeito mútuo e propósitos claros em comum.`;
+
+    // Bloco Perfil e Características da Parceria Amorosa
     const ocup7 = Object.values(calculo.planetas || {}).filter((p) => p.house === 7);
-    const ocup7Txt = ocup7.length
-        ? ` A presença corpórea de ${ocup7.map((p) => p.nome).join(" e ")} na Sétima Casa dá peso direto às parcerias e torna o convívio a dois um palco decisivo de amadurecimento.`
+    const ocup7Perfil = ocup7.length
+        ? ` A presença de ${ocup7.map((p) => p.nome).join(" e ")} na Sétima Casa acentua ainda mais a importância do vínculo, trazendo ${ocup7.map((p) => PLANET_MATRIX[p.nome]?.resumoFoco || "presença forte").join(" e ")} para a convivência.`
         : "";
 
-    const posReg7 = regDsc.house === 7
-        ? `${regDscNome} encontra-se domiciliado na própria Casa 7 em ${regDsc.signo}, o que confere autonomia e clareza na escolha do cônjuge e dos sócios.`
-        : `${regDscNome} posiciona-se na Casa ${regDsc.house} em ${regDsc.signo}, ligando diretamente o casamento e as parcerias aos temas de ${HOUSE_THEMES[regDsc.house].longo}.`;
+    const perfilBase = `No seu mapa, os testemunhos revelam uma parceria marcada por ${spDsc.qualidade}. Com a Casa 7 em ${dscSign}, você tende a atrair ${PARTNER_SIGN_PROFILE[dscSign]}. O regente da casa é ${regDscNome} em ${regDsc.signo}, o que acrescenta ao perfil da pessoa ${spRegDsc.qualidade}, além de presença marcante.${ocup7Perfil} A posição na Casa ${regDsc.house} direciona o fortalecimento do vínculo para ${PARTNER_HOUSE_STRENGTHENING[regDsc.house]}.`;
 
-    const loteCasTxt = loteCasamento
-        ? ` O Lote do Casamento cai em ${loteCasamento.signo} na Casa ${loteCasamento.house}, reforçando que os vínculos duradouros ganham firmeza por meio de ${HOUSE_THEMES[loteCasamento.house].curto}.`
+    let perfilSexo = "";
+    if (isFem) {
+        const comp = getAspectBetweenSigns(sol.signIndex, marte.signIndex);
+        const relSM = ["trígono", "sextil", "conjunção"].includes(comp)
+            ? "Operando em harmonia, Sol e Marte mostram que a admiração pelo caráter e a atração cotidiana caminham na mesma direção."
+            : "Operando em signos distintos, Sol e Marte mostram que o encanto inicial e a convivência prática ganham solidez à medida que o casal alinha valores e rotina.";
+        perfilSexo = `Na leitura feminina, o Sol indica o caráter e a solidez admirados na parceria, enquanto Marte descreve a atração, a iniciativa e o temperamento na convivência. O Sol em ${sol.signo} na Casa ${sol.house} mostra admiração por ${PARTNER_SIGN_PROFILE[sol.signo]}. Já Marte em ${marte.signo} na Casa ${marte.house} revela atração por ${PARTNER_SIGN_PROFILE[marte.signo]}. ${relSM}`;
+    } else if (isMasc) {
+        const comp = getAspectBetweenSigns(venus.signIndex, lua.signIndex);
+        const relVL = ["trígono", "sextil", "conjunção"].includes(comp)
+            ? "Em diálogo harmonioso, Vênus e Lua indicam que o encanto inicial e o acolhimento da convivência tendem a se complementar com naturalidade."
+            : "Atuando em registros distintos, Vênus e Lua mostram que a sintonia duradoura se firma quando você equilibra a admiração estética ou intelectual com o cuidado afetivo do dia a dia.";
+        perfilSexo = `Na leitura masculina, Vênus descreve o encanto, o estilo admirado e a forma de amar, enquanto a Lua revela o acolhimento, o vínculo doméstico e o ritmo da convivência íntima. Vênus em ${venus.signo} na Casa ${venus.house} mostra atração por ${PARTNER_SIGN_PROFILE[venus.signo]}. Já a Lua em ${lua.signo} na Casa ${lua.house} revela que a serenidade no cotidiano floresce ao lado de ${PARTNER_SIGN_PROFILE[lua.signo]}. ${relVL}`;
+    } else {
+        perfilSexo = `Vênus em ${venus.signo} na Casa ${venus.house} descreve o encanto e o modo de demonstrar afeto, inclinados para ${PARTNER_SIGN_PROFILE[venus.signo]}, enquanto a Lua em ${lua.signo} na Casa ${lua.house} mostra que o conforto da convivência diária nasce ao lado de ${PARTNER_SIGN_PROFILE[lua.signo]}.`;
+    }
+
+    let blocoLoteCas = "";
+    if (loteCasamento) {
+        const regLote = loteCasamento.regente || SIGNS.find((s) => s.nome === loteCasamento.signo)?.regente || "Vênus";
+        const regLoteCasa = loteCasamento.regenteCasa || calculo.planetas[regLote]?.house || 1;
+        const regLoteSign = calculo.planetas[regLote]?.signo || loteCasamento.signo;
+        blocoLoteCas = ` O Lote do Casamento cai na Casa ${loteCasamento.house} em ${loteCasamento.signo}, sob o comando de ${regLote} na Casa ${regLoteCasa} em ${regLoteSign}. Isso indica que o fortalecimento do vínculo tende a ocorrer por meio de ${PARTNER_HOUSE_STRENGTHENING[loteCasamento.house]}. Sob a regência de ${regLote}, eventuais diferenças de temperamento tendem a ser superadas por meio ${PLANET_CONFLICT_STYLE[regLote]}, integrando a união aos assuntos de ${HOUSE_THEMES[regLoteCasa].curto}.`;
+    }
+
+    const relacionamentos = `<p style="margin-top:6px;">${relIntro}</p><p style="margin-top:10px;"><strong>Perfil e Características da Parceria Amorosa:</strong> ${perfilBase}</p><p style="margin-top:8px;">${perfilSexo}${blocoLoteCas}</p>`;
+
+    const retroNota = regDsc.retrograde
+        ? " Como o regente da parceria está retrógrado, o amadurecimento afetivo pede calma, revisão de expectativas e tempo para construir confiança sólida antes de firmar compromissos definitivos."
         : "";
 
-    const relacionamentos = `O casamento, as sociedades comerciais e as alianças duradouras julgam-se pela Sétima Casa, pelo seu regente, pela condição de Vênus e pelo Lote do Casamento. Tendo ${ascSign} no Ascendente, a Sétima Casa abre-se em ${dscSign}, indicando que você valoriza no cônjuge e nos sócios ${spDsc.qualidade}. O senhor desta casa é ${regDscNome}: ${posReg7} Na raiz natal, ${regDscNome} ${describeNatalPlanetCondition(regDsc, seita)}.${ocup7Txt}`;
+    const relacionamentosGuia = `<strong>Potencial, Desafio e Propósito na Parceria:</strong> Com a Sétima Casa em ${dscSign} e o seu regente ${regDscNome} na Casa ${regDsc.house}, o vínculo amoroso traz como potencial encontros que ampliam horizontes e constroem base concreta em torno de ${HOUSE_THEMES[regDsc.house].longo}. O desafio central está em equilibrar o desejo de proximidade com critério, transparência e clareza de limites.${retroNota} Na prática, o propósito da união cumpre-se quando você escolhe alguém com quem possa somar projetos reais, unindo afeto, lealdade e construção mútua.`;
 
-    const spVen = SIGN_PROSE[venus.signo] || SIGN_PROSE.Áries;
-    const relacionamentosGuia = `Como significadora natural do afeto e da concórdia, Vênus situa-se em ${venus.signo} na Casa ${venus.house}, voltando o coração para ${HOUSE_THEMES[venus.house].curto} com ${spVen.qualidade}, enquanto a Lua em ${lua.signo} na Casa ${lua.house} mostra o que traz acolhimento cotidiano.${loteCasTxt} Na vida prática, a harmonia das uniões prospera quando há respeito mútuo, lealdade nos acordos e diálogo franco, evitando vínculos construídos sobre pressa ou desconfiança.`;
+    /* ------------------------------------------------------------------------
+       2. MENTALIDADE, VOCAÇÃO E CARREIRA
+       ------------------------------------------------------------------------ */
+    const espCarreiraTxt = loteEspirito ? `, com o Lote do Espírito em ${loteEspirito.signo} na Casa ${loteEspirito.house}` : "";
+    const carIntro = `A vocação e a projeção profissional revelam-se pelo Meio do Céu, pelo seu regente, por Mercúrio e pelo Almuten da figura. Aqui a Décima Casa está em ${mcSign}, governada por ${regMcNome} na Casa ${regMc.house} em ${regMc.signo}${espCarreiraTxt} e sob o comando geral de ${almNome}. Isso indica que você conquista reconhecimento e estabilidade ao atuar em áreas que combinem ${spMc.qualidade} com ${HOUSE_THEMES[regMc.house].longo}, apoiando-se na clareza intelectual de Mercúrio em ${merc.signo} na Casa ${merc.house} para organizar e aperfeiçoar o seu ofício.`;
 
-    // 2. Mentalidade, Vocação e Carreira (Casa 10)
     const ocup10 = Object.values(calculo.planetas || {}).filter((p) => p.house === 10);
-    const ocup10Txt = ocup10.length
-        ? ` Ocupam fisicamente a Décima Casa ${ocup10.map((p) => `${p.nome} em ${p.signo}`).join(" e ")}, trazendo visibilidade direta ao ofício e marcando a reputação profissional com a natureza desses astros.`
+    const ocup10Car = ocup10.length
+        ? ` A presença direta de ${ocup10.map((p) => `${p.nome} em ${p.signo}`).join(" e ")} na Décima Casa reforça a visibilidade da carreira e imprime a marca desses astros na sua reputação pública.`
         : "";
 
-    const posReg10 = regMc.house === 10
-        ? `${regMcNome} reside na própria Décima Casa em ${regMc.signo}, sinal clássico de autonomia profissional e capacidade de construir autoridade pelo próprio mérito.`
-        : `${regMcNome} encontra-se na Casa ${regMc.house} em ${regMc.signo}, vinculando o sucesso profissional aos assuntos de ${HOUSE_THEMES[regMc.house].longo}.`;
+    const mesmaForca = regMcNome === almNome;
+    const aliancaVocacao = mesmaForca
+        ? `No seu mapa, ${regMcNome} reúne o governo da profissão e o comando geral da carta, concentrando forte aptidão para ${VOCATION_DOMAINS[regMcNome]}.`
+        : `No seu mapa, a aliança entre ${regMcNome}, voltado para ${VOCATION_DOMAINS[regMcNome]}, e ${almNome}, voltado para ${VOCATION_DOMAINS[almNome]}, aponta forte aptidão para unir essas duas frentes em uma atuação versátil e respeitada.`;
 
-    const mercTxt = merc.nome === regMcNome
-        ? `Sendo Mercúrio também o astro do engenho, da escrita e dos cálculos, a sua força intelectual atua diretamente no comando da vocação.`
-        : `Em paralelo, Mercúrio em ${merc.signo} na Casa ${merc.house} orienta o estilo intelectual para ${HOUSE_THEMES[merc.house].curto}, fornecendo o método, a fala e a organização técnica necessários ao trabalho.`;
+    const autonomiaCar = regMc.house === 10
+        ? `Como o regente da profissão está instalado na própria Casa 10 em ${regMc.signo}, você possui autonomia natural para construir reputação pelo próprio mérito, destacando-se onde há espaço para exercer ${spMc.qualidade}.`
+        : `Como ${regMcNome} atua a partir da Casa ${regMc.house} em ${regMc.signo}, o crescimento profissional ganha impulso quando você aplica ${spRegMc.qualidade} aos temas de ${HOUSE_THEMES[regMc.house].curto}, transformando a sua perícia técnica em autoridade reconhecida.`;
 
-    const espTxt = loteEspirito
-        ? ` O Lote do Espírito na Casa ${loteEspirito.house} em ${loteEspirito.signo} confirma que o propósito público se realiza ao unir o ofício a ${HOUSE_THEMES[loteEspirito.house].curto}.`
-        : "";
+    const mentalidadeTxt = merc.nome === regMcNome
+        ? `A mente prática e o ofício caminham juntos, fazendo da comunicação precisa, do estudo e da capacidade de estruturar sistemas o principal diferencial do seu trabalho.`
+        : `No plano mental, Mercúrio em ${merc.signo} na Casa ${merc.house} mostra que o seu raciocínio rende melhor quando ligado a ${HOUSE_THEMES[merc.house].curto}, sustentando decisões ponderadas e comunicação clara no ambiente profissional.`;
 
-    const carreira = `O ofício, a honra pública e a projeção profissional examinam-se pelo Meio do Céu, pelo seu regente, pelos planetas na Décima Casa, por Mercúrio e pelo Almuten da figura. Aqui a Décima Casa culmina em ${mcSign}, pedindo uma atuação profissional guiada por ${spMc.qualidade}. O senhor desta casa é ${regMcNome}: ${posReg10} Na raiz natal, ${regMcNome} ${describeNatalPlanetCondition(regMc, seita)}.${ocup10Txt} ${mercTxt} Somando o comando geral do Almuten ${almNome}, o mapa aponta aptidão para ${PLANET_VOCATION_TONE[regMcNome] || "atividades técnicas e de liderança"}, alcançando bom nome e sustento sólido pela constância.${espTxt}`;
+    const carreira = `<p style="margin-top:6px;">${carIntro}</p><p style="margin-top:10px;"><strong>Vocação e Natureza do Ofício:</strong> ${aliancaVocacao} ${autonomiaCar}${ocup10Car} ${mentalidadeTxt}</p>`;
 
-    // 3. Questões Familiares e Raízes (Casa 4)
+    /* ------------------------------------------------------------------------
+       3. QUESTÕES FAMILIARES E RAÍZES
+       ------------------------------------------------------------------------ */
     const ocup4 = Object.values(calculo.planetas || {}).filter((p) => p.house === 4);
-    const ocup4Txt = ocup4.length
-        ? ` A presença de ${ocup4.map((p) => `${p.nome} em ${p.signo}`).join(" e ")} na Quarta Casa imprime marca forte na dinâmica do lar e nos assuntos patrimoniais.`
-        : "";
+    const ocup4Raizes = ocup4.length
+        ? ` A presença de ${ocup4.map((p) => `${p.nome} em ${p.signo}`).join(" e ")} na Quarta Casa torna o ambiente doméstico e a história familiar elementos muito ativos na formação do seu caráter e na construção do seu patrimônio.`
+        : ` Sem planetas dentro da Quarta Casa, a dinâmica do lar e das raízes familiares reflete principalmente a serenidade ou os desafios vividos por ${regIcNome} na Casa ${regIc.house}.`;
 
-    const posReg4 = regIc.house === 4
-        ? `${regIcNome} habita a própria Quarta Casa em ${regIc.signo}, indicando forte apego às raízes e capacidade de estruturar o próprio lar com firmeza.`
-        : `${regIcNome} posiciona-se na Casa ${regIc.house} em ${regIc.signo}, ligando a história familiar e os bens imóveis aos temas de ${HOUSE_THEMES[regIc.house].longo}.`;
+    const raizIntro = `A Quarta Casa revela o clima do lar, os laços com os pais, as raízes de origem e a construção do seu patrimônio imóvel. Com ${icSign} nesta posição, a vida familiar tende a ser conduzida com ${ROOTS_SIGN_TONE[icSign]}. O regente desta casa é ${regIcNome}, situado na Casa ${regIc.house} em ${regIc.signo}, ligando as suas raízes familiares diretamente a ${HOUSE_THEMES[regIc.house].longo}.${ocup4Raizes}`;
 
-    const paiSig = seita === "Diurna" ? sol : sat;
-    const raizes = `As raízes familiares, os pais, o lar e o patrimônio imóvel julgam-se pela Quarta Casa, pelo seu regente e pelos significadores naturais dos pais. Com o Fundo do Céu em ${icSign}, a base privada e a condução da casa apoiam-se em ${spIc.qualidade}. O senhor deste setor é ${regIcNome}: ${posReg4}${ocup4Txt} Pela condição da seita ${seita.toLowerCase()}, a figura paterna reflete-se especialmente em ${paiSig.nome} na Casa ${paiSig.house} em ${paiSig.signo}, enquanto a figura materna e a memória afetiva do lar leem-se na Lua em ${lua.signo} na Casa ${lua.house}. Cultivar clareza nos compromissos domésticos e prudência na conservação de bens imóveis garante serenidade e base firme ao longo da maturidade.`;
+    const integracaoRaiz = regIcNome === almNome
+        ? `Ao amadurecer as lições de ${regIcNome} na Casa ${regIc.house}, que também comanda a estrutura geral da sua carta, você transforma vivências de origem em base firme de autonomia emocional.`
+        : `Ao integrar as lições de ${regIcNome} na Casa ${regIc.house} com os talentos do seu regente geral ${almNome}, você conquista autonomia emocional para preservar o que há de sólido nas suas raízes e renovar o que precisa de leveza.`;
+
+    const raizProfunda = `As marcas da história familiar, expressas pela Quarta Casa em ${icSign}, moldam a forma como você busca segurança emocional hoje e como conduz o seu próprio lar na vida adulta. Mesmo quando houve exigências, distâncias ou responsabilidades precoces ligadas aos pais e à origem, o seu mapa mostra que o passado não é uma prisão, mas um alicerce de experiência. ${integracaoRaiz} Cultivar serenidade no convívio doméstico e prudência na conservação de bens imóveis garante estabilidade duradoura ao longo dos anos.`;
+
+    const raizes = `<p style="margin-top:6px;">${raizIntro}</p><p style="margin-top:10px;"><strong>Raízes, Memórias do Passado e Amadurecimento Pessoal:</strong> ${raizProfunda}</p>`;
 
     calculo.capitulo7 = {
         ...(calculo.capitulo7 || {}),
@@ -1337,7 +1451,7 @@ function applyNatalEditorialReform(calculo, mapa, refDate = new Date()) {
     calculo.contrastesNatureza = computePlanetaryContrasts(calculo);
 
     // Capítulo 7: Relacionamentos, Carreira e Raízes
-    enrichChapter7Prose(calculo);
+    enrichChapter7Prose(calculo, mapa);
 
     // Capítulo 9: Duodécimas Partes
     calculo.duodecimasPuras = buildDuodecimasPure(calculo);
