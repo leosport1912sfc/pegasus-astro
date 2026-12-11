@@ -1,5 +1,6 @@
-const { calculateChartPositions } = require("../ephemeris");
-const { analyzeTraditionalChart, SIGNS } = require("../traditional");
+const Astronomy = require("astronomy-engine");
+const { calculateChartPositions, calcAngles } = require("../ephemeris");
+const { analyzeTraditionalChart, SIGNS, isAboveHorizon } = require("../traditional");
 const { fmtLocalHHMM } = require("../today");
 const { EVENT_CATEGORIES } = require("./constants");
 const { getEventosRetificacao, saveEventosRetificacao } = require("./storage");
@@ -7,6 +8,8 @@ const {
     fmtLocalHHMMSS,
     getBaseBirthDate,
     getLocalDayBoundsUtc,
+    getEgyptianTermLord,
+    getChaldeanFaceLord,
     buildDayPlanetInterpolator
 } = require("./helpers");
 const {
@@ -32,6 +35,21 @@ const DEFAULT_WEIGHTS = {
     horaPlanetaria: 1.0
 };
 
+const SIGN_PHYS_SHORT = {
+    Áries: "corpo enxuto e firme, ombros largos, rosto alongado, olhar direto e passo decidido",
+    Touro: "estatura mediana, corpo forte e bem composto, pescoço firme, rosto largo e modos constantes",
+    Gêmeos: "estatura esguia e ágil, membros alongados, rosto oval, olhar curioso e fala viva",
+    Câncer: "estatura baixa a mediana, rosto arredondado, feições suaves, pele clara e postura discreta",
+    Leão: "porte ereto e acima da média, ombros amplos, rosto largo, olhar seguro e voz grave",
+    Virgem: "estatura mediana e bem proporcionada, corpo enxuto, rosto oval e expressão atenta",
+    Libra: "porte harmonioso e elegante, rosto oval ou redondo equilibrado e maneiras afáveis",
+    Escorpião: "corpo compacto, resistente e firme, rosto quadrado ou largo e olhar penetrante",
+    Sagitário: "estatura alta e bem formada, rosto alongado, testa ampla e porte franco",
+    Capricórnio: "estatura baixa a mediana, corpo seco e ossudo, rosto fino e postura sóbria",
+    Aquário: "estatura mediana, corpo firme e bem composto, rosto alongado e trato urbano",
+    Peixes: "estatura baixa a mediana, compleição macia, rosto cheio e olhos grandes e expressivos"
+};
+
 function normalizeWeights(raw = {}) {
     const out = { ...DEFAULT_WEIGHTS };
     for (const k of Object.keys(DEFAULT_WEIGHTS)) {
@@ -40,6 +58,134 @@ function normalizeWeights(raw = {}) {
         }
     }
     return out;
+}
+
+/* Mapeia as fronteiras críticas na janela: troca de Signo, Termo Egípcio, Face Caldeia e Seita */
+function buildSensitivityBoundaries(mapa, windowStartMs, windowEndMs, planetsAt, offsetMin) {
+    const fronteiras = [];
+    const stepMs = (windowEndMs - windowStartMs) > 6 * 3600000 ? 4 * 60000 : 60000;
+
+    const stateAt = (ms) => {
+        const ang = calcAngles(Astronomy.MakeTime(new Date(ms)), mapa.latitude, mapa.longitude);
+        const planets = planetsAt(ms);
+        const sIdx = Math.floor(ang.asc / 30);
+        return {
+            signo: SIGNS[sIdx].nome,
+            termo: getEgyptianTermLord(ang.asc),
+            face: getChaldeanFaceLord(ang.asc),
+            seita: isAboveHorizon(planets.Sol, ang.asc) ? "Diurna" : "Noturna"
+        };
+    };
+
+    let prev = stateAt(windowStartMs);
+    for (let ms = windowStartMs + stepMs; ms <= windowEndMs; ms += stepMs) {
+        const cur = stateAt(ms);
+        const hora = fmtLocalHHMM(new Date(ms), offsetMin);
+
+        if (cur.signo !== prev.signo) {
+            fronteiras.push({
+                horario: hora,
+                tipo: "Troca de Signo Ascendente",
+                mudanca: `De ${prev.signo} para ${cur.signo}`,
+                impacto: "Altera todas as doze casas inteiras, o regente da vida, o perfil físico e os anos das Profecções."
+            });
+        }
+        if (cur.seita !== prev.seita) {
+            fronteiras.push({
+                horario: hora,
+                tipo: "Mudança de Seita",
+                mudanca: `De ${prev.seita} para ${cur.seita}`,
+                impacto: "Inverte a sequência da Firdaria, a fórmula dos Lotes Árabes e a hierarquia dos benéficos e maléficos."
+            });
+        }
+        if (cur.termo !== prev.termo && cur.signo === prev.signo) {
+            fronteiras.push({
+                horario: hora,
+                tipo: "Troca de Termo Egípcio",
+                mudanca: `Termo de ${prev.termo} para ${cur.termo} em ${cur.signo}`,
+                impacto: "Modifica o Divisor inicial das Direções Primárias e o peso dos planetas no Almuten."
+            });
+        }
+        if (cur.face !== prev.face && cur.signo === prev.signo) {
+            fronteiras.push({
+                horario: hora,
+                tipo: "Troca de Face Caldeia",
+                mudanca: `Face de ${prev.face} para ${cur.face} em ${cur.signo}`,
+                impacto: "Matiza a fisionomia e o primeiro impulso de apresentação do Ascendente."
+            });
+        }
+
+        prev = cur;
+        if (fronteiras.length >= 24) break;
+    }
+
+    return fronteiras;
+}
+
+/* Constrói justificativa clássica em prosa corrida para um candidato */
+function buildCandidateProse(cand, exactChart, totalEventos) {
+    const ascSign = exactChart.angulos.asc.signo;
+    const regAsc = SIGNS.find((s) => s.nome === ascSign)?.regente || "Sol";
+    const regHouse = exactChart.planetas[regAsc]?.house || 1;
+    const termoAsc = getEgyptianTermLord(exactChart.angulos.asc.lon);
+    const faceAsc = getChaldeanFaceLord(exactChart.angulos.asc.lon);
+    const fisionomia = SIGN_PHYS_SHORT[ascSign] || "porte equilibrado";
+    const sc = cand.scoresPorTecnica || cand.weightedScores || {};
+
+    const pilares = [];
+    if ((sc.direcoesPrimarias || 0) > 0) pilares.push(`Direções Primárias com ${sc.direcoesPrimarias} pontos`);
+    if ((sc.profeccoes || 0) > 0) pilares.push(`Profecções com ${sc.profeccoes} pontos`);
+    if ((sc.revolucaoSolar || 0) > 0) pilares.push(`Revolução Solar com ${sc.revolucaoSolar} pontos`);
+    if ((sc.firdaria || 0) > 0) pilares.push(`Firdaria com ${sc.firdaria} pontos`);
+    if ((sc.liberacaoZodiacal || 0) > 0) pilares.push(`Liberação Zodiacal com ${sc.liberacaoZodiacal} pontos`);
+    if ((sc.animodar || 0) > 0) pilares.push(`Animodar com ${sc.animodar} pontos`);
+    if ((sc.trutina || 0) > 0) pilares.push(`Trutina de Hermes com ${sc.trutina} pontos`);
+
+    const pilarTxt = pilares.length
+        ? `A sustentação deste horário apoia-se em ${pilares.slice(0, 4).join(", ")}.`
+        : "Este horário apoia-se sobretudo na harmonia estrutural da hora planetária e dos ângulos natais.";
+
+    const diffTxt = cand.diffMinutosBase === 0
+        ? "mantém exatamente o horário registrado no mapa"
+        : cand.diffMinutosBase > 0
+            ? `avança ${cand.diffMinutosBase} minutos em relação à hora de referência`
+            : `recua ${Math.abs(cand.diffMinutosBase)} minutos em relação à hora de referência`;
+
+    const evTxt = totalEventos > 0
+        ? ` No confronto com os ${totalEventos} eventos biográficos cadastrados, este minuto mostrou convergência consistente entre as casas ativadas e os fatos vividos.`
+        : " Como ainda não há eventos biográficos cadastrados, o resultado reflete os métodos pré-natais e a radicalidade da hora; incluir de quatro a oito datas marcantes tornará o refino definitivo.";
+
+    return {
+        termoAsc,
+        faceAsc,
+        fisionomia: `Ascendente em ${ascSign}, sob o Termo Egípcio de ${termoAsc} e a Face Caldeia de ${faceAsc}: sugere ${fisionomia}, com o regente ${regAsc} atuando na Casa ${regHouse}.`,
+        justificativa: `O horário de ${cand.horario} ${diffTxt}, colocando ${exactChart.angulos.asc.formatado} no Ascendente e ${exactChart.angulos.mc.formatado} no Meio do Céu, em uma carta ${exactChart.seita.toLowerCase()} governada pelo Almuten ${exactChart.almuten.vencedor}. ${pilarTxt} ${cand.bonatti?.relacao ? `${cand.bonatti.relacao}.` : ""}${evTxt}`
+    };
+}
+
+function buildParecerGeral(mapa, topCandidatos, animodar, trutina, totalEventos, fronteiras) {
+    const lider = topCandidatos[0];
+    if (!lider) {
+        return "Não foi possível consolidar um horário líder na janela escolhida. Amplie o intervalo de busca ou revise os eventos informados.";
+    }
+
+    const p1 = `A análise da natividade de ${mapa.nome} aponta o horário de ${lider.horario} como o ponto de maior convergência dentro da janela pesquisada, reunindo ${lider.scoreTotal} pontos de consistência geral. Nesse instante, sobe ${lider.asc} no Ascendente e culmina ${lider.mc} no Meio do Céu, configurando uma carta ${lider.seita.toLowerCase()} sob o comando do Almuten ${lider.almuten}.`;
+
+    const animPart = animodar?.principal
+        ? `Pelo Animodar da Sizígia Pré-Natal, o grau do regente ${animodar.almutenSizigia.planeta} alinha-se ao ${animodar.principal.ponto} às ${animodar.principal.horario}.`
+        : "O Animodar não encontrou alinhamento exato dentro da margem estreita selecionada.";
+
+    const trutPart = trutina?.principal
+        ? ` Pela Trutina de Hermes, a variante mais próxima indica ${trutina.principal.horario}, no Tipo ${trutina.principal.tipo}, confirmando o vínculo clássico entre o instante da concepção e o nascimento.`
+        : "";
+
+    const p2 = `${animPart}${trutPart} ${fronteiras.length ? `Dentro da janela examinada ocorrem ${fronteiras.length} fronteiras críticas de mudança de signo, termo, face ou seita, detalhadas abaixo para conferência.` : "Dentro desta janela o Ascendente mantém estabilidade de signo e seita."}`;
+
+    const p3 = totalEventos >= 3
+        ? `Com ${totalEventos} marcos biográficos cruzados simultaneamente por Direções Primárias, Profecções, Revolução Solar, Firdaria, Liberação Zodiacal e Trânsitos, recomenda-se confrontar os dois ou três primeiros horários no Comparador Lado a Lado e verificar qual retrato físico melhor espelha o nativo antes de aplicar a hora definitiva.`
+        : `Foram considerados ${totalEventos} evento(s) biográfico(s) nesta rodada. Para transformar esta estimativa em uma retificação definitiva ao minuto, cadastre entre quatro e oito marcos datados de grande impacto, como mudanças de residência, conquistas profissionais, casamentos, cirurgias ou perdas familiares.`;
+
+    return { p1, p2, p3 };
 }
 
 function runRectification(mapa, options = {}) {
@@ -81,10 +227,11 @@ function runRectification(mapa, options = {}) {
     const eventsCtx = precomputeEventsContext(eventos, mapa, baseDate);
     const planetsAt = buildDayPlanetInterpolator(dayStartMs);
 
+    const fronteirasSensibilidade = buildSensitivityBoundaries(mapa, windowStartMs, windowEndMs, planetsAt, offsetMin);
+
     const curva = [];
     const avaliados = new Map();
 
-    // Coleta todos os horários retificados da Trutina (3 meses lunares × Tipos A-D)
     const trutinaCandidatesMs = [];
     for (const mes of (trutina.porMesLunar || [])) {
         for (const v of (mes.variantes || [])) {
@@ -192,7 +339,7 @@ function runRectification(mapa, options = {}) {
             { seitaModo: mapa.seitaModo }
         );
 
-        topCandidatos.push({
+        const candBase = {
             horario: horaStr,
             horarioCurto: fmtLocalHHMM(dt, offsetMin),
             dataIso: dt.toISOString(),
@@ -204,10 +351,14 @@ function runRectification(mapa, options = {}) {
             mc: exactChart.angulos.mc.formatado,
             almuten: exactChart.almuten.vencedor,
             fortuna: exactChart.partes[0]?.formatado || "—",
+            espirito: exactChart.partes[1]?.formatado || "—",
             bonatti: cand.bonatti,
             scoresPorTecnica: cand.weightedScores,
             detalhesEventos: cand.detalhesEventos
-        });
+        };
+
+        const prose = buildCandidateProse(candBase, exactChart, eventos.length);
+        topCandidatos.push({ ...candBase, ...prose });
 
         if (topCandidatos.length >= 8) break;
     }
@@ -226,6 +377,7 @@ function runRectification(mapa, options = {}) {
         }
     }
     const rankingSignos = [...porSignoMap.values()].sort((a, b) => b.melhorScore - a.melhorScore);
+    const parecerGeral = buildParecerGeral(mapa, topCandidatos, animodar, trutina, eventos.length, fronteirasSensibilidade);
 
     return {
         mapa: {
@@ -245,6 +397,8 @@ function runRectification(mapa, options = {}) {
             janelaInicio: fmtLocalHHMM(new Date(windowStartMs), offsetMin),
             janelaFim: fmtLocalHHMM(new Date(windowEndMs), offsetMin)
         },
+        parecerGeral,
+        fronteirasSensibilidade,
         nimudharat: { animodar, trutina },
         rankingSignos,
         topCandidatos,
@@ -284,8 +438,9 @@ function compareCandidateTimes(mapa, horarios = [], options = {}) {
         const wTr = Number((bio.scoresByTech.transitosAngulos * weights.transitosAngulos).toFixed(2));
         const wHora = Number((bonatti.score * weights.horaPlanetaria).toFixed(2));
 
-        return {
+        const item = {
             horario: fmtLocalHHMMSS(dt, offsetMin),
+            diffMinutosBase: Math.round((dt.getTime() - baseDate.getTime()) / 60000),
             seita: exactChart.seita,
             asc: exactChart.angulos.asc.formatado,
             mc: exactChart.angulos.mc.formatado,
@@ -305,6 +460,9 @@ function compareCandidateTimes(mapa, horarios = [], options = {}) {
             },
             detalhesEventos: bio.detalhesEventos
         };
+
+        const prose = buildCandidateProse(item, exactChart, eventos.length);
+        return { ...item, ...prose };
     }).filter(Boolean);
 }
 

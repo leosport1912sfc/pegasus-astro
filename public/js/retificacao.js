@@ -11,7 +11,7 @@ window.RetificacaoUI = (() => {
     resultado: null,
     comparacao: null,
     horariosComparar: [],
-    trutinaView: "retificada", // retificada | concepcao | bailey
+    trutinaView: "retificada",
     params: {
       modo: "fino",
       margemMinutos: 60,
@@ -78,7 +78,7 @@ window.RetificacaoUI = (() => {
         <polyline points="${pts}" fill="none" stroke="var(--accent-strong)" stroke-width="2.2" />
         <circle cx="${xOf(bestIdx).toFixed(1)}" cy="${yOf(curva[bestIdx].score).toFixed(1)}" r="4.5" fill="#10b981" stroke="#fff" stroke-width="1.5" />
         <text x="${xOf(bestIdx).toFixed(1)}" y="${Math.max(12, yOf(curva[bestIdx].score) - 8).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="700" fill="var(--accent-strong)">
-          Pico ${curva[bestIdx].horario} (${curva[bestIdx].signoAsc})
+          Pico ${curva[bestIdx].horario} · ${curva[bestIdx].signoAsc}
         </text>
         ${ticks.map((i) => `<text x="${xOf(i).toFixed(1)}" y="${H - 10}" text-anchor="middle" font-size="9.5" fill="var(--text-secondary)">${curva[i].horario}</text>`).join("")}
       </svg>`;
@@ -143,7 +143,8 @@ window.RetificacaoUI = (() => {
         })
       });
       if (res.ok) {
-        local.comparacao = (await res.json()).comparacao || [];
+        const json = await res.json();
+        local.comparacao = json.comparacao || json.comparativo || [];
         draw();
       }
     } catch (_) { }
@@ -158,7 +159,7 @@ window.RetificacaoUI = (() => {
       body: JSON.stringify({ horario })
     });
     if (res.ok) {
-      alert(`Horário ${horario} aplicado com sucesso!`);
+      alert(`Horário ${horario} aplicado com sucesso.`);
       if (typeof local.callbacks.onMapaAtualizado === "function") {
         local.callbacks.onMapaAtualizado();
       }
@@ -166,7 +167,7 @@ window.RetificacaoUI = (() => {
   }
 
   function renderJanusTrutinaHTML(trutina) {
-    if (!trutina) return `<p class="muted">Sem dados da Trutina.</p>`;
+    if (!trutina) return `<p class="muted">Sem dados disponíveis para a Trutina de Hermes.</p>`;
     const p = trutina.parametros || {};
     const porMes = trutina.porMesLunar || [];
     const bq = trutina.baileyQuickening;
@@ -174,60 +175,55 @@ window.RetificacaoUI = (() => {
     return `
       <div class="card-header">
         <div>
-          <span class="kicker">PRE-NATAL EPOCH · PADRÃO JANUS (TIPOS A, B, C &amp; D · 3 MESES LUNARES)</span>
-          <h2 class="serif-title">Trutina de Hermes &amp; Bailey Quickening</h2>
+          <span class="kicker">ÉPOCA PRÉ-NATAL · TRADIÇÃO DA CONCEPÇÃO</span>
+          <h2 class="serif-title">Trutina de Hermes e Carta de Vivificação</h2>
         </div>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          <button type="button" class="btn btn-sm ${local.trutinaView === "retificada" ? "btn-primary" : "btn-ghost"}" data-trutina-view="retificada">Carta Retificada (A–D)</button>
-          <button type="button" class="btn btn-sm ${local.trutinaView === "concepcao" ? "btn-primary" : "btn-ghost"}" data-trutina-view="concepcao">Carta de Concepção (A–D)</button>
-          <button type="button" class="btn btn-sm ${local.trutinaView === "bailey" ? "btn-primary" : "btn-ghost"}" data-trutina-view="bailey">Bailey Quickening (5m)</button>
+          <button type="button" class="btn btn-sm ${local.trutinaView === "retificada" ? "btn-primary" : "btn-ghost"}" data-trutina-view="retificada">Carta Retificada</button>
+          <button type="button" class="btn btn-sm ${local.trutinaView === "concepcao" ? "btn-primary" : "btn-ghost"}" data-trutina-view="concepcao">Carta de Concepção</button>
+          <button type="button" class="btn btn-sm ${local.trutinaView === "bailey" ? "btn-primary" : "btn-ghost"}" data-trutina-view="bailey">Vivificação de 5 Meses</button>
         </div>
       </div>
-      <p class="muted" style="font-size:0.8rem; margin-bottom:10px;">
-        Lua Natal: <strong>${p.luaNatal}</strong> (${p.luaAcimaHorizonte ? "Acima do horizonte" : "Abaixo do horizonte"} · ${p.luaCrescente ? "Crescente" : "Minguante"}) ·
-        Tipo clássico sugerido: <span class="pill pill-ok">Tipo ${p.tipoClassicoSugerido}</span> ·
-        1 mês lunar = 27,321582 dias.
+      <p style="font-size:0.86rem; line-height:1.6; margin-bottom:12px;">
+        A <strong>Trutina de Hermes</strong> estabelece um espelho simétrico entre o céu da concepção e o céu do nascimento: o grau ocupado pela Lua na concepção tende a coincidir com o Ascendente ou o Descendente natal, enquanto o horizonte da concepção reflete a posição da Lua no nascimento. Nesta carta, a Lua natal encontra-se em <strong>${p.luaNatal}</strong>, posicionada <strong>${p.luaAcimaHorizonte ? "acima do horizonte" : "abaixo do horizonte"}</strong> em fase <strong>${p.luaCrescente ? "crescente" : "minguante"}</strong>, o que indica o <strong>Tipo ${p.tipoClassicoSugerido}</strong> como referência clássica principal.
       </p>
 
       ${local.trutinaView === "bailey" && bq ? `
-        <div class="qe-card">
-          <h4>Bailey Quickening Chart (5 Meses Lunares = ${bq.diasAntesNascimento} dias antes do nascimento)</h4>
+        <div class="guide-note" style="color:var(--text-primary);">
+          <strong>Carta de Vivificação — 5 Meses Lunares antes do nascimento</strong>
           <p style="margin-top:6px;">
-            <strong>Data/Hora:</strong> ${bq.data} às <strong>${bq.hora}</strong> ·
-            <strong>ASC:</strong> ${bq.asc} (conjunção ao ASC natal) ·
-            <strong>MC:</strong> ${bq.mc} ·
-            <strong>Lua:</strong> ${bq.lua}
+            Calculada exatamente ${bq.diasAntesNascimento} dias antes do parto, esta carta marca a metade do ciclo gestacional, momento em que o Ascendente se alinha ao Ascendente natal. Data apurada: <strong>${bq.data} às ${bq.hora}</strong>, com Ascendente em <strong>${bq.asc}</strong>, Meio do Céu em <strong>${bq.mc}</strong> e Lua em <strong>${bq.lua}</strong>.
           </p>
         </div>
       ` : porMes.map((mes) => `
         <details class="interp-item" ${mes.mesesLunares === p.mesesLunaresSelecionados ? "open" : ""} style="margin-bottom:8px;">
           <summary style="cursor:pointer; display:flex; justify-content:space-between; list-style:none;">
-            <strong>${mes.mesesLunares} Meses Lunares (~${mes.diasNominal} dias / ~${mes.semanasAprox} semanas)</strong>
-            <span class="pill ${mes.mesesLunares === p.mesesLunaresSelecionados ? "pill-ok" : ""}">${mes.mesesLunares === p.mesesLunaresSelecionados ? "Nominal ▾" : "Ver Tipos A–D ▾"}</span>
+            <strong>${mes.mesesLunares} Meses Lunares · cerca de ${mes.diasNominal} dias ou ${mes.semanasAprox} semanas</strong>
+            <span class="pill ${mes.mesesLunares === p.mesesLunaresSelecionados ? "pill-ok" : ""}">${mes.mesesLunares === p.mesesLunaresSelecionados ? "Ciclo Nominal ▾" : "Ver Variantes A–D ▾"}</span>
           </summary>
           <div class="table-wrap" style="margin-top:8px;">
             <table class="data-table">
               <thead>
                 ${local.trutinaView === "retificada"
-        ? `<tr><th>Tipo</th><th>Horário Retificado</th><th>Δ Base</th><th>ASC / MC</th><th>Gestação</th><th>Ações</th></tr>`
-        : `<tr><th>Tipo</th><th>Data/Hora Concepção</th><th>Lua (Concepção)</th><th>ASC (Concepção)</th><th>MC (Concepção)</th></tr>`}
+        ? `<tr><th>Variante</th><th>Horário Retificado</th><th>Diferença</th><th>Ascendente e Meio do Céu</th><th>Gestação</th><th>Ações</th></tr>`
+        : `<tr><th>Variante</th><th>Data e Hora da Concepção</th><th>Lua na Concepção</th><th>Ascendente</th><th>Meio do Céu</th></tr>`}
               </thead>
               <tbody>
                 ${mes.variantes.map((v) => local.trutinaView === "retificada" ? `
                   <tr style="${v.classico ? "background:var(--accent-soft); font-weight:700;" : ""}">
-                    <td><strong>Tipo ${v.tipo}</strong>${v.classico ? ` <span class="pill pill-ok">★</span>` : ""}</td>
+                    <td><strong>Tipo ${v.tipo}</strong>${v.classico ? ` <span class="pill pill-ok">Clássico</span>` : ""}</td>
                     <td><strong>${v.retificada.horario}</strong></td>
                     <td>${v.retificada.diffMinutos >= 0 ? "+" : ""}${v.retificada.diffMinutos} min</td>
-                    <td>${v.retificada.asc} · ${v.retificada.mc}</td>
-                    <td>${v.retificada.gestacaoDias}d</td>
+                    <td>${v.retificada.asc} · MC ${v.retificada.mc}</td>
+                    <td>${v.retificada.gestacaoDias} dias</td>
                     <td style="display:flex; gap:4px;">
-                      <button type="button" class="btn btn-sm btn-ghost" data-retif-add-cmp="${v.retificada.horario}">+ Comp.</button>
+                      <button type="button" class="btn btn-sm btn-ghost" data-retif-add-cmp="${v.retificada.horario}">+ Comparar</button>
                       <button type="button" class="btn btn-sm btn-primary" data-retif-aplicar="${v.retificada.horario}">Aplicar</button>
                     </td>
                   </tr>` : `
                   <tr style="${v.classico ? "background:var(--accent-soft);" : ""}">
                     <td><strong>Tipo ${v.tipo}</strong></td>
-                    <td>${v.concepcao.data} ${v.concepcao.hora}</td>
+                    <td>${v.concepcao.data} às ${v.concepcao.hora}</td>
                     <td>${v.concepcao.lua}</td>
                     <td>${v.concepcao.asc}</td>
                     <td>${v.concepcao.mc}</td>
@@ -245,89 +241,130 @@ window.RetificacaoUI = (() => {
     const anim = r.nimudharat?.animodar;
     const trut = r.nimudharat?.trutina;
     const top = r.topCandidatos || [];
+    const fronteiras = r.fronteirasSensibilidade || [];
+    const parecer = r.parecerGeral;
+
+    const animLista = anim?.candidatos?.length
+      ? anim.candidatos
+      : [...(anim?.candidatosAsc || []), ...(anim?.candidatosMc || [])];
 
     return `
+      ${parecer ? `
       <section class="card col-12">
         <div class="card-header">
           <div>
-            <span class="kicker">RESULTADO CONSOLIDADO · ${r.parametros.janelaInicio} ATÉ ${r.parametros.janelaFim}</span>
-            <h2 class="serif-title">Curva de Convergência &amp; Signos Ascendentes</h2>
+            <span class="kicker">PARECER CLÁSSICO DE RETIFICAÇÃO</span>
+            <h2 class="serif-title">Síntese Demonstrativa dos Resultados</h2>
+          </div>
+          ${top[0] ? `<span class="pill pill-ok">Líder: ${top[0].horario} · ${top[0].asc}</span>` : ""}
+        </div>
+        <div class="guide-note" style="color:var(--text-primary); line-height:1.65; margin:0;">
+          <p>${parecer.p1}</p>
+          <p style="margin-top:8px;">${parecer.p2}</p>
+          <p style="margin-top:8px;">${parecer.p3}</p>
+        </div>
+      </section>` : ""}
+
+      <section class="card col-12">
+        <div class="card-header">
+          <div>
+            <span class="kicker">JANELA EXAMINADA · ${r.parametros.janelaInicio} ATÉ ${r.parametros.janelaFim}</span>
+            <h2 class="serif-title">Curva de Convergência e Signos Ascendentes</h2>
           </div>
           <span class="pill pill-ok">${r.parametros.totalEventos} evento(s) · Chave ${r.parametros.primaryKey === "naibod" ? "Naibod" : "Ptolomeu"}</span>
         </div>
+        <p class="muted" style="font-size:0.84rem; margin-bottom:10px; color:var(--text-primary);">
+          Cada pico no gráfico indica o minuto em que o maior número de técnicas tradicionais converge ao mesmo tempo para explicar os fatos reais do nativo e as referências pré-natais.
+        </p>
         ${buildCurveSVG(r.curva)}
         <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:10px;">
           ${(r.rankingSignos || []).slice(0, 6).map((s, idx) => `
             <span class="pill ${idx === 0 ? "pill-ok" : ""}">
-              ${idx + 1}º ${s.signo} (${s.melhorHorario} · ${s.melhorScore} pts)
+              ${idx + 1}º ${s.signo} · ${s.melhorHorario} · ${s.melhorScore} pts
             </span>`).join("")}
         </div>
       </section>
 
-     ${(() => {
-        const animPrincipal = anim?.principal || null;
-        const animLista = (anim?.candidatos && anim.candidatos.length)
-          ? anim.candidatos
-          : (anim?.opcoes && anim.opcoes.length)
-            ? anim.opcoes
-            : (anim?.horarios && anim.horarios.length)
-              ? anim.horarios
-              : (animPrincipal ? [animPrincipal] : []);
-        const sizPos = anim?.sizigia?.formatado || anim?.sizigia?.posicao || anim?.sizigia?.signo || "—";
-        const almPos = anim?.almutenSizigia?.formatado || anim?.almutenSizigia?.posicao || anim?.almutenSizigia?.grau || "";
-        const labelPonto = (item) => item?.ponto || item?.angulo || item?.alvo || item?.tipo || "Ângulo";
-
-        return `
       <section class="card col-12">
         <div class="card-header">
-          <div><span class="kicker">NIMŪDHĀR · TETRABIBLOS III.2</span><h2 class="serif-title">Animodar de Ptolomeu</h2></div>
-          ${animPrincipal ? `<span class="pill pill-ok">${animPrincipal.horario} (${labelPonto(animPrincipal)})</span>` : ""}
+          <div><span class="kicker">AL-NAMŪDHĀR · SIZÍGIA PRÉ-NATAL</span><h2 class="serif-title">Animodar Clássico</h2></div>
+          ${anim?.principal ? `<span class="pill pill-ok">${anim.principal.horario} · ${anim.principal.ponto}</span>` : ""}
         </div>
-        <p class="muted" style="font-size:0.82rem; margin-bottom:10px;">
-          Sizígia Pré-Natal (${anim?.sizigia?.tipo || "—"}): <strong>${sizPos}</strong> ·
-          Almuten da Sizígia: <strong>${anim?.almutenSizigia?.planeta || "—"}</strong>${almPos ? ` (${almPos})` : ""}.
+        <p style="font-size:0.86rem; line-height:1.6; margin-bottom:12px;">
+          ${anim?.explicacao || "Calcula o regente com maior dignidade sobre a Lua Nova ou Lua Cheia anterior ao nascimento para calibrar o grau do Ascendente ou do Meio do Céu."}
         </p>
-        <div style="display:flex; flex-wrap:wrap; gap:6px;">
+        <div style="display:flex; flex-wrap:wrap; gap:8px;">
           ${animLista.length ? animLista.slice(0, 6).map((c) => `
-            <button type="button" class="btn btn-sm btn-ghost" data-retif-add-cmp="${c.horario}">
-              + Comparar ${c.horario} (${labelPonto(c)}${c.almuten ? ` · ${c.almuten}` : ""})
-            </button>
-            <button type="button" class="btn btn-sm btn-primary" data-retif-aplicar="${c.horario}">
-              Aplicar ${c.horario}
-            </button>`).join("") : `<p class="muted">Nenhum candidato na janela.</p>`}
+            <div style="display:inline-flex; gap:4px; align-items:center; border:1px solid var(--border); border-radius:8px; padding:4px 8px;">
+              <span style="font-size:0.8rem;"><strong>${c.horario}</strong> · ${c.ponto || c.tipo} · ${c.almuten || ""}</span>
+              <button type="button" class="btn btn-sm btn-ghost" data-retif-add-cmp="${c.horario}">+ Comp.</button>
+              <button type="button" class="btn btn-sm btn-primary" data-retif-aplicar="${c.horario}">Aplicar</button>
+            </div>`).join("") : `<p class="muted">Nenhum alinhamento exato do Animodar caiu dentro desta janela estreita.</p>`}
         </div>
-      </section>`;
-      })()}
+      </section>
 
       <section class="card col-12">
         ${renderJanusTrutinaHTML(trut)}
       </section>
 
+      ${fronteiras.length ? `
       <section class="card col-12">
         <div class="card-header">
-          <div><span class="kicker">RANKING FINAL</span><h2 class="serif-title">Top Horários Retificados</h2></div>
-          <button type="button" class="btn btn-sm btn-primary" id="btn-retif-comparar">⚖ Comparar Selecionados (${local.horariosComparar.length})</button>
+          <div><span class="kicker">SENSIBILIDADE DO HORIZONTE</span><h2 class="serif-title">Fronteiras Críticas na Janela Pesquisada</h2></div>
+          <span class="pill">${fronteiras.length} transição(ões)</span>
         </div>
+        <p class="muted" style="font-size:0.84rem; margin-bottom:10px; color:var(--text-primary);">
+          Como o céu gira cerca de um grau a cada quatro minutos, pequenas diferenças no relógio podem deslocar o Ascendente para outro Termo Egípcio, outra Face Caldeia ou até outro signo. Observe onde ocorrem essas viradas na sua janela:
+        </p>
         <div class="table-wrap">
           <table class="data-table">
-            <thead>
-              <tr><th>#</th><th>Horário</th><th>Confiança</th><th>ASC / MC</th><th>Seita · Almuten</th><th>Ações</th></tr>
-            </thead>
+            <thead><tr><th>Horário</th><th>Fronteira</th><th>Mudança</th><th>Efeito Prático no Julgamento</th></tr></thead>
             <tbody>
-              ${top.map((cand, i) => `
+              ${fronteiras.map((f) => `
                 <tr>
-                  <td><strong>${i + 1}º</strong></td>
-                  <td><strong>${cand.horario}</strong><div class="muted" style="font-size:0.72rem;">Δ ${cand.diffMinutosBase >= 0 ? "+" : ""}${cand.diffMinutosBase} min</div></td>
-                  <td><span class="pill ${i === 0 ? "pill-ok" : ""}">${cand.confiancaPct}% (${cand.scoreTotal} pts)</span></td>
-                  <td>${cand.asc}<div class="muted" style="font-size:0.74rem;">MC: ${cand.mc}</div></td>
-                  <td>${cand.seita} · ${cand.almuten}</td>
-                  <td style="display:flex; gap:6px; flex-wrap:wrap;">
-                    <button type="button" class="btn btn-sm btn-ghost" data-retif-add-cmp="${cand.horario}">+ Comparar</button>
-                    <button type="button" class="btn btn-sm btn-primary" data-retif-aplicar="${cand.horario}">Aplicar</button>
-                  </td>
+                  <td><strong>${f.horario}</strong></td>
+                  <td><strong>${f.tipo}</strong></td>
+                  <td>${f.mudanca}</td>
+                  <td>${f.impacto}</td>
                 </tr>`).join("")}
             </tbody>
           </table>
+        </div>
+      </section>` : ""}
+
+      <section class="card col-12">
+        <div class="card-header">
+          <div><span class="kicker">RANKING CONSOLIDADO · CLIQUE PARA PROVAS E FISIONOMIA</span><h2 class="serif-title">Melhores Horários Candidatos</h2></div>
+          <button type="button" class="btn btn-sm btn-primary" id="btn-retif-comparar">⚖ Comparar Selecionados (${local.horariosComparar.length})</button>
+        </div>
+        <div class="interp-list">
+          ${top.map((cand, i) => `
+            <details class="interp-item" ${i === 0 ? "open" : ""}>
+              <summary style="cursor:pointer; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; list-style:none;">
+                <div>
+                  <strong>${i + 1}º · ${cand.horario}</strong>
+                  <span class="muted" style="font-size:0.82rem; margin-left:6px;">ASC ${cand.asc} · MC ${cand.mc} · ${cand.seita} · Almuten ${cand.almuten}</span>
+                </div>
+                <div style="display:flex; align-items:center; gap:6px;">
+                  <span class="pill ${i === 0 ? "pill-ok" : ""}">${cand.confiancaPct}% · ${cand.scoreTotal} pts</span>
+                  <button type="button" class="btn btn-sm btn-ghost" data-retif-add-cmp="${cand.horario}">+ Comparar</button>
+                  <button type="button" class="btn btn-sm btn-primary" data-retif-aplicar="${cand.horario}">Aplicar</button>
+                </div>
+              </summary>
+              <div style="margin-top:10px; font-size:0.86rem; line-height:1.6;">
+                <p>${cand.justificativa || ""}</p>
+                ${cand.fisionomia ? `<p style="margin-top:6px;"><strong>Conferência por Fisionomia:</strong> ${cand.fisionomia}</p>` : ""}
+                ${(cand.detalhesEventos || []).length ? `
+                  <div style="margin-top:8px; padding-top:8px; border-top:1px dashed var(--border);">
+                    <strong>Convergência nos Eventos Biográficos:</strong>
+                    ${cand.detalhesEventos.map((ev) => `
+                      <div style="margin-top:5px;">
+                        <strong>${fmtData(ev.data)} · ${escapeHtml(ev.titulo)}:</strong>
+                        ${ev.hits?.length ? ev.hits.join(" · ") : "<span class='muted'>Sem ativação angular estreita neste minuto.</span>"}
+                      </div>`).join("")}
+                  </div>` : ""}
+              </div>
+            </details>`).join("")}
         </div>
       </section>
 
@@ -344,11 +381,15 @@ window.RetificacaoUI = (() => {
               </thead>
               <tbody>
                 <tr><td><strong>Ascendente</strong></td>${local.comparacao.map((c) => `<td>${c.asc}</td>`).join("")}</tr>
+                <tr><td><strong>Termo e Face do ASC</strong></td>${local.comparacao.map((c) => `<td>Termo ${c.termoAsc || "—"} · Face ${c.faceAsc || "—"}</td>`).join("")}</tr>
                 <tr><td><strong>Meio do Céu</strong></td>${local.comparacao.map((c) => `<td>${c.mc}</td>`).join("")}</tr>
-                <tr><td><strong>Seita / Almuten</strong></td>${local.comparacao.map((c) => `<td>${c.seita} · ${c.almuten}</td>`).join("")}</tr>
-                <tr><td><strong>Dir. Primárias</strong></td>${local.comparacao.map((c) => `<td>${c.scoresPorTecnica.direcoesPrimarias}</td>`).join("")}</tr>
-                <tr><td><strong>Profecções / RS</strong></td>${local.comparacao.map((c) => `<td>${c.scoresPorTecnica.profeccoes} / ${c.scoresPorTecnica.revolucaoSolar}</td>`).join("")}</tr>
-                <tr><td><strong>Firdaria / ZR</strong></td>${local.comparacao.map((c) => `<td>${c.scoresPorTecnica.firdaria} / ${c.scoresPorTecnica.liberacaoZodiacal}</td>`).join("")}</tr>
+                <tr><td><strong>Seita e Almuten</strong></td>${local.comparacao.map((c) => `<td>${c.seita} · ${c.almuten}</td>`).join("")}</tr>
+                <tr><td><strong>Fortuna e Espírito</strong></td>${local.comparacao.map((c) => `<td>${c.fortuna}<div class="muted" style="font-size:0.74rem;">Esp.: ${c.espirito || "—"}</div></td>`).join("")}</tr>
+                <tr><td><strong>Direções Primárias</strong></td>${local.comparacao.map((c) => `<td>${c.scoresPorTecnica.direcoesPrimarias}</td>`).join("")}</tr>
+                <tr><td><strong>Profecções e Rev. Solar</strong></td>${local.comparacao.map((c) => `<td>${c.scoresPorTecnica.profeccoes} / ${c.scoresPorTecnica.revolucaoSolar}</td>`).join("")}</tr>
+                <tr><td><strong>Firdaria e Lib. Zodiacal</strong></td>${local.comparacao.map((c) => `<td>${c.scoresPorTecnica.firdaria} / ${c.scoresPorTecnica.liberacaoZodiacal}</td>`).join("")}</tr>
+                <tr><td><strong>Hora Planetária</strong></td>${local.comparacao.map((c) => `<td style="font-size:0.78rem;">${c.bonatti?.relacao || "—"}</td>`).join("")}</tr>
+                <tr><td><strong>Porte e Fisionomia</strong></td>${local.comparacao.map((c) => `<td style="font-size:0.78rem;">${c.fisionomia || "—"}</td>`).join("")}</tr>
                 <tr><td><strong>Ação</strong></td>${local.comparacao.map((c) => `<td><button type="button" class="btn btn-sm btn-primary" data-retif-aplicar="${c.horario}">Aplicar ${c.horario}</button></td>`).join("")}</tr>
               </tbody>
             </table>
@@ -364,21 +405,27 @@ window.RetificacaoUI = (() => {
 
     const catOptions = Object.values(local.categorias).length
       ? Object.values(local.categorias).map((c) => `<option value="${c.id}">${c.label}</option>`).join("")
-      : `<option value="carreira">Carreira / Honras</option><option value="casamento">Casamento / Parcerias</option>`;
+      : `<option value="carreira">Carreira, Promoção ou Honras</option><option value="casamento">Casamento ou Parcerias</option>`;
 
     const w = local.params.weights;
 
     container.innerHTML = `
       <div id="retificacao-root" style="display:contents;">
-        ${window.GuiasAbasUI?.buildGuideHTML("retificacao") || ""}
-
         <section class="card col-12">
           <div class="card-header">
             <div>
-              <span class="kicker">TAṢḤĪḤ AL-ṬĀLIʿ · TRADIÇÃO HELENÍSTICA, ÁRABE &amp; MEDIEVAL</span>
+              <span class="kicker">TAṢḤĪḤ AL-ṬĀLIʿ · RETIFICAÇÃO CLÁSSICA DA HORA NATAL</span>
               <h2 class="serif-title">Retificação do Mapa Natal — ${escapeHtml(mapa.nome)}</h2>
             </div>
             <span class="pill">Horário atual: ${mapa.horaNascimento || "Não informado"}</span>
+          </div>
+          <div class="guide-note" style="color:var(--text-primary); line-height:1.65; margin-bottom:0;">
+            <p>
+              Na astrologia tradicional, a precisão do minuto de nascimento define a exatidão de toda a leitura. Como a esfera celeste gira aproximadamente um grau a cada quatro minutos, uma diferença de quinze minutos no relógio já desloca o Ascendente e o Meio do Céu em quase quatro graus, alterando os Termos Egípcios, os Lotes Árabes e o calendário das Direções Primárias em cerca de quatro anos.
+            </p>
+            <p style="margin-top:8px;">
+              Este módulo reúne seis frentes complementares de verificação: o <strong>Animodar pela Sizígia Pré-Natal</strong>, a <strong>Trutina de Hermes</strong> ligada à concepção, a <strong>Concordância da Hora Planetária</strong>, o mapeamento das <strong>Fronteiras Críticas</strong> de signo e termo, a conferência por <strong>Fisionomia</strong> e o cruzamento dos <strong>Eventos Biográficos</strong> reais pelas Direções Primárias, Profecções, Revolução Solar, Firdaria, Liberação Zodiacal e Trânsitos.
+            </p>
           </div>
         </section>
 
@@ -390,72 +437,72 @@ window.RetificacaoUI = (() => {
             <div class="field field-full">
               <label for="retif-modo">Escopo da Janela</label>
               <select id="retif-modo">
-                <option value="fino" ${local.params.modo === "fino" ? "selected" : ""}>Refinamento Fino (em torno do horário atual)</option>
-                <option value="turno" ${local.params.modo === "turno" ? "selected" : ""}>Turno Específico (ex: manhã / tarde / noite)</option>
-                <option value="dia" ${local.params.modo === "dia" ? "selected" : ""}>Dia Completo (00:00 às 23:59 — horário desconhecido)</option>
+                <option value="fino" ${local.params.modo === "fino" ? "selected" : ""}>Refinamento Fino ao redor do horário atual</option>
+                <option value="turno" ${local.params.modo === "turno" ? "selected" : ""}>Turno Específico do dia</option>
+                <option value="dia" ${local.params.modo === "dia" ? "selected" : ""}>Dia Completo de 00:00 às 23:59</option>
               </select>
             </div>
 
             ${local.params.modo === "dia" && !local.eventos.length ? `
               <div class="field field-full">
-                <p class="muted" style="font-size:0.78rem; color:var(--accent-strong);">
-                  ⚠ Dica: para varredura de 24h, cadastre ao menos 3 eventos biográficos ao lado para diferenciar os 12 signos ascendentes.
+                <p class="muted" style="font-size:0.8rem; color:var(--accent-strong);">
+                  Para varredura de 24 horas, cadastre ao menos três marcos biográficos ao lado para distinguir com clareza os doze signos ascendentes.
                 </p>
               </div>` : ""}
 
             ${local.params.modo === "fino" ? `
               <div class="field field-full">
-                <label for="retif-margem">Margem (± minutos a partir de ${mapa.horaNascimento || "12:00"})</label>
+                <label for="retif-margem">Margem a partir de ${mapa.horaNascimento || "12:00"}</label>
                 <select id="retif-margem">
-                  <option value="15" ${local.params.margemMinutos === 15 ? "selected" : ""}>± 15 minutos (passo 1 min)</option>
-                  <option value="30" ${local.params.margemMinutos === 30 ? "selected" : ""}>± 30 minutos (passo 1 min)</option>
-                  <option value="60" ${local.params.margemMinutos === 60 ? "selected" : ""}>± 60 minutos (refino 1 min nos picos)</option>
+                  <option value="15" ${local.params.margemMinutos === 15 ? "selected" : ""}>± 15 minutos com passo de 1 minuto</option>
+                  <option value="30" ${local.params.margemMinutos === 30 ? "selected" : ""}>± 30 minutos com passo de 1 minuto</option>
+                  <option value="60" ${local.params.margemMinutos === 60 ? "selected" : ""}>± 60 minutos com refino de 1 minuto nos picos</option>
                   <option value="120" ${local.params.margemMinutos === 120 ? "selected" : ""}>± 2 horas</option>
                 </select>
               </div>` : ""}
 
             ${local.params.modo === "turno" ? `
-              <div class="field"><label for="retif-turno-ini">Hora Inicial (0–23)</label><input type="number" id="retif-turno-ini" min="0" max="23" value="${local.params.turnoInicioHora}" /></div>
-              <div class="field"><label for="retif-turno-fim">Hora Final (1–24)</label><input type="number" id="retif-turno-fim" min="1" max="24" value="${local.params.turnoFimHora}" /></div>` : ""}
+              <div class="field"><label for="retif-turno-ini">Hora Inicial</label><input type="number" id="retif-turno-ini" min="0" max="23" value="${local.params.turnoInicioHora}" /></div>
+              <div class="field"><label for="retif-turno-fim">Hora Final</label><input type="number" id="retif-turno-fim" min="1" max="24" value="${local.params.turnoFimHora}" /></div>` : ""}
 
             <div class="field">
-              <label for="retif-gestacao-meses">Gestação Trutina (Janus)</label>
+              <label for="retif-gestacao-meses">Gestação na Trutina</label>
               <select id="retif-gestacao-meses">
-                <option value="7" ${local.params.gestationMonths === 7 ? "selected" : ""}>7 Meses Lunares (~191d)</option>
-                <option value="8" ${local.params.gestationMonths === 8 ? "selected" : ""}>8 Meses Lunares (~219d)</option>
-                <option value="9" ${local.params.gestationMonths === 9 ? "selected" : ""}>9 Meses Lunares (~246d)</option>
-                <option value="10" ${local.params.gestationMonths === 10 ? "selected" : ""}>10 Meses Lunares (273d / 39 sem.)</option>
-                <option value="11" ${local.params.gestationMonths === 11 ? "selected" : ""}>11 Meses Lunares (~301d)</option>
+                <option value="7" ${local.params.gestationMonths === 7 ? "selected" : ""}>7 Meses Lunares · ~191 dias</option>
+                <option value="8" ${local.params.gestationMonths === 8 ? "selected" : ""}>8 Meses Lunares · ~219 dias</option>
+                <option value="9" ${local.params.gestationMonths === 9 ? "selected" : ""}>9 Meses Lunares · ~246 dias</option>
+                <option value="10" ${local.params.gestationMonths === 10 ? "selected" : ""}>10 Meses Lunares · ~273 dias</option>
+                <option value="11" ${local.params.gestationMonths === 11 ? "selected" : ""}>11 Meses Lunares · ~301 dias</option>
               </select>
             </div>
 
             <div class="field">
-              <label for="retif-chave">Chave Direções Primárias</label>
+              <label for="retif-chave">Chave das Direções Primárias</label>
               <select id="retif-chave">
-                <option value="ptolemy" ${local.params.primaryKey === "ptolemy" ? "selected" : ""}>Ptolomeu (1° = 1 ano)</option>
-                <option value="naibod" ${local.params.primaryKey === "naibod" ? "selected" : ""}>Naibod (0°59'08" / ano)</option>
+                <option value="ptolemy" ${local.params.primaryKey === "ptolemy" ? "selected" : ""}>Ptolomeu · 1° por ano</option>
+                <option value="naibod" ${local.params.primaryKey === "naibod" ? "selected" : ""}>Naibod · 0°59'08" por ano</option>
               </select>
             </div>
 
             <div class="field field-full">
               <details class="qe-card" style="padding:10px 12px;">
-                <summary style="cursor:pointer; font-weight:600; font-size:0.82rem;">⚙ Ajustes Avançados (Pesos das Técnicas &amp; Local da Concepção)</summary>
+                <summary style="cursor:pointer; font-weight:600; font-size:0.82rem;">⚙ Pesos das Técnicas e Coordenadas da Concepção</summary>
                 <div class="form-grid" style="margin-top:10px;">
-                  <div class="field"><label>Peso Dir. Primárias (${w.direcoesPrimarias})</label><input type="range" min="0" max="2" step="0.25" value="${w.direcoesPrimarias}" data-retif-w="direcoesPrimarias" /></div>
-                  <div class="field"><label>Peso Profecções (${w.profeccoes})</label><input type="range" min="0" max="2" step="0.25" value="${w.profeccoes}" data-retif-w="profeccoes" /></div>
-                  <div class="field"><label>Peso Rev. Solar (${w.revolucaoSolar})</label><input type="range" min="0" max="2" step="0.25" value="${w.revolucaoSolar}" data-retif-w="revolucaoSolar" /></div>
-                  <div class="field"><label>Peso Trutina (${w.trutina})</label><input type="range" min="0" max="2" step="0.25" value="${w.trutina}" data-retif-w="trutina" /></div>
-                  <div class="field"><label>Peso Animodar (${w.animodar})</label><input type="range" min="0" max="2" step="0.25" value="${w.animodar}" data-retif-w="animodar" /></div>
-                  <div class="field"><label>Peso Lib. Zodiacal (${w.liberacaoZodiacal})</label><input type="range" min="0" max="2" step="0.25" value="${w.liberacaoZodiacal}" data-retif-w="liberacaoZodiacal" /></div>
-                  <div class="field"><label>Lat. Concepção (opcional)</label><input type="number" step="0.0001" id="retif-conc-lat" placeholder="${mapa.latitude}" value="${local.params.conceptionLat}" /></div>
-                  <div class="field"><label>Lng. Concepção (opcional)</label><input type="number" step="0.0001" id="retif-conc-lng" placeholder="${mapa.longitude}" value="${local.params.conceptionLng}" /></div>
+                  <div class="field"><label>Direções Primárias · ${w.direcoesPrimarias}</label><input type="range" min="0" max="2" step="0.25" value="${w.direcoesPrimarias}" data-retif-w="direcoesPrimarias" /></div>
+                  <div class="field"><label>Profecções · ${w.profeccoes}</label><input type="range" min="0" max="2" step="0.25" value="${w.profeccoes}" data-retif-w="profeccoes" /></div>
+                  <div class="field"><label>Revolução Solar · ${w.revolucaoSolar}</label><input type="range" min="0" max="2" step="0.25" value="${w.revolucaoSolar}" data-retif-w="revolucaoSolar" /></div>
+                  <div class="field"><label>Trutina de Hermes · ${w.trutina}</label><input type="range" min="0" max="2" step="0.25" value="${w.trutina}" data-retif-w="trutina" /></div>
+                  <div class="field"><label>Animodar · ${w.animodar}</label><input type="range" min="0" max="2" step="0.25" value="${w.animodar}" data-retif-w="animodar" /></div>
+                  <div class="field"><label>Liberação Zodiacal · ${w.liberacaoZodiacal}</label><input type="range" min="0" max="2" step="0.25" value="${w.liberacaoZodiacal}" data-retif-w="liberacaoZodiacal" /></div>
+                  <div class="field"><label>Latitude da Concepção</label><input type="number" step="0.0001" id="retif-conc-lat" placeholder="${mapa.latitude}" value="${local.params.conceptionLat}" /></div>
+                  <div class="field"><label>Longitude da Concepção</label><input type="number" step="0.0001" id="retif-conc-lng" placeholder="${mapa.longitude}" value="${local.params.conceptionLng}" /></div>
                 </div>
               </details>
             </div>
 
             <div class="field field-full">
               <button type="button" class="btn btn-primary" id="btn-retif-executar" ${local.executando ? "disabled" : ""}>
-                ${local.executando ? "Calculando técnicas..." : "▶ Executar Retificação Completa"}
+                ${local.executando ? "Calculando convergências..." : "▶ Executar Retificação Completa"}
               </button>
             </div>
           </div>
@@ -463,16 +510,19 @@ window.RetificacaoUI = (() => {
 
         <section class="card col-7">
           <div class="card-header">
-            <div><span class="kicker">PASSO 2 · ACCIDENTIA NATI</span><h2 class="serif-title">Eventos Biográficos (${local.eventos.length})</h2></div>
-            <span class="muted" style="font-size:0.76rem;">Recomendado: 4 a 8 marcos datados</span>
+            <div><span class="kicker">PASSO 2 · MARCOS DA VIDA</span><h2 class="serif-title">Eventos Biográficos (${local.eventos.length})</h2></div>
+            <span class="muted" style="font-size:0.78rem;">Ideal: 4 a 8 fatos datados</span>
           </div>
+          <p class="muted" style="font-size:0.82rem; margin-bottom:10px; color:var(--text-primary);">
+            Registre acontecimentos objetivos com data conhecida. Marcos de alto impacto, como posse em cargo, mudança de cidade, cirurgia, casamento, formatura ou luto familiar, ancoram os ângulos do mapa com maior firmeza.
+          </p>
 
           <form id="retif-form-evento" class="form-grid" style="margin-bottom:12px;">
             <div class="field"><label for="retif-ev-data">Data do Evento</label><input type="date" id="retif-ev-data" required /></div>
             <div class="field"><label for="retif-ev-peso">Relevância</label>
               <select id="retif-ev-peso">
-                <option value="3">Alta (marco decisivo)</option>
-                <option value="2" selected>Média (importante)</option>
+                <option value="3">Alta · marco decisivo</option>
+                <option value="2" selected>Média · acontecimento importante</option>
                 <option value="1">Complementar</option>
               </select>
             </div>
@@ -485,12 +535,12 @@ window.RetificacaoUI = (() => {
             ${local.loadingEventos
         ? `<p class="muted">Carregando eventos salvos...</p>`
         : !local.eventos.length
-          ? `<p class="muted">Nenhum evento cadastrado ainda. Você já pode rodar o Animodar e a Trutina agora, ou adicionar eventos para validação biográfica completa.</p>`
+          ? `<p class="muted">Nenhum evento cadastrado ainda. Você já pode executar o Animodar, a Trutina e o mapa de fronteiras agora, ou registrar datas reais para a validação biográfica completa.</p>`
           : local.eventos.map((ev) => `
                   <div class="aspect-row">
                     <div>
                       <strong>${fmtData(ev.data)} · ${escapeHtml(ev.titulo)}</strong>
-                      <div class="muted" style="font-size:0.75rem;">${escapeHtml(local.categorias[ev.categoria]?.label || ev.categoria)} · Peso ${ev.peso}/3</div>
+                      <div class="muted" style="font-size:0.76rem;">${escapeHtml(local.categorias[ev.categoria]?.label || ev.categoria)} · Relevância ${ev.peso} de 3</div>
                     </div>
                     <button type="button" class="btn btn-sm btn-ghost" data-retif-del="${ev.id}">✕</button>
                   </div>`).join("")}
@@ -546,6 +596,8 @@ window.RetificacaoUI = (() => {
 
       const btnAddCmp = e.target.closest("[data-retif-add-cmp]");
       if (btnAddCmp) {
+        e.preventDefault();
+        e.stopPropagation();
         const h = btnAddCmp.dataset.retifAddCmp;
         if (!local.horariosComparar.includes(h)) {
           local.horariosComparar.push(h);
@@ -557,6 +609,8 @@ window.RetificacaoUI = (() => {
 
       const btnAplicar = e.target.closest("[data-retif-aplicar]");
       if (btnAplicar) {
+        e.preventDefault();
+        e.stopPropagation();
         aplicarHorarioAoMapa(btnAplicar.dataset.retifAplicar);
       }
     });
