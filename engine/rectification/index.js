@@ -32,7 +32,8 @@ const DEFAULT_WEIGHTS = {
     transitosAngulos: 1.0,
     animodar: 1.0,
     trutina: 1.0,
-    horaPlanetaria: 1.0
+    horaPlanetaria: 1.0,
+    fisionomia: 1.0
 };
 
 const SIGN_PHYS_SHORT = {
@@ -50,6 +51,16 @@ const SIGN_PHYS_SHORT = {
     Peixes: "estatura baixa a mediana, compleição macia, rosto cheio e olhos grandes e expressivos"
 };
 
+const PLANET_PHYS_MODIFIER = {
+    Sol: "porte ereto e nobre, testa ampla, olhos claros ou vivos, tez luminosa",
+    Lua: "feições suaves e arredondadas, pele clara ou macia, expressão receptiva",
+    Mercúrio: "corpo esguio e ágil, rosto fino e alongado, olhar rápido e expressivo",
+    Vênus: "traços harmoniosos, simetria agradável, sorriso fácil e modos graciosos",
+    Marte: "compleição firme e seca, sobrancelhas marcantes, olhar direto e tez viva",
+    Júpiter: "estatura boa e bem formada, rosto franco, testa larga e presença serena",
+    Saturno: "estrutura enxuta e ossuda, feições sóbrias, olhar profundo e postura reservada"
+};
+
 function normalizeWeights(raw = {}) {
     const out = { ...DEFAULT_WEIGHTS };
     for (const k of Object.keys(DEFAULT_WEIGHTS)) {
@@ -58,6 +69,16 @@ function normalizeWeights(raw = {}) {
         }
     }
     return out;
+}
+
+function normalizeHorizonPrefs(raw = {}) {
+    return {
+        signo: String(raw?.signo || "").trim(),
+        termo: String(raw?.termo || "").trim(),
+        face: String(raw?.face || "").trim(),
+        decano: String(raw?.decano || "").trim(),
+        modoFiltro: raw?.modoFiltro === "restrito" ? "restrito" : "bonus"
+    };
 }
 
 /* Mapeia as fronteiras críticas na janela: troca de Signo, Termo Egípcio, Face Caldeia e Seita */
@@ -122,6 +143,85 @@ function buildSensitivityBoundaries(mapa, windowStartMs, windowEndMs, planetsAt,
     return fronteiras;
 }
 
+/* Extrai as opções reais de Signo, Termo, Face e Decano presentes na janela pesquisada */
+function buildHorizonOptions(mapa, windowStartMs, windowEndMs, offsetMin) {
+    const stepMs = (windowEndMs - windowStartMs) > 6 * 3600000 ? 4 * 60000 : 60000;
+    const maps = { signos: new Map(), termos: new Map(), faces: new Map(), decanos: new Map() };
+
+    const register = (map, key, hora, extra) => {
+        const prev = map.get(key);
+        if (!prev) {
+            map.set(key, { valor: key, inicio: hora, fim: hora, ...extra });
+        } else {
+            prev.fim = hora;
+        }
+    };
+
+    for (let ms = windowStartMs; ms <= windowEndMs; ms += stepMs) {
+        const ang = calcAngles(Astronomy.MakeTime(new Date(ms)), mapa.latitude, mapa.longitude);
+        const sIdx = Math.floor(ang.asc / 30);
+        const signo = SIGNS[sIdx].nome;
+        const termo = getEgyptianTermLord(ang.asc);
+        const face = getChaldeanFaceLord(ang.asc);
+        const decNum = Math.min(3, Math.floor((ang.asc % 30) / 10) + 1);
+        const hora = fmtLocalHHMM(new Date(ms), offsetMin);
+
+        register(maps.signos, signo, hora, {
+            label: signo,
+            traco: SIGN_PHYS_SHORT[signo] || ""
+        });
+        register(maps.termos, termo, hora, {
+            label: `Termo de ${termo}`,
+            traco: PLANET_PHYS_MODIFIER[termo] || ""
+        });
+        register(maps.faces, face, hora, {
+            label: `Face de ${face}`,
+            traco: PLANET_PHYS_MODIFIER[face] || ""
+        });
+        register(maps.decanos, String(decNum), hora, {
+            label: `${decNum}º Decano (${(decNum - 1) * 10}°–${decNum * 10}° · Face de ${face})`,
+            traco: PLANET_PHYS_MODIFIER[face] || ""
+        });
+    }
+
+    return {
+        signos: [...maps.signos.values()],
+        termos: [...maps.termos.values()],
+        faces: [...maps.faces.values()],
+        decanos: [...maps.decanos.values()]
+    };
+}
+
+function evalHorizonMatch(ascLon, horizonPrefs = {}) {
+    const signo = SIGNS[Math.floor(ascLon / 30)].nome;
+    const termo = getEgyptianTermLord(ascLon);
+    const face = getChaldeanFaceLord(ascLon);
+    const decano = String(Math.min(3, Math.floor((ascLon % 30) / 10) + 1));
+
+    let rawScore = 0;
+    let matchesAll = true;
+    const hits = [];
+
+    if (horizonPrefs.signo) {
+        if (horizonPrefs.signo === signo) { rawScore += 6.0; hits.push(`Signo ${signo}`); }
+        else matchesAll = false;
+    }
+    if (horizonPrefs.termo) {
+        if (horizonPrefs.termo === termo) { rawScore += 4.0; hits.push(`Termo de ${termo}`); }
+        else matchesAll = false;
+    }
+    if (horizonPrefs.face) {
+        if (horizonPrefs.face === face) { rawScore += 3.5; hits.push(`Face de ${face}`); }
+        else matchesAll = false;
+    }
+    if (horizonPrefs.decano) {
+        if (String(horizonPrefs.decano) === decano) { rawScore += 3.0; hits.push(`${decano}º Decano`); }
+        else matchesAll = false;
+    }
+
+    return { rawScore, matchesAll, hits };
+}
+
 /* Constrói justificativa clássica em prosa corrida para um candidato */
 function buildCandidateProse(cand, exactChart, totalEventos) {
     const ascSign = exactChart.angulos.asc.signo;
@@ -140,6 +240,7 @@ function buildCandidateProse(cand, exactChart, totalEventos) {
     if ((sc.liberacaoZodiacal || 0) > 0) pilares.push(`Liberação Zodiacal com ${sc.liberacaoZodiacal} pontos`);
     if ((sc.animodar || 0) > 0) pilares.push(`Animodar com ${sc.animodar} pontos`);
     if ((sc.trutina || 0) > 0) pilares.push(`Trutina de Hermes com ${sc.trutina} pontos`);
+    if ((sc.fisionomia || 0) > 0) pilares.push(`Fisionomia e Horizonte com ${sc.fisionomia} pontos`);
 
     const pilarTxt = pilares.length
         ? `A sustentação deste horário apoia-se em ${pilares.slice(0, 4).join(", ")}.`
@@ -196,6 +297,7 @@ function runRectification(mapa, options = {}) {
     const turnoInicio = Number(options.turnoInicioHora ?? 6);
     const turnoFim = Number(options.turnoFimHora ?? 12);
     const weights = normalizeWeights(options.weights);
+    const horizonPrefs = normalizeHorizonPrefs(options.horizonPrefs);
 
     const { dayStartMs, dayEndMs, offsetMin } = getLocalDayBoundsUtc(mapa);
     const baseDate = getBaseBirthDate(mapa, "12:00:00");
@@ -228,6 +330,7 @@ function runRectification(mapa, options = {}) {
     const planetsAt = buildDayPlanetInterpolator(dayStartMs);
 
     const fronteirasSensibilidade = buildSensitivityBoundaries(mapa, windowStartMs, windowEndMs, planetsAt, offsetMin);
+    const opcoesHorizonte = buildHorizonOptions(mapa, windowStartMs, windowEndMs, offsetMin);
 
     const curva = [];
     const avaliados = new Map();
@@ -273,8 +376,10 @@ function runRectification(mapa, options = {}) {
         const wAnim = Number((rawAnimodar * weights.animodar).toFixed(2));
         const wTrut = Number((rawTrutina * weights.trutina).toFixed(2));
         const wHora = Number((bonusBonatti.score * weights.horaPlanetaria).toFixed(2));
+        const hMatch = evalHorizonMatch(res.ascLon, horizonPrefs);
+        const wFis = Number((hMatch.rawScore * weights.fisionomia).toFixed(2));
 
-        const scoreTotal = wDP + wProf + wRS + wFird + wZR + wTr + wAnim + wTrut + wHora;
+        const scoreTotal = wDP + wProf + wRS + wFird + wZR + wTr + wAnim + wTrut + wHora + wFis;
 
         const full = {
             ...res,
@@ -287,10 +392,13 @@ function runRectification(mapa, options = {}) {
                 transitosAngulos: wTr,
                 animodar: wAnim,
                 trutina: wTrut,
-                horaPlanetaria: wHora
+                horaPlanetaria: wHora,
+                fisionomia: wFis
             },
             bonatti: bonusBonatti,
-            scoreTotal: Number(scoreTotal.toFixed(2))
+            scoreTotal: Number(scoreTotal.toFixed(2)),
+            matchesHorizon: hMatch.matchesAll,
+            horizonHits: hMatch.hits
         };
         avaliados.set(key, full);
         return full;
@@ -327,11 +435,16 @@ function runRectification(mapa, options = {}) {
     evalAndStore(baseDate.getTime());
 
     const allSorted = [...avaliados.values()].sort((a, b) => b.scoreTotal - a.scoreTotal);
-    const maxScore = Math.max(1, allSorted[0]?.scoreTotal || 1);
+    const hasPrefs = Boolean(horizonPrefs.signo || horizonPrefs.termo || horizonPrefs.face || horizonPrefs.decano);
+    const poolRanking = (hasPrefs && horizonPrefs.modoFiltro === "restrito")
+        ? allSorted.filter((c) => c.matchesHorizon)
+        : allSorted;
+    const listaFinal = poolRanking.length ? poolRanking : allSorted;
+    const maxScore = Math.max(1, listaFinal[0]?.scoreTotal || 1);
     const topCandidatos = [];
 
-    for (const cand of allSorted) {
-        if (topCandidatos.some((t) => Math.abs(t.ms - cand.ms) < 6 * 60000)) continue;
+    for (const cand of listaFinal) {
+        if (topCandidatos.some((t) => Math.abs(new Date(t.dataIso).getTime() - cand.ms) < 6 * 60000)) continue;
         const dt = new Date(cand.ms);
         const horaStr = fmtLocalHHMMSS(dt, offsetMin);
         const exactChart = analyzeTraditionalChart(
@@ -354,6 +467,7 @@ function runRectification(mapa, options = {}) {
             espirito: exactChart.partes[1]?.formatado || "—",
             bonatti: cand.bonatti,
             scoresPorTecnica: cand.weightedScores,
+            horizonHits: cand.horizonHits || [],
             detalhesEventos: cand.detalhesEventos
         };
 
@@ -402,7 +516,9 @@ function runRectification(mapa, options = {}) {
         nimudharat: { animodar, trutina },
         rankingSignos,
         topCandidatos,
-        curva
+        curva,
+        opcoesHorizonte,
+        horizonPrefs
     };
 }
 
@@ -411,6 +527,7 @@ function compareCandidateTimes(mapa, horarios = [], options = {}) {
     const baseDate = getBaseBirthDate(mapa, "12:00:00");
     const primaryKey = options.primaryKey === "naibod" ? "naibod" : "ptolemy";
     const weights = normalizeWeights(options.weights);
+    const horizonPrefs = normalizeHorizonPrefs(options.horizonPrefs);
     const eventos = Array.isArray(options.eventos) ? options.eventos : getEventosRetificacao(mapa.id);
     const eventsCtx = precomputeEventsContext(eventos, mapa, baseDate);
     const planetsAt = buildDayPlanetInterpolator(dayStartMs);
@@ -437,6 +554,8 @@ function compareCandidateTimes(mapa, horarios = [], options = {}) {
         const wZR = Number((bio.scoresByTech.liberacaoZodiacal * weights.liberacaoZodiacal).toFixed(2));
         const wTr = Number((bio.scoresByTech.transitosAngulos * weights.transitosAngulos).toFixed(2));
         const wHora = Number((bonatti.score * weights.horaPlanetaria).toFixed(2));
+        const hMatch = evalHorizonMatch(bio.ascLon, horizonPrefs);
+        const wFis = Number((hMatch.rawScore * weights.fisionomia).toFixed(2));
 
         const item = {
             horario: fmtLocalHHMMSS(dt, offsetMin),
@@ -448,7 +567,7 @@ function compareCandidateTimes(mapa, horarios = [], options = {}) {
             fortuna: exactChart.partes[0]?.formatado || "—",
             espirito: exactChart.partes[1]?.formatado || "—",
             bonatti,
-            scoreTotal: Number((wDP + wProf + wRS + wFird + wZR + wTr + wHora).toFixed(2)),
+            scoreTotal: Number((wDP + wProf + wRS + wFird + wZR + wTr + wHora + wFis).toFixed(2)),
             scoresPorTecnica: {
                 direcoesPrimarias: wDP,
                 profeccoes: wProf,
@@ -456,8 +575,10 @@ function compareCandidateTimes(mapa, horarios = [], options = {}) {
                 firdaria: wFird,
                 liberacaoZodiacal: wZR,
                 transitosAngulos: wTr,
-                horaPlanetaria: wHora
+                horaPlanetaria: wHora,
+                fisionomia: wFis
             },
+            horizonHits: hMatch.hits,
             detalhesEventos: bio.detalhesEventos
         };
 

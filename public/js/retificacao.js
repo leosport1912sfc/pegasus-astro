@@ -21,6 +21,13 @@ window.RetificacaoUI = (() => {
       primaryKey: "ptolemy",
       conceptionLat: "",
       conceptionLng: "",
+      horizonPrefs: {
+        signo: "",
+        termo: "",
+        face: "",
+        decano: "",
+        modoFiltro: "bonus"
+      },
       weights: {
         direcoesPrimarias: 1.0,
         profeccoes: 1.0,
@@ -30,7 +37,8 @@ window.RetificacaoUI = (() => {
         transitosAngulos: 1.0,
         animodar: 1.0,
         trutina: 1.0,
-        horaPlanetaria: 1.0
+        horaPlanetaria: 1.0,
+        fisionomia: 1.0
       }
     },
     bound: false
@@ -139,7 +147,8 @@ window.RetificacaoUI = (() => {
         body: JSON.stringify({
           horarios: local.horariosComparar,
           primaryKey: local.params.primaryKey,
-          weights: local.params.weights
+          weights: local.params.weights,
+          horizonPrefs: local.params.horizonPrefs
         })
       });
       if (res.ok) {
@@ -248,6 +257,8 @@ window.RetificacaoUI = (() => {
       ? anim.candidatos
       : [...(anim?.candidatosAsc || []), ...(anim?.candidatosMc || [])];
 
+    const hasHorizonPanel = fronteiras.length > 0 || Boolean(r.opcoesHorizonte);
+
     return `
       ${parecer ? `
       <section class="card col-12">
@@ -307,12 +318,13 @@ window.RetificacaoUI = (() => {
         ${renderJanusTrutinaHTML(trut)}
       </section>
 
-      ${fronteiras.length ? `
+      ${hasHorizonPanel ? `
       <section class="card col-12">
         <div class="card-header">
-          <div><span class="kicker">SENSIBILIDADE DO HORIZONTE</span><h2 class="serif-title">Fronteiras Críticas na Janela Pesquisada</h2></div>
+          <div><span class="kicker">SENSIBILIDADE DO HORIZONTE</span><h2 class="serif-title">Fronteiras Críticas e Personalização por Fisionomia</h2></div>
           <span class="pill">${fronteiras.length} transição(ões)</span>
         </div>
+        ${fronteiras.length ? `
         <p class="muted" style="font-size:0.84rem; margin-bottom:10px; color:var(--text-primary);">
           Como o céu gira cerca de um grau a cada quatro minutos, pequenas diferenças no relógio podem deslocar o Ascendente para outro Termo Egípcio, outra Face Caldeia ou até outro signo. Observe onde ocorrem essas viradas na sua janela:
         </p>
@@ -329,7 +341,42 @@ window.RetificacaoUI = (() => {
                 </tr>`).join("")}
             </tbody>
           </table>
-        </div>
+        </div>` : `<p class="muted" style="font-size:0.84rem; margin-bottom:10px;">Não há trocas de Signo, Termo Egípcio, Face Caldeia ou Seita dentro desta janela estreita.</p>`}
+
+        ${r.opcoesHorizonte ? (() => {
+          const oh = r.opcoesHorizonte;
+          const hp = local.params.horizonPrefs;
+          const renderOpts = (arr, selVal, placeholder) =>
+            `<option value="">${placeholder}</option>` +
+            (arr || []).map((o) =>
+              `<option value="${escapeHtml(o.valor)}" ${selVal === o.valor ? "selected" : ""}>${escapeHtml(o.label)} (${o.inicio}–${o.fim}) — ${escapeHtml(o.traco)}</option>`
+            ).join("");
+          return `
+            <hr class="divider" style="margin:14px 0;" />
+            <div style="margin-bottom:8px;">
+              <span class="kicker">PERSONALIZAÇÃO POR FISIONOMIA &amp; HORIZONTE (OPÇÕES NESTA JANELA)</span>
+              <p class="muted" style="font-size:0.82rem; margin-top:4px; color:var(--text-primary);">
+                Selecione as características que mais refletem a aparência real do nativo dentre as opções disponíveis nesta janela. Cada escolha soma pontos ao ranking ou filtra estritamente os horários compatíveis.
+              </p>
+            </div>
+            <div class="form-grid">
+              <div class="field"><label for="retif-hp-signo">Signo Ascendente</label><select id="retif-hp-signo">${renderOpts(oh.signos, hp.signo, "Qualquer signo na janela")}</select></div>
+              <div class="field"><label for="retif-hp-termo">Termo Egípcio</label><select id="retif-hp-termo">${renderOpts(oh.termos, hp.termo, "Qualquer termo na janela")}</select></div>
+              <div class="field"><label for="retif-hp-face">Face Caldeia</label><select id="retif-hp-face">${renderOpts(oh.faces, hp.face, "Qualquer face na janela")}</select></div>
+              <div class="field"><label for="retif-hp-decano">Decano</label><select id="retif-hp-decano">${renderOpts(oh.decanos, hp.decano, "Qualquer decano na janela")}</select></div>
+              <div class="field">
+                <label for="retif-hp-modo">Modo de Aplicação</label>
+                <select id="retif-hp-modo">
+                  <option value="bonus" ${hp.modoFiltro === "bonus" ? "selected" : ""}>Somar Pontuação (Bônus no ranking)</option>
+                  <option value="restrito" ${hp.modoFiltro === "restrito" ? "selected" : ""}>Filtrar Estritamente (só horários compatíveis)</option>
+                </select>
+              </div>
+              <div class="field" style="display:flex; align-items:flex-end; gap:8px;">
+                <button type="button" class="btn btn-sm btn-primary" id="btn-retif-aplicar-hp">Aplicar e Recalcular</button>
+                <button type="button" class="btn btn-sm btn-ghost" id="btn-retif-limpar-hp">Limpar</button>
+              </div>
+            </div>`;
+        })() : ""}
       </section>` : ""}
 
       <section class="card col-12">
@@ -346,6 +393,7 @@ window.RetificacaoUI = (() => {
                   <span class="muted" style="font-size:0.82rem; margin-left:6px;">ASC ${cand.asc} · MC ${cand.mc} · ${cand.seita} · Almuten ${cand.almuten}</span>
                 </div>
                 <div style="display:flex; align-items:center; gap:6px;">
+                  ${(cand.horizonHits || []).length ? `<span class="pill pill-ok">✓ ${cand.horizonHits.join(" · ")}</span>` : ""}
                   <span class="pill ${i === 0 ? "pill-ok" : ""}">${cand.confiancaPct}% · ${cand.scoreTotal} pts</span>
                   <button type="button" class="btn btn-sm btn-ghost" data-retif-add-cmp="${cand.horario}">+ Comparar</button>
                   <button type="button" class="btn btn-sm btn-primary" data-retif-aplicar="${cand.horario}">Aplicar</button>
@@ -388,6 +436,7 @@ window.RetificacaoUI = (() => {
                 <tr><td><strong>Direções Primárias</strong></td>${local.comparacao.map((c) => `<td>${c.scoresPorTecnica.direcoesPrimarias}</td>`).join("")}</tr>
                 <tr><td><strong>Profecções e Rev. Solar</strong></td>${local.comparacao.map((c) => `<td>${c.scoresPorTecnica.profeccoes} / ${c.scoresPorTecnica.revolucaoSolar}</td>`).join("")}</tr>
                 <tr><td><strong>Firdaria e Lib. Zodiacal</strong></td>${local.comparacao.map((c) => `<td>${c.scoresPorTecnica.firdaria} / ${c.scoresPorTecnica.liberacaoZodiacal}</td>`).join("")}</tr>
+                <tr><td><strong>Fisionomia / Horizonte</strong></td>${local.comparacao.map((c) => `<td>${c.scoresPorTecnica.fisionomia ?? 0}${(c.horizonHits || []).length ? `<div class="muted" style="font-size:0.72rem;">${c.horizonHits.join(" · ")}</div>` : ""}</td>`).join("")}</tr>
                 <tr><td><strong>Hora Planetária</strong></td>${local.comparacao.map((c) => `<td style="font-size:0.78rem;">${c.bonatti?.relacao || "—"}</td>`).join("")}</tr>
                 <tr><td><strong>Porte e Fisionomia</strong></td>${local.comparacao.map((c) => `<td style="font-size:0.78rem;">${c.fisionomia || "—"}</td>`).join("")}</tr>
                 <tr><td><strong>Ação</strong></td>${local.comparacao.map((c) => `<td><button type="button" class="btn btn-sm btn-primary" data-retif-aplicar="${c.horario}">Aplicar ${c.horario}</button></td>`).join("")}</tr>
@@ -494,6 +543,7 @@ window.RetificacaoUI = (() => {
                   <div class="field"><label>Trutina de Hermes · ${w.trutina}</label><input type="range" min="0" max="2" step="0.25" value="${w.trutina}" data-retif-w="trutina" /></div>
                   <div class="field"><label>Animodar · ${w.animodar}</label><input type="range" min="0" max="2" step="0.25" value="${w.animodar}" data-retif-w="animodar" /></div>
                   <div class="field"><label>Liberação Zodiacal · ${w.liberacaoZodiacal}</label><input type="range" min="0" max="2" step="0.25" value="${w.liberacaoZodiacal}" data-retif-w="liberacaoZodiacal" /></div>
+                  <div class="field"><label>Fisionomia / Horizonte · ${w.fisionomia}</label><input type="range" min="0" max="2" step="0.25" value="${w.fisionomia}" data-retif-w="fisionomia" /></div>
                   <div class="field"><label>Latitude da Concepção</label><input type="number" step="0.0001" id="retif-conc-lat" placeholder="${mapa.latitude}" value="${local.params.conceptionLat}" /></div>
                   <div class="field"><label>Longitude da Concepção</label><input type="number" step="0.0001" id="retif-conc-lng" placeholder="${mapa.longitude}" value="${local.params.conceptionLng}" /></div>
                 </div>
@@ -565,6 +615,11 @@ window.RetificacaoUI = (() => {
       else if (e.target.id === "retif-chave") local.params.primaryKey = e.target.value;
       else if (e.target.id === "retif-conc-lat") local.params.conceptionLat = e.target.value;
       else if (e.target.id === "retif-conc-lng") local.params.conceptionLng = e.target.value;
+      else if (e.target.id === "retif-hp-signo") local.params.horizonPrefs.signo = e.target.value;
+      else if (e.target.id === "retif-hp-termo") local.params.horizonPrefs.termo = e.target.value;
+      else if (e.target.id === "retif-hp-face") local.params.horizonPrefs.face = e.target.value;
+      else if (e.target.id === "retif-hp-decano") local.params.horizonPrefs.decano = e.target.value;
+      else if (e.target.id === "retif-hp-modo") local.params.horizonPrefs.modoFiltro = e.target.value;
       else if (e.target.dataset.retifW) {
         local.params.weights[e.target.dataset.retifW] = Number(e.target.value);
         draw();
@@ -576,6 +631,12 @@ window.RetificacaoUI = (() => {
 
       if (e.target.id === "btn-retif-executar") { executarRetificacao(); return; }
       if (e.target.id === "btn-retif-comparar") { executarComparacao(); return; }
+      if (e.target.id === "btn-retif-aplicar-hp") { executarRetificacao(); return; }
+      if (e.target.id === "btn-retif-limpar-hp") {
+        local.params.horizonPrefs = { signo: "", termo: "", face: "", decano: "", modoFiltro: "bonus" };
+        executarRetificacao();
+        return;
+      }
 
       const tv = e.target.closest("[data-trutina-view]");
       if (tv) {
@@ -648,6 +709,7 @@ window.RetificacaoUI = (() => {
       local.resultado = null;
       local.comparacao = null;
       local.horariosComparar = [];
+      local.params.horizonPrefs = { signo: "", termo: "", face: "", decano: "", modoFiltro: "bonus" };
       carregarEventos(mapa.id);
     } else {
       draw();

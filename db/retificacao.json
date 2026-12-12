@@ -69,6 +69,14 @@
   ],
   "7dd06518-09ca-4a47-81c1-11d6dfcf5c1d": [
     {
+      "id": "ev_1797062113850",
+      "data": "2005-04-12",
+      "titulo": "Perda Ente Querido",
+      "categoria": "perda_luto",
+      "peso": 2,
+      "notas": ""
+    },
+    {
       "id": "ev_1796701204303",
       "data": "2012-12-12",
       "titulo": "Ensino Médio",
@@ -77,17 +85,17 @@
       "notas": ""
     },
     {
-      "id": "ev_1796701069413",
-      "data": "2016-05-04",
+      "id": "ev_1797062712462",
+      "data": "2016-04-05",
       "titulo": "Início da Faculdade UFJF",
       "categoria": "estudos_viagem",
       "peso": 2,
       "notas": ""
     },
     {
-      "id": "ev_1796701111957",
+      "id": "ev_1797062864361",
       "data": "2017-03-07",
-      "titulo": "Início da Faculdade UFJF",
+      "titulo": "Início da Faculdade UFMG",
       "categoria": "estudos_viagem",
       "peso": 2,
       "notas": ""
