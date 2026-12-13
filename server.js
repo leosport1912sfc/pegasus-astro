@@ -4,6 +4,7 @@ const path = require("path");
 const db = require("./db/database");
 const cms = require("./db/cms");
 const { applyNatalEditorialReform, applyPrevisoesEditorialReform } = require("./engine/natal-prose");
+const { enrichStarsCatalog, enrichStarContacts } = require("./engine/fixed-stars-pdf-enrich");
 
 const { calculateChartPositions, toUtcDate } = require("./engine/ephemeris");
 const { analyzeTraditionalChart } = require("./engine/traditional");
@@ -92,7 +93,7 @@ function getAllImagesManifest() {
 
 function computeFullChart(mapa, refDate = new Date()) {
   const raw = calculateChartPositions(mapa);
-  const base = analyzeTraditionalChart(raw, { seitaModo: mapa.seitaModo });
+  const base = analyzeTraditionalChart(raw, { seitaModo: mapa.seitaModo, sexo: mapa.sexo });
   const calculo = enrichChartWithTexts(base, mapa, refDate);
   const direcoesPrimarias = calculatePrimaryDirections(calculo, mapa, refDate);
   const sintesePreditiva = buildIntegratedPredictiveSynthesis(
@@ -121,15 +122,50 @@ function computeFullChart(mapa, refDate = new Date()) {
     horaNatal = null;
   }
 
-  const rawStarsList =
+  const rawStarsList = enrichStarsCatalog(
     fixedStarsModule.FIXED_STARS ||
     fixedStarsModule.CATALOG ||
     fixedStarsModule.ESTRELAS_FIXAS ||
     fixedStarsModule.STARS ||
     Object.values(fixedStarsModule).find((v) => Array.isArray(v) && v.length > 0 && (v[0]?.nome || v[0]?.name)) ||
-    [];
+    []
+  );
+
+  if (Array.isArray(calculo.estrelasConjuncoes)) {
+    calculo.estrelasConjuncoes = enrichStarContacts(calculo.estrelasConjuncoes);
+  }
 
   const todasEstrelasCatalogo = buildFullPrecessedStarsCatalog(rawStarsList, mapa, calculo);
+
+  // Inclui eventuais conjunções natais de estrelas novas trazidas pelo catálogo do PDF
+  if (Array.isArray(calculo.estrelasConjuncoes) && Array.isArray(todasEstrelasCatalogo)) {
+    const existingNames = new Set(calculo.estrelasConjuncoes.map((s) => s.estrela));
+    for (const cat of todasEstrelasCatalogo) {
+      const hasRealTarget = cat.alvo && !String(cat.alvo).startsWith("Casa ");
+      const isPartil = cat.orb !== null && cat.orb !== undefined && Number(cat.orb) <= 1.0 && hasRealTarget;
+      const isConj = Boolean(cat.temConjuncaoNatal) || isPartil;
+      if (isConj && !existingNames.has(cat.estrela)) {
+        calculo.estrelasConjuncoes.push({
+          estrela: cat.estrela,
+          mag: cat.mag ?? null,
+          constelacao: cat.constelacao,
+          lon: cat.lon,
+          signo: cat.signo,
+          signIndex: cat.signIndex,
+          posicao: cat.posicao,
+          alvo: cat.alvo || `Casa ${cat.casa}`,
+          casa: cat.casa,
+          house: cat.casa,
+          orb: cat.orb,
+          partil: Boolean(cat.partil) || isPartil,
+          natureza: cat.natureza,
+          texto: cat.texto
+        });
+        existingNames.add(cat.estrela);
+      }
+    }
+    calculo.estrelasConjuncoes.sort((a, b) => (Number(a.orb ?? 99) - Number(b.orb ?? 99)));
+  }
 
   const fullChart = {
     ...calculo,
@@ -232,6 +268,12 @@ app.post("/api/mapas", (req, res) => {
 
 app.put("/api/mapas/:id", (req, res) => {
   const atualizado = db.atualizarMapa(req.params.id, req.body);
+  if (!atualizado) return res.status(404).json({ erro: "Mapa não encontrado." });
+  res.json(atualizado);
+});
+
+app.put("/api/mapas/:id/filtros", (req, res) => {
+  const atualizado = db.atualizarFiltros(req.params.id, req.body?.filtros ?? null);
   if (!atualizado) return res.status(404).json({ erro: "Mapa não encontrado." });
   res.json(atualizado);
 });
@@ -394,6 +436,12 @@ app.use("/api/mapas/:id/previsoes-avancadas", require("./routes/previsoes-avanca
 
 app.use("/api/mapas/:id/retificacao", require("./routes/retificacao")(db));
 
+// ==========================================================================
+// ROTAS DE VITALIDADE (HYLEG/ALCOCODEN) E RELACIONAMENTOS (SINASTRIA)
+// ==========================================================================
+
+app.use("/api/mapas", require("./routes/modulos-avancados")(db, computeFullChart));
+
 /* ==========================================================================
    ROTA DE RELATÓRIO / EXPORTAÇÃO PDF — PADRÃO EDITORIAL PÉGASUS
    ========================================================================== */
@@ -404,15 +452,32 @@ app.get("/relatorio/:id", (req, res) => {
   const c = computeFullChart(mapa, new Date());
   const cmsSnapshot = cms.getCms();
 
+  const savedF = mapa.filtros || null;
+  const savedStars = Array.isArray(savedF?.estrelas)
+    ? savedF.estrelas
+    : (Array.isArray(savedF?.stars) ? savedF.stars : null);
+  const savedParts = Array.isArray(savedF?.partes)
+    ? savedF.partes
+    : (Array.isArray(savedF?.parts) ? savedF.parts : null);
+
+  const baseStars = c.estrelasConjuncoes || [];
+
+  // Padrão automático: somente estrelas em conjunção partil (orbe <= 1°), salvo quando houver filtro salvo ou query na URL
   const selectedStars = req.query.stars !== undefined
-    ? req.query.stars.split(",").map((s) => s.trim()).filter(Boolean)
-    : null;
+    ? [...new Set(req.query.stars.split(",").map((s) => s.trim()).filter(Boolean))]
+    : (savedStars !== null
+      ? [...new Set(savedStars)]
+      : [...new Set(
+        baseStars
+          .filter((s) => Boolean(s.partil) || (s.orb !== null && s.orb !== undefined && Number(s.orb) <= 1.0))
+          .map((s) => s.estrela)
+      )]);
+
   const selectedParts = req.query.parts !== undefined
     ? req.query.parts.split(",").map((s) => s.trim()).filter(Boolean)
-    : null;
+    : savedParts;
 
   // Sincronização global das estrelas selecionadas
-  const baseStars = c.estrelasConjuncoes || [];
   let estrelasFiltradas = baseStars;
   if (selectedStars !== null) {
     const mapBase = new Map();
@@ -431,7 +496,8 @@ app.get("/relatorio/:id", (req, res) => {
           lon: b.lon ?? cat?.lon,
           signIndex: b.signIndex ?? cat?.signIndex,
           signo: b.signo ?? cat?.signo,
-          house: b.house ?? b.casa ?? cat?.casa
+          house: b.house ?? b.casa ?? cat?.casa,
+          texto: b.texto || cat?.texto || ""
         }));
       }
       if (!cat) return [];
@@ -472,9 +538,13 @@ app.get("/relatorio/:id", (req, res) => {
     : c.partes;
 
   const aspectosFiltrados = computeFilteredAspects(c, {
-    aspectType: req.query.aspectType || "signo_mediedade",
-    limitMaxOrbEnabled: req.query.limitMaxOrbEnabled === "1",
-    limitMaxOrbDeg: Number(req.query.limitMaxOrbDeg) || 0
+    aspectType: req.query.aspectType || savedF?.aspectType || "signo_mediedade",
+    limitMaxOrbEnabled: req.query.limitMaxOrbEnabled !== undefined
+      ? req.query.limitMaxOrbEnabled === "1"
+      : Boolean(savedF?.limitMaxOrbEnabled),
+    limitMaxOrbDeg: req.query.limitMaxOrbDeg !== undefined
+      ? Number(req.query.limitMaxOrbDeg) || 0
+      : Number(savedF?.limitMaxOrbDeg) || 0
   });
 
   const cParaSvg = { ...c, nomeMapa: mapa.nome, estrelasConjuncoes: estrelasFiltradas };

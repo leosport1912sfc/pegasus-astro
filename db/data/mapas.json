@@ -3,16 +3,34 @@
     "id": "7dd06518-09ca-4a47-81c1-11d6dfcf5c1d",
     "nome": "Leonardo Igor",
     "dataNascimento": "1995-03-08",
-    "horaNascimento": "09:16:40",
-    "cidade": "Belo Horizonte, MG, Brasil",
-    "latitude": -19.9167,
-    "longitude": -43.9345,
+    "horaNascimento": "09:14:05",
+    "cidade": "Belo Horizonte, Minas Gerais, Brasil",
+    "latitude": -19.9208,
+    "longitude": -43.9378,
     "fusoHorario": "-03:00",
     "notas": "Zodíaco Tropical · Casas de Signo Inteiro",
     "criadoEm": "2026-12-06T16:53:41.047Z",
-    "atualizadoEm": "2026-12-12T09:32:21.438Z",
+    "atualizadoEm": "2026-12-13T05:55:58.669Z",
     "sexo": "masculino",
-    "seitaModo": "diurna"
+    "seitaModo": "diurna",
+    "filtros": {
+      "estrelas": [
+        "Sheratan",
+        "Ain",
+        "Princeps",
+        "Giedi",
+        "Dabih",
+        "Nashira",
+        "Achernar",
+        "Talitha",
+        "Dubhe",
+        "Algedi"
+      ],
+      "partes": null,
+      "aspectType": "signo_mediedade",
+      "limitMaxOrbEnabled": false,
+      "limitMaxOrbDeg": 2
+    }
   },
   {
     "id": "770dfb69-45c1-4ff7-90f5-2d0bf248db57",
@@ -20,28 +38,29 @@
     "sexo": "feminino",
     "seitaModo": "auto",
     "dataNascimento": "1997-09-25",
-    "horaNascimento": "09:51:11",
+    "horaNascimento": "09:53:45",
     "cidade": "Bicas, Minas Gerais, Brasil",
     "latitude": -21.7253,
     "longitude": -43.0594,
     "fusoHorario": "-03:00",
     "notas": "",
     "criadoEm": "2026-12-07T19:29:44.644Z",
-    "atualizadoEm": "2026-12-12T09:26:51.064Z"
-  },
-  {
-    "id": "854d10ef-94e6-40da-b802-cc9dcc70f672",
-    "nome": "L. Igor",
-    "sexo": "masculino",
-    "seitaModo": "diurna",
-    "dataNascimento": "1995-03-08",
-    "horaNascimento": "09:09:01",
-    "cidade": "Belo Horizonte, Minas Gerais, Brasil",
-    "latitude": -19.9208,
-    "longitude": -43.9378,
-    "fusoHorario": "-03:00",
-    "notas": "",
-    "criadoEm": "2026-12-08T02:24:57.160Z",
-    "atualizadoEm": "2026-12-08T02:24:57.160Z"
+    "atualizadoEm": "2026-12-12T20:34:30.270Z",
+    "filtros": {
+      "estrelas": [
+        "Zuben Elgenubi",
+        "Ras Algethi",
+        "Armus",
+        "Sadalmelik",
+        "Fomalhaut",
+        "Cursa",
+        "Procyon",
+        "Albali"
+      ],
+      "partes": null,
+      "aspectType": "signo_mediedade",
+      "limitMaxOrbEnabled": false,
+      "limitMaxOrbDeg": 2
+    }
   }
 ]

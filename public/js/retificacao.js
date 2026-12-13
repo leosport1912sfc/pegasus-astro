@@ -18,6 +18,9 @@ window.RetificacaoUI = (() => {
       turnoInicioHora: 6,
       turnoFimHora: 12,
       gestationMonths: 10,
+      trutinaVariant: "auto",
+      customTimes: [],
+      onlyCustomTimes: false,
       primaryKey: "ptolemy",
       conceptionLat: "",
       conceptionLng: "",
@@ -180,6 +183,8 @@ window.RetificacaoUI = (() => {
     const p = trutina.parametros || {};
     const porMes = trutina.porMesLunar || [];
     const bq = trutina.baileyQuickening;
+    const varAtual = local.params.trutinaVariant || "auto";
+    const isManual = varAtual !== "auto";
 
     return `
       <div class="card-header">
@@ -193,9 +198,22 @@ window.RetificacaoUI = (() => {
           <button type="button" class="btn btn-sm ${local.trutinaView === "bailey" ? "btn-primary" : "btn-ghost"}" data-trutina-view="bailey">Vivificação de 5 Meses</button>
         </div>
       </div>
-      <p style="font-size:0.86rem; line-height:1.6; margin-bottom:12px;">
-        A <strong>Trutina de Hermes</strong> estabelece um espelho simétrico entre o céu da concepção e o céu do nascimento: o grau ocupado pela Lua na concepção tende a coincidir com o Ascendente ou o Descendente natal, enquanto o horizonte da concepção reflete a posição da Lua no nascimento. Nesta carta, a Lua natal encontra-se em <strong>${p.luaNatal}</strong>, posicionada <strong>${p.luaAcimaHorizonte ? "acima do horizonte" : "abaixo do horizonte"}</strong> em fase <strong>${p.luaCrescente ? "crescente" : "minguante"}</strong>, o que indica o <strong>Tipo ${p.tipoClassicoSugerido}</strong> como referência clássica principal.
+      <p style="font-size:0.86rem; line-height:1.6; margin-bottom:10px;">
+        A <strong>Trutina de Hermes</strong> estabelece um espelho simétrico entre o céu da concepção e o céu do nascimento: o grau ocupado pela Lua na concepção tende a coincidir com o Ascendente ou o Descendente natal, enquanto o horizonte da concepção reflete a posição da Lua no nascimento. Nesta carta, a Lua natal encontra-se em <strong>${p.luaNatal}</strong>, posicionada <strong>${p.luaAcimaHorizonte ? "acima do horizonte" : "abaixo do horizonte"}</strong> em fase <strong>${p.luaCrescente ? "crescente" : "minguante"}</strong>, o que indica o <strong>Tipo ${p.tipoClassicoSugerido}</strong> como referência clássica automática.
       </p>
+
+      <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:12px; padding:10px 12px; border:1px solid var(--border); border-radius:8px; background:var(--bg-elevated);">
+        <span style="font-size:0.8rem; font-weight:600;">Variante ativa (ex.: parto cesariana / antecipação):</span>
+        <select id="retif-trutina-var-inline" style="font-size:0.82rem; padding:4px 8px;">
+          <option value="auto" ${varAtual === "auto" ? "selected" : ""}>Automática (Clássica · Tipo ${p.tipoClassicoSugerido || "A"})</option>
+          <option value="A" ${varAtual === "A" ? "selected" : ""}>Tipo A</option>
+          <option value="B" ${varAtual === "B" ? "selected" : ""}>Tipo B</option>
+          <option value="C" ${varAtual === "C" ? "selected" : ""}>Tipo C</option>
+          <option value="D" ${varAtual === "D" ? "selected" : ""}>Tipo D</option>
+        </select>
+        <button type="button" class="btn btn-sm btn-primary" id="btn-retif-recalc-trutina">Recalcular</button>
+        ${isManual ? `<button type="button" class="btn btn-sm btn-ghost" id="btn-retif-trutina-auto">Voltar p/ Automática</button>` : ""}
+      </div>
 
       ${local.trutinaView === "bailey" && bq ? `
         <div class="guide-note" style="color:var(--text-primary);">
@@ -208,7 +226,7 @@ window.RetificacaoUI = (() => {
         <details class="interp-item" ${mes.mesesLunares === p.mesesLunaresSelecionados ? "open" : ""} style="margin-bottom:8px;">
           <summary style="cursor:pointer; display:flex; justify-content:space-between; list-style:none;">
             <strong>${mes.mesesLunares} Meses Lunares · cerca de ${mes.diasNominal} dias ou ${mes.semanasAprox} semanas</strong>
-            <span class="pill ${mes.mesesLunares === p.mesesLunaresSelecionados ? "pill-ok" : ""}">${mes.mesesLunares === p.mesesLunaresSelecionados ? "Ciclo Nominal ▾" : "Ver Variantes A–D ▾"}</span>
+            <span class="pill ${mes.mesesLunares === p.mesesLunaresSelecionados ? "pill-ok" : ""}">${mes.mesesLunares === p.mesesLunaresSelecionados ? "Ciclo Ativo ▾" : "Ver Variantes A–D ▾"}</span>
           </summary>
           <div class="table-wrap" style="margin-top:8px;">
             <table class="data-table">
@@ -218,25 +236,34 @@ window.RetificacaoUI = (() => {
         : `<tr><th>Variante</th><th>Data e Hora da Concepção</th><th>Lua na Concepção</th><th>Ascendente</th><th>Meio do Céu</th></tr>`}
               </thead>
               <tbody>
-                ${mes.variantes.map((v) => local.trutinaView === "retificada" ? `
-                  <tr style="${v.classico ? "background:var(--accent-soft); font-weight:700;" : ""}">
-                    <td><strong>Tipo ${v.tipo}</strong>${v.classico ? ` <span class="pill pill-ok">Clássico</span>` : ""}</td>
+                ${mes.variantes.map((v) => {
+          const ativaLinha = v.selecionado || (!isManual && v.classico && mes.mesesLunares === p.mesesLunaresSelecionados);
+          return local.trutinaView === "retificada" ? `
+                  <tr style="${ativaLinha ? "background:var(--accent-soft); font-weight:700;" : ""}">
+                    <td>
+                      <strong>Tipo ${v.tipo}</strong>
+                      ${v.classico ? ` <span class="pill">Clássico</span>` : ""}
+                      ${v.selecionado ? ` <span class="pill pill-ok">Selecionado</span>` : ""}
+                    </td>
                     <td><strong>${v.retificada.horario}</strong></td>
                     <td>${v.retificada.diffMinutos >= 0 ? "+" : ""}${v.retificada.diffMinutos} min</td>
                     <td>${v.retificada.asc} · MC ${v.retificada.mc}</td>
                     <td>${v.retificada.gestacaoDias} dias</td>
-                    <td style="display:flex; gap:4px;">
+                    <td style="display:flex; gap:4px; flex-wrap:wrap;">
+                      <button type="button" class="btn btn-sm ${v.selecionado ? "btn-primary" : "btn-ghost"}" data-retif-use-trutina="${mes.mesesLunares}|${v.tipo}" title="Usar esta variante e mês lunar como referência principal">★ Usar</button>
+                      <button type="button" class="btn btn-sm btn-ghost" data-retif-add-ranking="${v.retificada.horario}">+ Ranking</button>
                       <button type="button" class="btn btn-sm btn-ghost" data-retif-add-cmp="${v.retificada.horario}">+ Comparar</button>
                       <button type="button" class="btn btn-sm btn-primary" data-retif-aplicar="${v.retificada.horario}">Aplicar</button>
                     </td>
                   </tr>` : `
-                  <tr style="${v.classico ? "background:var(--accent-soft);" : ""}">
-                    <td><strong>Tipo ${v.tipo}</strong></td>
+                  <tr style="${ativaLinha ? "background:var(--accent-soft);" : ""}">
+                    <td><strong>Tipo ${v.tipo}</strong>${v.selecionado ? ` <span class="pill pill-ok">Selecionado</span>` : ""}</td>
                     <td>${v.concepcao.data} às ${v.concepcao.hora}</td>
                     <td>${v.concepcao.lua}</td>
                     <td>${v.concepcao.asc}</td>
                     <td>${v.concepcao.mc}</td>
-                  </tr>`).join("")}
+                  </tr>`;
+        }).join("")}
               </tbody>
             </table>
           </div>
@@ -308,6 +335,7 @@ window.RetificacaoUI = (() => {
           ${animLista.length ? animLista.slice(0, 6).map((c) => `
             <div style="display:inline-flex; gap:4px; align-items:center; border:1px solid var(--border); border-radius:8px; padding:4px 8px;">
               <span style="font-size:0.8rem;"><strong>${c.horario}</strong> · ${c.ponto || c.tipo} · ${c.almuten || ""}</span>
+              <button type="button" class="btn btn-sm btn-ghost" data-retif-add-ranking="${c.horario}">+ Ranking</button>
               <button type="button" class="btn btn-sm btn-ghost" data-retif-add-cmp="${c.horario}">+ Comp.</button>
               <button type="button" class="btn btn-sm btn-primary" data-retif-aplicar="${c.horario}">Aplicar</button>
             </div>`).join("") : `<p class="muted">Nenhum alinhamento exato do Animodar caiu dentro desta janela estreita.</p>`}
@@ -384,17 +412,40 @@ window.RetificacaoUI = (() => {
           <div><span class="kicker">RANKING CONSOLIDADO · CLIQUE PARA PROVAS E FISIONOMIA</span><h2 class="serif-title">Melhores Horários Candidatos</h2></div>
           <button type="button" class="btn btn-sm btn-primary" id="btn-retif-comparar">⚖ Comparar Selecionados (${local.horariosComparar.length})</button>
         </div>
+
+        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:12px; padding:10px 12px; border:1px solid var(--border); border-radius:8px; background:var(--bg-elevated);">
+          <label for="retif-custom-time" style="font-size:0.8rem; font-weight:600;">Incluir horário no ranking:</label>
+          <input type="time" step="1" id="retif-custom-time" value="${escapeHtml((local.mapa?.horaNascimento || "09:00:00").slice(0, 8))}" style="font-size:0.82rem; padding:4px 8px;" />
+          <button type="button" class="btn btn-sm btn-primary" id="btn-retif-add-custom">+ Incluir no Ranking</button>
+          <label style="display:inline-flex; align-items:center; gap:5px; font-size:0.8rem; cursor:pointer; margin-left:4px;">
+            <input type="checkbox" id="retif-only-custom" ${local.params.onlyCustomTimes ? "checked" : ""} ${!local.params.customTimes.length ? "disabled" : ""} />
+            Rankear apenas os horários escolhidos
+          </label>
+          ${local.params.customTimes.length ? `
+            <div style="width:100%; display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:4px;">
+              <span class="muted" style="font-size:0.76rem;">Escolhidos (${local.params.customTimes.length}):</span>
+              ${local.params.customTimes.map((h) => `
+                <span class="pill pill-ok" style="display:inline-flex; align-items:center; gap:5px;">
+                  ★ ${h}
+                  <button type="button" data-retif-del-custom="${h}" style="background:none; border:none; color:inherit; cursor:pointer; font-weight:700; padding:0 2px;">✕</button>
+                </span>`).join("")}
+              <button type="button" class="btn btn-sm btn-ghost" id="btn-retif-clear-custom">Limpar todos</button>
+            </div>` : ""}
+        </div>
+
         <div class="interp-list">
           ${top.map((cand, i) => `
             <details class="interp-item" ${i === 0 ? "open" : ""}>
               <summary style="cursor:pointer; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; list-style:none;">
                 <div>
                   <strong>${i + 1}º · ${cand.horario}</strong>
+                  ${cand.manual ? `<span class="pill pill-ok" style="margin-left:4px;">★ Escolhido</span>` : ""}
                   <span class="muted" style="font-size:0.82rem; margin-left:6px;">ASC ${cand.asc} · MC ${cand.mc} · ${cand.seita} · Almuten ${cand.almuten}</span>
                 </div>
                 <div style="display:flex; align-items:center; gap:6px;">
                   ${(cand.horizonHits || []).length ? `<span class="pill pill-ok">✓ ${cand.horizonHits.join(" · ")}</span>` : ""}
                   <span class="pill ${i === 0 ? "pill-ok" : ""}">${cand.confiancaPct}% · ${cand.scoreTotal} pts</span>
+                  ${cand.manual ? `<button type="button" class="btn btn-sm btn-ghost" data-retif-del-custom="${cand.horario}" title="Remover do ranking">✕</button>` : ""}
                   <button type="button" class="btn btn-sm btn-ghost" data-retif-add-cmp="${cand.horario}">+ Comparar</button>
                   <button type="button" class="btn btn-sm btn-primary" data-retif-aplicar="${cand.horario}">Aplicar</button>
                 </div>
@@ -526,6 +577,17 @@ window.RetificacaoUI = (() => {
             </div>
 
             <div class="field">
+              <label for="retif-trutina-var">Variante da Trutina</label>
+              <select id="retif-trutina-var">
+                <option value="auto" ${local.params.trutinaVariant === "auto" ? "selected" : ""}>Automática (Clássica)</option>
+                <option value="A" ${local.params.trutinaVariant === "A" ? "selected" : ""}>Forçar Tipo A</option>
+                <option value="B" ${local.params.trutinaVariant === "B" ? "selected" : ""}>Forçar Tipo B</option>
+                <option value="C" ${local.params.trutinaVariant === "C" ? "selected" : ""}>Forçar Tipo C</option>
+                <option value="D" ${local.params.trutinaVariant === "D" ? "selected" : ""}>Forçar Tipo D</option>
+              </select>
+            </div>
+
+            <div class="field field-full">
               <label for="retif-chave">Chave das Direções Primárias</label>
               <select id="retif-chave">
                 <option value="ptolemy" ${local.params.primaryKey === "ptolemy" ? "selected" : ""}>Ptolomeu · 1° por ano</option>
@@ -612,6 +674,13 @@ window.RetificacaoUI = (() => {
       else if (e.target.id === "retif-turno-ini") local.params.turnoInicioHora = Number(e.target.value);
       else if (e.target.id === "retif-turno-fim") local.params.turnoFimHora = Number(e.target.value);
       else if (e.target.id === "retif-gestacao-meses") local.params.gestationMonths = Number(e.target.value);
+      else if (e.target.id === "retif-trutina-var" || e.target.id === "retif-trutina-var-inline") {
+        local.params.trutinaVariant = e.target.value;
+      }
+      else if (e.target.id === "retif-only-custom") {
+        local.params.onlyCustomTimes = e.target.checked;
+        executarRetificacao();
+      }
       else if (e.target.id === "retif-chave") local.params.primaryKey = e.target.value;
       else if (e.target.id === "retif-conc-lat") local.params.conceptionLat = e.target.value;
       else if (e.target.id === "retif-conc-lng") local.params.conceptionLng = e.target.value;
@@ -634,6 +703,64 @@ window.RetificacaoUI = (() => {
       if (e.target.id === "btn-retif-aplicar-hp") { executarRetificacao(); return; }
       if (e.target.id === "btn-retif-limpar-hp") {
         local.params.horizonPrefs = { signo: "", termo: "", face: "", decano: "", modoFiltro: "bonus" };
+        executarRetificacao();
+        return;
+      }
+      if (e.target.id === "btn-retif-recalc-trutina") { executarRetificacao(); return; }
+      if (e.target.id === "btn-retif-trutina-auto") {
+        local.params.trutinaVariant = "auto";
+        executarRetificacao();
+        return;
+      }
+
+      if (e.target.id === "btn-retif-add-custom") {
+        const inp = document.getElementById("retif-custom-time");
+        const raw = String(inp?.value || "").trim();
+        if (!raw) return;
+        const norm = raw.length === 5 ? `${raw}:00` : raw;
+        if (!local.params.customTimes.includes(norm)) {
+          local.params.customTimes.push(norm);
+        }
+        executarRetificacao();
+        return;
+      }
+
+      const btnAddRank = e.target.closest("[data-retif-add-ranking]");
+      if (btnAddRank) {
+        e.preventDefault();
+        e.stopPropagation();
+        const raw = String(btnAddRank.dataset.retifAddRanking || "").trim();
+        const norm = raw.length === 5 ? `${raw}:00` : raw;
+        if (norm && !local.params.customTimes.includes(norm)) {
+          local.params.customTimes.push(norm);
+        }
+        executarRetificacao();
+        return;
+      }
+
+      const btnDelCustom = e.target.closest("[data-retif-del-custom]");
+      if (btnDelCustom) {
+        e.preventDefault();
+        e.stopPropagation();
+        const h = btnDelCustom.dataset.retifDelCustom;
+        local.params.customTimes = local.params.customTimes.filter((x) => x !== h);
+        if (!local.params.customTimes.length) local.params.onlyCustomTimes = false;
+        executarRetificacao();
+        return;
+      }
+
+      if (e.target.id === "btn-retif-clear-custom") {
+        local.params.customTimes = [];
+        local.params.onlyCustomTimes = false;
+        executarRetificacao();
+        return;
+      }
+
+      const btnUseTrut = e.target.closest("[data-retif-use-trutina]");
+      if (btnUseTrut) {
+        const [mesStr, tipoStr] = btnUseTrut.dataset.retifUseTrutina.split("|");
+        local.params.gestationMonths = Number(mesStr) || local.params.gestationMonths;
+        local.params.trutinaVariant = tipoStr || "auto";
         executarRetificacao();
         return;
       }
@@ -709,6 +836,9 @@ window.RetificacaoUI = (() => {
       local.resultado = null;
       local.comparacao = null;
       local.horariosComparar = [];
+      local.params.trutinaVariant = "auto";
+      local.params.customTimes = [];
+      local.params.onlyCustomTimes = false;
       local.params.horizonPrefs = { signo: "", termo: "", face: "", decano: "", modoFiltro: "bonus" };
       carregarEventos(mapa.id);
     } else {

@@ -1,0 +1,234 @@
+const express = require("express");
+const { toUtcDate } = require("../engine/ephemeris");
+const { calculateLongevityAnalysis } = require("../engine/longevity");
+const {
+    calculateIndividualRelationships,
+    calculateSynastryAndSynchrony
+} = require("../engine/relationships");
+const {
+    buildPrevisoesExtra,
+    buildPredictiveBulletinHTML
+} = require("../engine/previsoes-extra");
+const {
+    evalAnimodarSubmethods,
+    checkStarsAtAngles,
+    reverseEngineerEvent,
+    runPrecisionZoomSeconds,
+    buildBeforeAfterComparison
+} = require("../engine/retificacao-extra");
+const {
+    auditElectionMoment,
+    searchTopElectionsExtra,
+    validatePlanetaryTalismanMoment,
+    searchMansionTalismanWindows,
+    getTalismanRitualSheet
+} = require("../engine/eleicoes-talismas-extra");
+const { buildCeuHojeExtra } = require("../engine/ceu-hoje-extra");
+
+module.exports = function createModulosAvancadosRouter(db, computeFullChart) {
+    const router = express.Router();
+
+    /* VITALIDADE & LONGEVIDADE */
+    router.get("/:id/vitalidade", (req, res) => {
+        try {
+            const mapa = db.buscarPorId(req.params.id);
+            if (!mapa) return res.status(404).json({ erro: "Mapa não encontrado." });
+            const c = computeFullChart(mapa, new Date());
+            res.json(calculateLongevityAnalysis(c, mapa));
+        } catch (err) {
+            res.status(500).json({ erro: "Falha ao calcular Vitalidade e Longevidade.", detalhe: err.message });
+        }
+    });
+
+    /* RELACIONAMENTOS & SINASTRIA */
+    router.get("/:id/relacionamentos", (req, res) => {
+        try {
+            const mapa = db.buscarPorId(req.params.id);
+            if (!mapa) return res.status(404).json({ erro: "Mapa não encontrado." });
+            const refDate = req.query.data ? new Date(`${req.query.data}T12:00:00Z`) : new Date();
+            const safeDate = Number.isNaN(refDate.getTime()) ? new Date() : refDate;
+            const c = computeFullChart(mapa, safeDate);
+            res.json(calculateIndividualRelationships(c, mapa, safeDate));
+        } catch (err) {
+            res.status(500).json({ erro: "Falha ao calcular Relacionamentos.", detalhe: err.message });
+        }
+    });
+
+    router.get("/:id/sinastria/:otherId", (req, res) => {
+        try {
+            const mapaA = db.buscarPorId(req.params.id);
+            const mapaB = db.buscarPorId(req.params.otherId);
+            if (!mapaA || !mapaB) return res.status(404).json({ erro: "Um dos mapas não foi encontrado." });
+            const refDate = req.query.data ? new Date(`${req.query.data}T12:00:00Z`) : new Date();
+            const safeDate = Number.isNaN(refDate.getTime()) ? new Date() : refDate;
+            const calcA = computeFullChart(mapaA, safeDate);
+            const calcB = computeFullChart(mapaB, safeDate);
+            res.json(calculateSynastryAndSynchrony(calcA, mapaA, calcB, mapaB, safeDate));
+        } catch (err) {
+            res.status(500).json({ erro: "Falha ao calcular Sinastria e Sincronia.", detalhe: err.message });
+        }
+    });
+
+    /* PREVISÕES EXTRA & BOLETIM PDF */
+    router.get("/:id/previsoes-extra", (req, res) => {
+        try {
+            const mapa = db.buscarPorId(req.params.id);
+            if (!mapa) return res.status(404).json({ erro: "Mapa não encontrado." });
+            const refDate = req.query.data ? new Date(`${req.query.data}T12:00:00Z`) : new Date();
+            const safeDate = Number.isNaN(refDate.getTime()) ? new Date() : refDate;
+            const c = computeFullChart(mapa, safeDate);
+            res.json(buildPrevisoesExtra(c, mapa, safeDate));
+        } catch (err) {
+            res.status(500).json({ erro: "Falha ao calcular módulos extras de Previsões.", detalhe: err.message });
+        }
+    });
+
+    router.get("/:id/boletim-preditivo", (req, res) => {
+        try {
+            const mapa = db.buscarPorId(req.params.id);
+            if (!mapa) return res.status(404).send("Mapa não encontrado.");
+            const refDate = req.query.data ? new Date(`${req.query.data}T12:00:00Z`) : new Date();
+            const safeDate = Number.isNaN(refDate.getTime()) ? new Date() : refDate;
+            const c = computeFullChart(mapa, safeDate);
+            const extra = buildPrevisoesExtra(c, mapa, safeDate);
+            res.send(buildPredictiveBulletinHTML(mapa, c, extra));
+        } catch (err) {
+            res.status(500).send(`Erro ao gerar boletim: ${err.message}`);
+        }
+    });
+
+    /* RETIFICAÇÃO EXTRA (ANIMODAR 3 MÉTODOS, ZOOM SEGUNDOS, ENGENHARIA REVERSA & APLICAR) */
+    router.get("/:id/retificacao-extra/diagnostico", (req, res) => {
+        try {
+            const mapa = db.buscarPorId(req.params.id);
+            if (!mapa) return res.status(404).json({ erro: "Mapa não encontrado." });
+            const c = computeFullChart(mapa, new Date());
+            const birthUtc = toUtcDate(mapa.dataNascimento, mapa.horaNascimento || "12:00:00", mapa.fusoHorario);
+            const animodar = evalAnimodarSubmethods(c, birthUtc);
+            const estrelasAngulos = checkStarsAtAngles(c, c.todasEstrelasCatalogo || [], 1.0);
+            res.json({ horaAtual: mapa.horaNascimento || "—", animodar, estrelasAngulos });
+        } catch (err) {
+            res.status(500).json({ erro: "Falha no diagnóstico de retificação.", detalhe: err.message });
+        }
+    });
+
+    router.post("/:id/retificacao-extra/zoom", (req, res) => {
+        try {
+            const mapa = db.buscarPorId(req.params.id);
+            if (!mapa) return res.status(404).json({ erro: "Mapa não encontrado." });
+            const c = computeFullChart(mapa, new Date());
+            const { horaCentro, eventos, subMetodo } = req.body || {};
+            const zoom = runPrecisionZoomSeconds(mapa, horaCentro, eventos || [], subMetodo || "combinado", c.todasEstrelasCatalogo || []);
+            const comparativo = zoom.top5[0]
+                ? buildBeforeAfterComparison(mapa, zoom.top5[0].hora, c.todasEstrelasCatalogo || [])
+                : null;
+            res.json({ ...zoom, comparativo });
+        } catch (err) {
+            res.status(500).json({ erro: "Falha no zoom em segundos.", detalhe: err.message });
+        }
+    });
+
+    router.post("/:id/retificacao-extra/reversa", (req, res) => {
+        try {
+            const mapa = db.buscarPorId(req.params.id);
+            if (!mapa) return res.status(404).json({ erro: "Mapa não encontrado." });
+            const c = computeFullChart(mapa, new Date());
+            res.json(reverseEngineerEvent(mapa, c, req.body || {}));
+        } catch (err) {
+            res.status(500).json({ erro: "Falha na engenharia reversa.", detalhe: err.message });
+        }
+    });
+
+    router.post("/:id/retificacao-extra/aplicar", (req, res) => {
+        try {
+            const mapa = db.buscarPorId(req.params.id);
+            if (!mapa) return res.status(404).json({ erro: "Mapa não encontrado." });
+            const { horaRetificada } = req.body || {};
+            if (!horaRetificada) return res.status(400).json({ erro: "Informe a hora retificada." });
+            const atualizado = db.atualizarMapa(mapa.id, { ...mapa, horaNascimento: horaRetificada });
+            res.json({ ok: true, mapa: atualizado });
+        } catch (err) {
+            res.status(500).json({ erro: "Falha ao aplicar horário retificado.", detalhe: err.message });
+        }
+    });
+
+    /* ELEIÇÕES & TALISMÃS EXTRA (SAHL IBN BISHR & PICATRIX) */
+    router.post("/:id/eleicoes-extra/auditar", (req, res) => {
+        try {
+            const mapa = db.buscarPorId(req.params.id);
+            if (!mapa) return res.status(404).json({ erro: "Mapa não encontrado." });
+            const { dataHora, objetivo, cruzarNatal } = req.body || {};
+            const dt = dataHora ? new Date(dataHora) : new Date();
+            const safeDt = Number.isNaN(dt.getTime()) ? new Date() : dt;
+            const c = cruzarNatal !== false ? computeFullChart(mapa, safeDt) : null;
+            res.json(auditElectionMoment(safeDt, mapa, c, { objetivo, cruzarNatal: cruzarNatal !== false }));
+        } catch (err) {
+            res.status(500).json({ erro: "Falha ao auditar eleição.", detalhe: err.message });
+        }
+    });
+
+    router.post("/:id/eleicoes-extra/buscar", (req, res) => {
+        try {
+            const mapa = db.buscarPorId(req.params.id);
+            if (!mapa) return res.status(404).json({ erro: "Mapa não encontrado." });
+            const { objetivo, dias, cruzarNatal, dataInicio } = req.body || {};
+            const c = cruzarNatal !== false ? computeFullChart(mapa, new Date()) : null;
+            res.json(searchTopElectionsExtra(mapa, c, { objetivo, dias, cruzarNatal: cruzarNatal !== false, dataInicio }));
+        } catch (err) {
+            res.status(500).json({ erro: "Falha ao buscar janelas eletivas.", detalhe: err.message });
+        }
+    });
+
+    router.post("/:id/talismas-extra/validar", (req, res) => {
+        try {
+            const mapa = db.buscarPorId(req.params.id);
+            if (!mapa) return res.status(404).json({ erro: "Mapa não encontrado." });
+            const { dataHora, planeta } = req.body || {};
+            const dt = dataHora ? new Date(dataHora) : new Date();
+            const safeDt = Number.isNaN(dt.getTime()) ? new Date() : dt;
+            res.json(validatePlanetaryTalismanMoment(safeDt, mapa, planeta || "Vênus"));
+        } catch (err) {
+            res.status(500).json({ erro: "Falha ao validar talismã.", detalhe: err.message });
+        }
+    });
+
+    router.post("/:id/talismas-extra/mansao", (req, res) => {
+        try {
+            const mapa = db.buscarPorId(req.params.id);
+            if (!mapa) return res.status(404).json({ erro: "Mapa não encontrado." });
+            const { mansaoNum, dias } = req.body || {};
+            res.json(searchMansionTalismanWindows(mapa, mansaoNum || 6, dias || 28));
+        } catch (err) {
+            res.status(500).json({ erro: "Falha ao buscar janelas de Mansão Lunar.", detalhe: err.message });
+        }
+    });
+
+    router.get("/:id/talismas-extra/ficha/:planeta", (req, res) => {
+        try {
+            res.json(getTalismanRitualSheet(req.params.planeta));
+        } catch (err) {
+            res.status(500).json({ erro: "Falha ao carregar ficha al-Munāsabāt.", detalhe: err.message });
+        }
+    });
+
+    /* CÉU DE HOJE & TRÂNSITOS EXTRA (AL-ʿUBŪR WA-L-SĀʿĀT) */
+    router.get("/:id/ceu-hoje-extra", (req, res) => {
+        try {
+            const mapa = db.buscarPorId(req.params.id);
+            if (!mapa) return res.status(404).json({ erro: "Mapa não encontrado." });
+            const dt = req.query.data ? new Date(req.query.data) : new Date();
+            const safeDt = Number.isNaN(dt.getTime()) ? new Date() : dt;
+            const c = computeFullChart(mapa, safeDt);
+            res.json(buildCeuHojeExtra(mapa, c, {
+                dataIso: safeDt.toISOString(),
+                lat: req.query.lat ?? null,
+                lng: req.query.lng ?? null,
+                fuso: req.query.fuso ?? null
+            }));
+        } catch (err) {
+            res.status(500).json({ erro: "Falha ao calcular Céu de Hoje Extra.", detalhe: err.message });
+        }
+    });
+
+    return router;
+};

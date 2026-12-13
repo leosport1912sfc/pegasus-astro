@@ -665,7 +665,7 @@ function analyzeToday(mapa, targetDateIso, options = {}) {
     const targetDate = targetDateIso ? new Date(targetDateIso) : new Date();
     const offsetMin = parseOffsetMin(mapa.fusoHorario);
     const natalRaw = calculateChartPositions(mapa);
-    const natalChart = analyzeTraditionalChart(natalRaw, { seitaModo: mapa.seitaModo });
+    const natalChart = analyzeTraditionalChart(natalRaw, { seitaModo: mapa.seitaModo, sexo: mapa.sexo });
 
     const transitChart = getSkySnapshot(targetDate, mapa.latitude, mapa.longitude);
     const planetaryHours = calcPlanetaryHours(targetDate, mapa.latitude, mapa.longitude, mapa.fusoHorario);
@@ -799,9 +799,9 @@ function analyzeToday(mapa, targetDateIso, options = {}) {
         };
     });
 
-    // 4. Ativação das 10 Partes Árabes Natais hoje (e próximos 10 dias)
+    // 4. Ativação das Partes Árabes Natais hoje (e próximos 10 dias)
     const ativacaoPartes = [];
-    for (const pt of natalChart.partes.slice(0, 10)) {
+    for (const pt of natalChart.partes) {
         for (const tp of skyList) {
             const orb = angularDiff(tp.lon, pt.lon);
             if (orb <= 3.0) {
@@ -824,7 +824,7 @@ function analyzeToday(mapa, targetDateIso, options = {}) {
     for (let h = 3; h <= 10 * 24; h += 3) {
         const dt = new Date(startMsParts + h * 3600000);
         const mLon = getPlanetLon("Moon", Astronomy.MakeTime(dt));
-        for (const pt of natalChart.partes.slice(0, 10)) {
+        for (const pt of natalChart.partes) {
             if (angularDiff(mLon, pt.lon) <= 2.2 && !seenPartKeys.has(pt.nome)) {
                 seenPartKeys.add(pt.nome);
                 const item = {

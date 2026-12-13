@@ -255,31 +255,139 @@ function calcTwelfthPart(lon) {
     const pos = decomposeLon(lon);
     const projected = norm360(pos.signIndex * 30 + pos.degInSign * 12);
     const res = decomposeLon(projected);
-    return { signo: res.signo, regente: SIGNS[res.signIndex].regente, formatado: res.formatado };
+    return {
+        lon: res.lon,
+        signIndex: res.signIndex,
+        signo: res.signo,
+        regente: SIGNS[res.signIndex].regente,
+        formatado: res.formatado
+    };
 }
 
-function calcArabicParts(asc, planets, isDiurnal) {
+function calcArabicParts(asc, planets, isDiurnal, options = {}) {
+    const ascSignIndex = options.ascSignIndex !== undefined
+        ? options.ascSignIndex
+        : Math.floor(norm360(asc) / 30);
+    const evalPlanets = options.evaluatedPlanets || null;
+
+    const enrichLot = (posObj, meta) => {
+        const regente = SIGNS[posObj.signIndex].regente;
+        const house = ((posObj.signIndex - ascSignIndex + 12) % 12) + 1;
+        const regP = evalPlanets?.[regente];
+        const regenteCasa = regP?.house
+            ?? (planets[regente] ? ((Math.floor(norm360(planets[regente].lon) / 30) - ascSignIndex + 12) % 12) + 1 : 1);
+        return {
+            ...meta,
+            ...posObj,
+            house,
+            regente,
+            regenteCasa
+        };
+    };
+
     const part = (dayB, dayC) => {
         const b = isDiurnal ? dayB : dayC;
         const c = isDiurnal ? dayC : dayB;
         return decomposeLon(asc + b - c);
     };
 
+    const fixedPart = (b, c) => decomposeLon(asc + b - c);
+
+    const dsc = options.dsc !== undefined ? norm360(options.dsc) : norm360(asc + 180);
+    const sexo = String(options.sexo || "nao_informado").toLowerCase();
+
     const fortuna = part(planets.Lua.lon, planets.Sol.lon);
     const espirito = part(planets.Sol.lon, planets.Lua.lon);
 
-    return [
-        { nome: "Fortuna", arabe: "Sahm al-Saʿāda", ...fortuna },
-        { nome: "Espírito", arabe: "Sahm al-Ghayb", ...espirito },
-        { nome: "Piedade", arabe: "Sahm al-Dīn", ...part(planets.Mercúrio.lon, planets.Lua.lon) },
-        { nome: "Eros", arabe: "Sahm al-ʿIshq", ...part(planets.Vênus.lon, espirito.lon) },
-        { nome: "Vitória", arabe: "Sahm al-Ghalaba", ...part(planets.Júpiter.lon, espirito.lon) },
-        { nome: "Necessidade", arabe: "Sahm al-Ḍarūra", ...part(fortuna.lon, planets.Mercúrio.lon) },
-        { nome: "Casamento", arabe: "Sahm al-Tazwīj", ...part(planets.Vênus.lon, planets.Saturno.lon) },
-        { nome: "Nêmesis", arabe: "Sahm al-Qiṣāṣ", ...part(fortuna.lon, planets.Saturno.lon) },
-        { nome: "Coragem", arabe: "Sahm al-Shajāʿa", ...part(fortuna.lon, planets.Marte.lon) },
-        { nome: "Filhos", arabe: "Sahm al-Awlād", ...part(planets.Saturno.lon, planets.Júpiter.lon) }
+    const partes = [
+        enrichLot(fortuna, { nome: "Fortuna", arabe: "Sahm al-Saʿāda" }),
+        enrichLot(espirito, { nome: "Espírito", arabe: "Sahm al-Ghayb" }),
+        enrichLot(part(planets.Mercúrio.lon, planets.Lua.lon), { nome: "Piedade", arabe: "Sahm al-Dīn" }),
+        enrichLot(part(planets.Vênus.lon, espirito.lon), {
+            nome: "Eros",
+            arabe: "Sahm al-ʿIshq",
+            isRelationshipLot: true,
+            lotCategory: "romance",
+            formula: isDiurnal ? "ASC + Vênus − Espírito (Diurno)" : "ASC + Espírito − Vênus (Noturno)"
+        }),
+        enrichLot(part(planets.Vênus.lon, fortuna.lon), {
+            nome: "Amor e Prazer (Abū Maʿshar 5.3)",
+            arabe: "Sahm al-Maḥabba wa-l-Ladhdha",
+            isRelationshipLot: true,
+            lotCategory: "romance",
+            formula: isDiurnal ? "ASC + Vênus − Fortuna (Diurno)" : "ASC + Fortuna − Vênus (Noturno)"
+        }),
+        enrichLot(part(planets.Júpiter.lon, espirito.lon), { nome: "Vitória", arabe: "Sahm al-Ghalaba" }),
+        enrichLot(part(fortuna.lon, planets.Mercúrio.lon), { nome: "Necessidade", arabe: "Sahm al-Ḍarūra" }),
+        // 1. Lote do Casamento (Valens · Fórmula Geral com Cúspide da Casa 7 · inverte à noite)
+        enrichLot(part(dsc, planets.Vênus.lon), {
+            nome: "Casamento (Valens)",
+            arabe: "Sahm al-Tazwīj (Wālīs)",
+            isRelationshipLot: true,
+            lotCategory: "casamento",
+            formula: isDiurnal ? "ASC + Cúspide VII − Vênus (Diurno)" : "ASC + Vênus − Cúspide VII (Noturno)"
+        })
     ];
+
+    // 2. Lotes Específicos por Gênero (Tradição Persa/Árabe · sem inversão noturna)
+    if (sexo === "masculino") {
+        partes.push(
+            enrichLot(fixedPart(planets.Vênus.lon, planets.Saturno.lon), {
+                nome: "Casamento (Homens · Hermes)",
+                arabe: "Sahm al-Tazwīj li-l-Rijāl",
+                isRelationshipLot: true,
+                lotCategory: "casamento",
+                formula: "ASC + Vênus − Saturno (Dia e Noite · Hermes / Abū Maʿshar 7.1)"
+            })
+        );
+    } else if (sexo === "feminino") {
+        partes.push(
+            enrichLot(fixedPart(planets.Marte.lon, planets.Lua.lon), {
+                nome: "Casamento (Mulheres · Valens)",
+                arabe: "Sahm al-Tazwīj li-l-Nisāʾ (Wālīs)",
+                isRelationshipLot: true,
+                lotCategory: "casamento",
+                formula: "ASC + Marte − Lua (Dia e Noite · Valens / Abū Maʿshar 7.7)"
+            }),
+            enrichLot(fixedPart(planets.Saturno.lon, planets.Vênus.lon), {
+                nome: "Casamento (Mulheres · Hermes)",
+                arabe: "Sahm al-Tazwīj li-l-Nisāʾ",
+                isRelationshipLot: true,
+                lotCategory: "casamento",
+                formula: "ASC + Saturno − Vênus (Dia e Noite · Hermes / Abū Maʿshar 7.6)"
+            })
+        );
+    }
+
+    // 3. Lotes Específicos para Encontros, Facilidade e Celebração (Abū Maʿshar & Al-Bīrūnī)
+    partes.push(
+        enrichLot(part(planets.Vênus.lon, planets.Sol.lon), {
+            nome: "União / Encontro (Abū Maʿshar 7.2)",
+            arabe: "Pars Coniunctionis · Sahm al-Ijtimāʿ",
+            isRelationshipLot: true,
+            lotCategory: "encontro",
+            formula: isDiurnal ? "ASC + Vênus − Sol (Diurno)" : "ASC + Sol − Vênus (Noturno)"
+        }),
+        enrichLot(part(planets.Vênus.lon, planets.Lua.lon), {
+            nome: "Facilidade no Casamento (Abū Maʿshar 7.4)",
+            arabe: "Sahm Taysīr al-Tazwīj",
+            isRelationshipLot: true,
+            lotCategory: "encontro",
+            formula: isDiurnal ? "ASC + Vênus − Lua (Diurno)" : "ASC + Lua − Vênus (Noturno)"
+        }),
+        enrichLot(part(planets.Júpiter.lon, planets.Vênus.lon), {
+            nome: "Núpcias / Celebração (Al-Bīrūnī)",
+            arabe: "Sahm al-ʿUrs",
+            isRelationshipLot: true,
+            lotCategory: "nupcias",
+            formula: isDiurnal ? "ASC + Júpiter − Vênus (Diurno)" : "ASC + Vênus − Júpiter (Noturno)"
+        }),
+        enrichLot(part(fortuna.lon, planets.Saturno.lon), { nome: "Nêmesis", arabe: "Sahm al-Qiṣāṣ" }),
+        enrichLot(part(fortuna.lon, planets.Marte.lon), { nome: "Coragem", arabe: "Sahm al-Shajāʿa" }),
+        enrichLot(part(planets.Saturno.lon, planets.Júpiter.lon), { nome: "Filhos", arabe: "Sahm al-Awlād" })
+    );
+
+    return partes;
 }
 
 function calcLunarMansion(moonLon) {
@@ -522,7 +630,12 @@ function analyzeTraditionalChart(raw, options = {}) {
         evaluatedPlanets[nome] = evaluatePlanet(p, raw.planets.Sol.lon, ascPos.signIndex, effectiveDiurnal);
     }
 
-    const partes = calcArabicParts(raw.angles.asc, raw.planets, effectiveDiurnal);
+    const partes = calcArabicParts(raw.angles.asc, raw.planets, effectiveDiurnal, {
+        dsc: raw.angles.dsc,
+        sexo: options.sexo,
+        ascSignIndex: ascPos.signIndex,
+        evaluatedPlanets
+    });
     const almuten = calcAlmuten({ ...raw, isDiurnal: effectiveDiurnal }, partes[0].lon);
     const temperamento = calcTemperament(raw, ascPos.signIndex);
     const mansaoLunar = calcLunarMansion(raw.planets.Lua.lon);
@@ -553,6 +666,8 @@ function analyzeTraditionalChart(raw, options = {}) {
 
 module.exports = {
     analyzeTraditionalChart,
+    calcArabicParts,
+    calcTwelfthPart,
     SIGNS,
     TRIPLICITY,
     EGYPTIAN_TERMS,

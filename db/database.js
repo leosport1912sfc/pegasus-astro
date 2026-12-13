@@ -20,6 +20,7 @@ function buildSeed() {
             longitude: -43.9345,
             fusoHorario: "-03:00",
             notas: "Zodíaco Tropical · Casas de Signo Inteiro",
+            filtros: null,
             criadoEm: new Date().toISOString(),
             atualizadoEm: new Date().toISOString()
         }
@@ -66,6 +67,7 @@ function normalizeRecord(existing, dados) {
         longitude: Number(dados.longitude),
         fusoHorario: dados.fusoHorario || "-03:00",
         notas: String(dados.notas || "").trim(),
+        filtros: dados.filtros !== undefined ? dados.filtros : (existing?.filtros ?? null),
         criadoEm: existing?.criadoEm || new Date().toISOString(),
         atualizadoEm: new Date().toISOString()
     };
@@ -90,6 +92,17 @@ module.exports = {
         const idx = mapas.findIndex((m) => m.id === id);
         if (idx === -1) return null;
         mapas[idx] = normalizeRecord(mapas[idx], dados);
+        writeAll(mapas);
+        return mapas[idx];
+    },
+    atualizarFiltros(id, filtros) {
+        const mapas = readAll();
+        const idx = mapas.findIndex((m) => m.id === id);
+        if (idx === -1) return null;
+        mapas[idx] = {
+            ...mapas[idx],
+            filtros: filtros ?? null
+        };
         writeAll(mapas);
         return mapas[idx];
     },

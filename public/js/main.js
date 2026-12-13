@@ -1,9 +1,16 @@
 const DEFAULT_FILTROS = {
-  estrelas: null, // null = somente as que têm conjunção natal; array = seleção manual exata
+  estrelas: null, // null = somente as estrelas em conjunção partil (orbe <= 1°)
   partes: null,
   aspectType: "signo_mediedade", // signo_mediedade | mediedade | signo
   limitMaxOrbEnabled: false,
   limitMaxOrbDeg: 2.0 // de 0° 00' até 10° 59'
+};
+
+const DEFAULT_PREV_TRANSITS_FILTER = {
+  planetasTransito: ["Saturno", "Júpiter", "Marte", "Sol", "Vênus", "Mercúrio", "Nodo Norte", "Nodo Sul"],
+  alvos: ["planetas", "lua", "angulos", "lotes_casamento", "lotes_romance", "dodecatemorias"],
+  apenasCronocratores: false,
+  maxPorMes: 6
 };
 
 const PLANET_MOIETY_FRONT = {
@@ -17,6 +24,49 @@ const PTOLEMAIC_FRONT = [
   { nome: "Trígono", glyph: "△", deg: 120, signDist: 4 },
   { nome: "Oposição", glyph: "☍", deg: 180, signDist: 6 }
 ];
+
+function loadPrevTransitsFilter() {
+  try {
+    const raw = localStorage.getItem("pegasus_prev_transits_filter");
+    return raw ? { ...DEFAULT_PREV_TRANSITS_FILTER, ...JSON.parse(raw) } : { ...DEFAULT_PREV_TRANSITS_FILTER };
+  } catch (_) {
+    return { ...DEFAULT_PREV_TRANSITS_FILTER };
+  }
+}
+
+function savePrevTransitsFilter(f) {
+  State.prevTransitsFilter = f;
+  try {
+    localStorage.setItem("pegasus_prev_transits_filter", JSON.stringify(f));
+  } catch (_) { }
+}
+
+function filterMonthAspectsForPrevisoes(mes) {
+  const f = State.prevTransitsFilter || DEFAULT_PREV_TRANSITS_FILTER;
+  const fonte = Array.isArray(mes.todosAspectos) && mes.todosAspectos.length ? mes.todosAspectos : (mes.aspectos || []);
+  const trSet = new Set(f.planetasTransito || []);
+  const alvosSet = new Set(f.alvos || []);
+
+  const classifyTarget = (a) => {
+    const nat = String(a.natal || "");
+    if (a.lotCategory === "dodecatemoria" || nat.startsWith("Dodecatemória")) return "dodecatemorias";
+    if (a.lotCategory === "casamento" || a.lotCategory === "nupcias" || nat.includes("Casamento") || nat.includes("Núpcias")) return "lotes_casamento";
+    if (a.lotCategory === "romance" || a.lotCategory === "encontro" || nat.includes("Eros") || nat.includes("União") || nat.includes("Amor")) return "lotes_romance";
+    if (nat === "Lua") return "lua";
+    if (["Ascendente", "Descendente", "Meio do Céu"].includes(nat)) return "angulos";
+    return "planetas";
+  };
+
+  const filtrados = fonte.filter((a) => {
+    if (!trSet.has(a.transito)) return false;
+    if (!alvosSet.has(classifyTarget(a))) return false;
+    if (f.apenasCronocratores && !a.isCronocrator) return false;
+    return true;
+  });
+
+  const lim = Number(f.maxPorMes) || 0;
+  return lim > 0 ? filtrados.slice(0, lim) : filtrados;
+}
 
 function buildOrbOptionsHTML(selectedVal) {
   const opts = [];
@@ -42,17 +92,94 @@ function buildRelatorioUrl(mapaId) {
   return `/relatorio/${mapaId}?${params.toString()}`;
 }
 
-function loadSavedFiltros() {
-  try {
-    const raw = localStorage.getItem("pegasus_filtros");
-    return raw ? { ...DEFAULT_FILTROS, ...JSON.parse(raw) } : { ...DEFAULT_FILTROS };
-  } catch (_) {
-    return { ...DEFAULT_FILTROS };
-  }
+function isStarPartil(s) {
+  if (!s) return false;
+  return Boolean(s.partil) || (s.orb !== null && s.orb !== undefined && Number(s.orb) <= 1.0);
 }
 
-function saveFiltros() {
-  localStorage.setItem("pegasus_filtros", JSON.stringify(State.filtros));
+function getPartilStarsList(c) {
+  return (c?.estrelasConjuncoes || []).filter((s) => isStarPartil(s));
+}
+
+function getPartilStarNames(c) {
+  return [...new Set(getPartilStarsList(c).map((s) => s.estrela))];
+}
+
+function normalizeFiltrosObj(raw) {
+  if (!raw || typeof raw !== "object") return { ...DEFAULT_FILTROS };
+  const estrelasRaw = raw.estrelas !== undefined ? raw.estrelas : raw.stars;
+  const partesRaw = raw.partes !== undefined ? raw.partes : raw.parts;
+  return {
+    estrelas: Array.isArray(estrelasRaw) ? [...new Set(estrelasRaw)] : null,
+    partes: Array.isArray(partesRaw) ? [...new Set(partesRaw)] : null,
+    aspectType: raw.aspectType || "signo_mediedade",
+    limitMaxOrbEnabled: Boolean(raw.limitMaxOrbEnabled),
+    limitMaxOrbDeg: raw.limitMaxOrbDeg !== undefined ? Number(raw.limitMaxOrbDeg) : 2.0
+  };
+}
+
+function loadSavedFiltrosForMap(mapa) {
+  if (!mapa?.id) return { ...DEFAULT_FILTROS };
+  if (mapa.filtros && typeof mapa.filtros === "object") {
+    return normalizeFiltrosObj(mapa.filtros);
+  }
+  try {
+    const raw = localStorage.getItem(`pegasus_filtros_${mapa.id}`);
+    if (raw) return normalizeFiltrosObj(JSON.parse(raw));
+  } catch (_) { }
+  return { ...DEFAULT_FILTROS };
+}
+
+let filtrosSaveTimer = null;
+
+function saveFiltros(resetToDefault = false) {
+  const mapa = getActiveMap();
+  if (!mapa?.id) return;
+
+  const payload = resetToDefault
+    ? null
+    : {
+      estrelas: State.filtros.estrelas === null ? null : [...new Set(State.filtros.estrelas)],
+      partes: State.filtros.partes === null ? null : [...new Set(State.filtros.partes)],
+      aspectType: State.filtros.aspectType || "signo_mediedade",
+      limitMaxOrbEnabled: Boolean(State.filtros.limitMaxOrbEnabled),
+      limitMaxOrbDeg: Number(State.filtros.limitMaxOrbDeg ?? 2.0)
+    };
+
+  mapa.filtros = payload;
+  try {
+    if (payload) localStorage.setItem(`pegasus_filtros_${mapa.id}`, JSON.stringify(payload));
+    else localStorage.removeItem(`pegasus_filtros_${mapa.id}`);
+  } catch (_) { }
+
+  const elStatus = document.getElementById("filtro-save-status");
+  if (elStatus) {
+    elStatus.textContent = "Salvando...";
+    elStatus.className = "pill pill-warn";
+  }
+
+  clearTimeout(filtrosSaveTimer);
+  const targetId = mapa.id;
+  filtrosSaveTimer = setTimeout(async () => {
+    try {
+      const res = await fetch(`/api/mapas/${targetId}/filtros`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ filtros: payload })
+      });
+      const elNow = document.getElementById("filtro-save-status");
+      if (res.ok && elNow) {
+        elNow.textContent = payload ? "✓ Salvo neste mapa" : "Padrão (Partil)";
+        elNow.className = payload ? "pill pill-ok" : "pill";
+      }
+    } catch (_) {
+      const elNow = document.getElementById("filtro-save-status");
+      if (elNow) {
+        elNow.textContent = "Salvo localmente";
+        elNow.className = "pill";
+      }
+    }
+  }, 220);
 }
 
 const State = {
@@ -85,7 +212,8 @@ const State = {
   eleicoesIntervaloMeses: 3,
   eleicoesOrdenarPor: "proximo",
   theme: localStorage.getItem("pegasus_theme") || "dark",
-  filtros: loadSavedFiltros(),
+  filtros: { ...DEFAULT_FILTROS },
+  prevTransitsFilter: loadPrevTransitsFilter(),
   editMode: false,
   showToc: false,
   detailStack: []
@@ -159,26 +287,32 @@ function getChapterBannerTag(key, alt = "") {
 }
 
 function getFilteredStars(c) {
-  const baseStars = c.estrelasConjuncoes || [];
-  if (State.filtros.estrelas === null) return baseStars;
+  const baseStars = c?.estrelasConjuncoes || [];
+  const selectedNames = State.filtros.estrelas === null
+    ? getPartilStarNames(c)
+    : State.filtros.estrelas;
 
   const mapBase = new Map();
   for (const s of baseStars) {
     if (!mapBase.has(s.estrela)) mapBase.set(s.estrela, []);
     mapBase.get(s.estrela).push(s);
   }
-  const mapCat = new Map((c.todasEstrelasCatalogo || []).map((s) => [s.estrela, s]));
+  const mapCat = new Map((c?.todasEstrelasCatalogo || []).map((s) => [s.estrela, s]));
 
-  return State.filtros.estrelas.flatMap((nome) => {
+  return selectedNames.flatMap((nome) => {
     const cat = mapCat.get(nome);
     if (mapBase.has(nome)) {
-      return mapBase.get(nome).map((b) => ({
+      const lista = State.filtros.estrelas === null
+        ? mapBase.get(nome).filter((b) => isStarPartil(b))
+        : mapBase.get(nome);
+      return lista.map((b) => ({
         ...b,
         mag: b.mag ?? cat?.mag ?? null,
         lon: b.lon ?? cat?.lon,
         signIndex: b.signIndex ?? cat?.signIndex,
         signo: b.signo ?? cat?.signo,
-        house: b.house ?? b.casa ?? cat?.casa
+        house: b.house ?? b.casa ?? cat?.casa,
+        texto: b.texto || cat?.texto || ""
       }));
     }
     if (!cat) return [];
@@ -202,10 +336,10 @@ function getFilteredStars(c) {
 }
 
 function stripUnselectedStarsText(txt, c) {
-  if (!txt || State.filtros.estrelas === null) return txt || "";
-  const allowed = new Set(State.filtros.estrelas);
+  if (!txt) return "";
+  const allowed = new Set(getFilteredStars(c).map((s) => s.estrela));
   let out = String(txt);
-  for (const st of (c.estrelasConjuncoes || [])) {
+  for (const st of (c?.estrelasConjuncoes || [])) {
     if (!allowed.has(st.estrela)) {
       const esc = st.estrela.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       out = out.replace(new RegExp(`[^.!?]*\\b${esc}\\b[^.!?]*[.!?]?\\s*`, "gi"), "");
@@ -551,6 +685,7 @@ async function carregarCalculoAtivo() {
     State.previsoesAtivo = null;
     State.talismasSemana = null;
     State.diaSemanaCache = null;
+    State.filtros = { ...DEFAULT_FILTROS };
     render();
     return;
   }
@@ -564,7 +699,18 @@ async function carregarCalculoAtivo() {
     fetch(`/api/mapas/${State.activeId}/previsoes${queryPrev}`)
   ]);
 
-  State.calculoAtivo = resNatal.ok ? (await resNatal.json()).calculo : null;
+  if (resNatal.ok) {
+    const natalData = await resNatal.json();
+    State.calculoAtivo = natalData.calculo;
+    if (natalData.mapa) {
+      const idx = State.mapas.findIndex((m) => m.id === natalData.mapa.id);
+      if (idx !== -1) State.mapas[idx] = { ...State.mapas[idx], ...natalData.mapa };
+    }
+  } else {
+    State.calculoAtivo = null;
+  }
+
+  State.filtros = loadSavedFiltrosForMap(getActiveMap());
   State.hojeAtivo = resHoje.ok ? (await resHoje.json()).hoje : null;
   State.previsoesAtivo = resPrev.ok ? await resPrev.json() : null;
   State.talismasSemana = null;
@@ -1187,7 +1333,7 @@ function renderResultadosEleicoes(lista, containerId = "el-resultados-busca") {
 }
 
 /* ==========================================================================
-   RENDERIZAÇÃO PRINCIPAL DAS 5 ABAS
+   RENDERIZAÇÃO PRINCIPAL DAS ABAS
    ========================================================================== */
 function render() {
   elSelectMapa.innerHTML = State.mapas.length
@@ -1225,7 +1371,7 @@ function render() {
   }
 
   /* ----------------------------------------------------------------------
-     ABA 1: MAPA NATAL COMPLETO (100% ESPELHADO COM O PDF + SUMÁRIO CORRIGIDO)
+     ABA 1: MAPA NATAL COMPLETO (100% ESPELHADO COM O PDF)
      ---------------------------------------------------------------------- */
   if (State.activeTab === "natal") {
     const c = State.calculoAtivo;
@@ -1237,6 +1383,7 @@ function render() {
 
     const listaPlanetas = Object.values(c.planetas);
     const estrelasFiltradas = getFilteredStars(c);
+    const totalPartil = getPartilStarNames(c).length;
     const partesFiltradas = getFilteredParts(c);
     const aspectosFiltrados = getFilteredAspects(c);
     const diagramaSvg = ChartWheel.buildWholeSignDiagramSVG(
@@ -1249,9 +1396,9 @@ function render() {
       <div class="doc-sheet">
         <section class="doc-section" style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; padding:14px 20px;">
           <div class="muted" style="font-size:0.82rem;">
-            Exibição: <strong>${estrelasFiltradas.length}/${(c.estrelasConjuncoes || []).length}</strong> estrelas ·
+            Exibição: <strong>${estrelasFiltradas.length}</strong> estrelas (${totalPartil} partil) ·
             <strong>${partesFiltradas.length}/${(c.partes || []).length}</strong> partes ·
-            <strong>${aspectosFiltrados.length}/${(c.aspectosDetalhados || []).length}</strong> aspectos
+            <strong>${aspectosFiltrados.length}</strong> aspectos
           </div>
           <div style="display:flex; flex-wrap:wrap; gap:8px;">
             <button type="button" class="btn btn-sm ${State.showToc ? "btn-primary" : "btn-ghost"}" id="btn-toggle-toc">
@@ -1418,9 +1565,9 @@ function render() {
             <div>${c.ascendenteTextoFluido || c.angulosTextos[0].texto}</div>
           </div>
           ${["Sol", "Lua"].map((k) => {
-            const p = c.planetas[k];
-            if (!p) return "";
-            return `<div class="guide-note" style="color:var(--text-primary); margin-top:12px;">
+      const p = c.planetas[k];
+      if (!p) return "";
+      return `<div class="guide-note" style="color:var(--text-primary); margin-top:12px;">
               <div class="planet-card-header" style="margin-bottom:8px;">
                 <strong>${p.tituloCabecalho || `${p.nome} em ${p.formatado} · Casa ${p.house}`}</strong><br>
                 <span style="font-size:0.9em;opacity:0.85;">${p.subtituloCabecalho || `Regente: ${p.dispositor || ""}`}</span>
@@ -1428,7 +1575,7 @@ function render() {
               <div>${p.textoSigno || ""}</div>
               <div style="margin-top:10px;">${p.textoCasa || ""}</div>
             </div>`;
-          }).join("")}
+    }).join("")}
         </section>
 
         <!-- CAPÍTULO 3 -->
@@ -1437,9 +1584,9 @@ function render() {
           <h2 class="serif-title" data-cms-global="title_cap3" style="margin:6px 0 12px; border-left:3.5px solid var(--accent); padding-left:12px;">Capítulo 3: Mercúrio, Vênus e Marte</h2>
           <p class="muted" style="color:var(--text-primary); margin-bottom:10px;">${c.chapterIntros.cap3}</p>
           ${["Mercúrio", "Vênus", "Marte"].map((k) => {
-            const p = c.planetas[k];
-            if (!p) return "";
-            return `<div class="guide-note" style="color:var(--text-primary); margin-top:12px;">
+      const p = c.planetas[k];
+      if (!p) return "";
+      return `<div class="guide-note" style="color:var(--text-primary); margin-top:12px;">
               <div class="planet-card-header" style="margin-bottom:8px;">
                 <strong>${p.tituloCabecalho || `${p.nome} em ${p.formatado} · Casa ${p.house}`}</strong><br>
                 <span style="font-size:0.9em;opacity:0.85;">${p.subtituloCabecalho || `Regente: ${p.dispositor || ""}`}</span>
@@ -1447,7 +1594,7 @@ function render() {
               <div>${p.textoSigno || ""}</div>
               <div style="margin-top:10px;">${p.textoCasa || ""}</div>
             </div>`;
-          }).join("")}
+    }).join("")}
         </section>
 
         <!-- CAPÍTULO 4 -->
@@ -1456,9 +1603,9 @@ function render() {
           <h2 class="serif-title" data-cms-global="title_cap4" style="margin:6px 0 12px; border-left:3.5px solid var(--accent); padding-left:12px;">Capítulo 4: Júpiter, Saturno e Nodos Lunares</h2>
           <p class="muted" style="color:var(--text-primary); margin-bottom:10px;">${c.chapterIntros.cap4}</p>
           ${["Júpiter", "Saturno"].map((k) => {
-            const p = c.planetas[k];
-            if (!p) return "";
-            return `<div class="guide-note" style="color:var(--text-primary); margin-top:12px;">
+      const p = c.planetas[k];
+      if (!p) return "";
+      return `<div class="guide-note" style="color:var(--text-primary); margin-top:12px;">
               <div class="planet-card-header" style="margin-bottom:8px;">
                 <strong>${p.tituloCabecalho || `${p.nome} em ${p.formatado} · Casa ${p.house}`}</strong><br>
                 <span style="font-size:0.9em;opacity:0.85;">${p.subtituloCabecalho || `Regente: ${p.dispositor || ""}`}</span>
@@ -1466,13 +1613,14 @@ function render() {
               <div>${p.textoSigno || ""}</div>
               <div style="margin-top:10px;">${p.textoCasa || ""}</div>
             </div>`;
-          }).join("")}
+    }).join("")}
 
           <div class="guide-note" style="color:var(--text-primary); margin-top:12px;">
             <div>${c.nodosTextos?.norte || ""}</div>
             <div>${c.nodosTextos?.sul || ""}</div>
           </div>
         </section>
+
         <!-- CAPÍTULO 5 -->
         <section id="doc-cap5" class="doc-section" data-cms-sec="cap5">
           ${getChapterBannerTag("partes", "Casas, Estrelas e Partes")}
@@ -1500,7 +1648,7 @@ function render() {
           </div>
           ${(c.condicoesFigura.rejeicoesMutuas || []).length ? c.condicoesFigura.rejeicoesMutuas.map((rm) => `<div class="guide-note" style="color:var(--text-primary); border-left-color:var(--danger);"><strong>⇄ Rejeição Mútua (al-Waḥsha) — ${rm.par}:</strong> ${rm.texto}</div>`).join("") : ""}
           ` : ""}
-          ${c.dozeCasas.map((casa) => `<div class="guide-note" style="color:var(--text-primary);"><strong>Casa ${casa.numero}: ${casa.titulo}</strong><p style="font-size:0.79rem; color:var(--accent-strong); font-weight:600; margin:2px 0 4px;">${casa.subtitulo}</p><p>${casa.leitura}</p></div>`).join("")}
+          ${c.dozeCasas.map((casa) => `<div class="guide-note" style="color:var(--text-primary);"><strong>Casa ${casa.numero}: ${casa.titulo}</strong><p style="font-size:0.79rem; color:var(--accent-strong); font-weight:600; margin:2px 0 4px;">${casa.subtitulo}</p><p>${stripUnselectedStarsText(casa.leitura, c)}</p></div>`).join("")}
 
           <h3 class="qe-heading" style="margin-top:16px;">Estrelas Fixas em Conjunção (${estrelasFiltradas.length} exibidas)</h3>
           <p class="muted" style="margin-bottom:8px;">${c.chapterIntros.estrelas}</p>
@@ -1578,7 +1726,7 @@ function render() {
               <tbody>${c.capitulo8.eixosSaude.map((e) => `<tr><td><strong>${e.eixo}</strong></td><td>${e.regente || "—"}</td><td>${e.foco}</td></tr>`).join("")}</tbody>
             </table>
           </div>
-          <div class="guide-note" style="color:var(--text-primary);"><strong>Recomendações pelo Temperamento (${c.temperamento.principal}):</strong> ${c.capitulo8.recomendacoes}</div>
+          <div class="guide-note" style="color:var(--text-primary);"><strong>Recomendações pelo Temperamento (${c.temperamento.principal}):</strong> ${stripUnselectedStarsText(c.capitulo8.recomendacoes, c)}</div>
         </section>
 
         <!-- CAPÍTULO 9 -->
@@ -1705,25 +1853,26 @@ function render() {
     applyCmsEdits(mapa.id);
 
     /* ----------------------------------------------------------------------
-       ABA: FILTROS DE EXIBIÇÃO
+       ABA: FILTROS DE EXIBIÇÃO (SALVOS POR MAPA · PADRÃO PARTIL)
        ---------------------------------------------------------------------- */
   } else if (State.activeTab === "filtros") {
     const c = State.calculoAtivo;
     if (!c) return;
 
+    const partilSet = new Set(getPartilStarNames(c));
+    const conjSet = new Set((c.estrelasConjuncoes || []).map((s) => s.estrela));
     const catalogoEstrelas = (c.todasEstrelasCatalogo && c.todasEstrelasCatalogo.length)
       ? c.todasEstrelasCatalogo
       : (c.estrelasConjuncoes || []).map((s) => ({ ...s, temConjuncaoNatal: true }));
+
     const selecionadasEstrelas = State.filtros.estrelas === null
-      ? new Set((c.estrelasConjuncoes || []).map((s) => s.estrela))
+      ? new Set(partilSet)
       : new Set(State.filtros.estrelas);
     const selecionadasPartes = State.filtros.partes === null
       ? new Set((c.partes || []).map((p) => p.nome))
       : new Set(State.filtros.partes);
 
-    const persistirFiltros = () => {
-      if (typeof saveFiltros === "function") saveFiltros();
-    };
+    const hasSavedMapFilter = Boolean(mapa.filtros);
 
     elContent.innerHTML = `
       <section class="card col-12">
@@ -1732,7 +1881,8 @@ function render() {
             <span class="kicker">PERSONALIZAÇÃO TÉCNICA DO MAPA NATAL &amp; PDF</span>
             <h2 class="serif-title">Filtros: Estrelas Fixas, Partes Árabes &amp; Aspectos</h2>
           </div>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <span id="filtro-save-status" class="pill ${hasSavedMapFilter ? "pill-ok" : ""}">${hasSavedMapFilter ? "✓ Salvo neste mapa" : "Padrão (Partil)"}</span>
             <button type="button" class="btn btn-sm btn-ghost" id="btn-filtros-reset">Restaurar Padrão</button>
             <button type="button" class="btn btn-sm btn-primary" id="btn-filtros-voltar">← Voltar ao Mapa Natal</button>
           </div>
@@ -1745,24 +1895,34 @@ function render() {
             <span class="kicker">CATÁLOGO COMPLETO · PRECESSÃO ${String(mapa.dataNascimento).slice(0, 4)}</span>
             <h2 class="serif-title" id="titulo-filtro-estrelas">Estrelas Fixas (${selecionadasEstrelas.size}/${catalogoEstrelas.length})</h2>
           </div>
-          <div style="display:flex; gap:6px;">
-            <button type="button" class="btn btn-sm btn-ghost" id="btn-stars-natal">Só do Mapa</button>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm btn-ghost" id="btn-stars-partil">Só Partil (${partilSet.size})</button>
+            <button type="button" class="btn btn-sm btn-ghost" id="btn-stars-natal">Todas do Mapa</button>
             <button type="button" class="btn btn-sm btn-ghost" id="btn-stars-todas">Todas</button>
             <button type="button" class="btn btn-sm btn-ghost" id="btn-stars-nenhuma">Limpar</button>
           </div>
         </div>
         <p class="muted" style="font-size:0.8rem; margin-bottom:10px;">
-          Por padrão, apenas as estrelas em conjunção natal vêm marcadas. Desmarcar remove a estrela do diagrama e de todas as interpretações; marcar inclui-a em todo o mapa.
+          Por padrão, apenas as estrelas em <strong>conjunção partil (≤ 1°)</strong> vêm marcadas ao abrir o mapa. Qualquer alteração fica salva automaticamente para este mapa.
         </p>
         <div class="card-scroll" style="max-height:360px;">
-          ${catalogoEstrelas.map((st) => `
+          ${catalogoEstrelas.map((st) => {
+      const isPartil = partilSet.has(st.estrela);
+      const isConj = conjSet.has(st.estrela) || st.temConjuncaoNatal;
+      const badge = isPartil
+        ? `<span class="pill pill-ok">★ Partil</span>`
+        : isConj
+          ? `<span class="pill">★ No mapa</span>`
+          : `<span class="muted" style="font-size:0.72rem;">${st.constelacao}</span>`;
+      return `
             <label class="aspect-row" style="cursor:pointer; justify-content:space-between;">
               <span>
                 <input type="checkbox" class="chk-filtro-estrela" value="${st.estrela}" ${selecionadasEstrelas.has(st.estrela) ? "checked" : ""} />
                 <strong>${st.estrela}</strong> <span class="muted">(${st.posicao} · C.${st.casa}${st.mag ? ` · Mag. ${st.mag}ª` : ""})</span>
               </span>
-              ${st.temConjuncaoNatal ? `<span class="pill pill-ok">★ No mapa</span>` : `<span class="muted" style="font-size:0.72rem;">${st.constelacao}</span>`}
-            </label>`).join("")}
+              ${badge}
+            </label>`;
+    }).join("")}
         </div>
       </section>
 
@@ -1810,22 +1970,27 @@ function render() {
     document.getElementById("btn-filtros-voltar").onclick = () => { State.activeTab = "natal"; render(); };
     document.getElementById("btn-filtros-reset").onclick = () => {
       State.filtros = { ...DEFAULT_FILTROS };
-      persistirFiltros();
+      saveFiltros(true);
+      render();
+    };
+    document.getElementById("btn-stars-partil").onclick = () => {
+      State.filtros.estrelas = null;
+      saveFiltros();
       render();
     };
     document.getElementById("btn-stars-natal").onclick = () => {
-      State.filtros.estrelas = null;
-      persistirFiltros();
+      State.filtros.estrelas = [...conjSet];
+      saveFiltros();
       render();
     };
     document.getElementById("btn-stars-todas").onclick = () => {
       State.filtros.estrelas = catalogoEstrelas.map((s) => s.estrela);
-      persistirFiltros();
+      saveFiltros();
       render();
     };
     document.getElementById("btn-stars-nenhuma").onclick = () => {
       State.filtros.estrelas = [];
-      persistirFiltros();
+      saveFiltros();
       render();
     };
 
@@ -1833,7 +1998,7 @@ function render() {
       chk.onchange = () => {
         State.filtros.estrelas = Array.from(elContent.querySelectorAll(".chk-filtro-estrela:checked")).map((x) => x.value);
         document.getElementById("titulo-filtro-estrelas").textContent = `Estrelas Fixas (${State.filtros.estrelas.length}/${catalogoEstrelas.length})`;
-        persistirFiltros();
+        saveFiltros();
       };
     });
 
@@ -1841,22 +2006,22 @@ function render() {
       chk.onchange = () => {
         State.filtros.partes = Array.from(elContent.querySelectorAll(".chk-filtro-parte:checked")).map((x) => x.value);
         document.getElementById("titulo-filtro-partes").textContent = `Partes Árabes (${State.filtros.partes.length}/${(c.partes || []).length})`;
-        persistirFiltros();
+        saveFiltros();
       };
     });
 
     document.getElementById("filtro-aspect-type").onchange = (e) => {
       State.filtros.aspectType = e.target.value;
-      persistirFiltros();
+      saveFiltros();
     };
     document.getElementById("filtro-limit-orb-check").onchange = (e) => {
       State.filtros.limitMaxOrbEnabled = e.target.checked;
       document.getElementById("filtro-limit-orb-val").disabled = !e.target.checked;
-      persistirFiltros();
+      saveFiltros();
     };
     document.getElementById("filtro-limit-orb-val").onchange = (e) => {
       State.filtros.limitMaxOrbDeg = Number(e.target.value);
-      persistirFiltros();
+      saveFiltros();
     };
     applyCmsEdits(mapa.id);
 
@@ -2268,7 +2433,7 @@ function render() {
         <p style="font-size:0.85rem;">${dir.leituraAtual}</p>
         <hr class="divider" />
         <h3 class="qe-heading">Contatos Dirigidos (−3 a +5 anos)</h3>
-        <div class="card-scroll" style="max-height:240px;">
+        <div class="card-scroll" style="flex:1; max-height:460px; min-height:240px;">
           ${dir.eventos.map((ev) => `<div class="aspect-row" style="align-items:flex-start;"><div><strong>${ev.ponto}</strong> ${ev.aspecto} <strong>${ev.planeta}</strong><div class="muted" style="font-size:0.76rem;">${ev.texto}</div></div><span class="pill ${ev.status === "ativo" ? "pill-ok" : ""}">${ev.dataAprox} (${ev.idade}a)</span></div>`).join("") || `<p class="muted">Nenhum contato exato nesta janela.</p>`}
         </div>
       </section>
@@ -2293,7 +2458,7 @@ function render() {
         <div class="card-header"><div><span class="kicker">TAḤWĪL AL-SANA</span><h2 class="serif-title">Revolução Solar (${sr.ano})</h2></div><span class="pill">Seita ${sr.seitaSR}</span></div>
         <p style="font-size:0.86rem;"><strong>Retorno:</strong> ${sr.dataFormatada} · <strong>ASC:</strong> ${sr.ascendenteSR} (Casa ${sr.ascSRNaCasaNatal} natal) · <strong>MC:</strong> ${sr.mcSR || "—"}</p>
         <div class="guide-note" style="color:var(--text-primary); margin-top:8px;">${sr.sinteseIntegrada}</div>
-        <div class="table-wrap card-scroll" style="max-height:240px;">
+        <div class="table-wrap card-scroll" style="flex:1; max-height:420px;">
           <table class="data-table">
             <thead><tr><th>Planeta</th><th>Posição SR</th><th>Casa SR / Natal</th><th>Dignidades</th></tr></thead>
             <tbody>${(sr.planetasSR || []).map((p) => `<tr><td><strong>${p.nome}</strong></td><td>${p.formatado}${p.retrograde ? " ℞" : ""}</td><td>C.${p.casaSR} / C.${p.casaNoNatal}</td><td>${p.dignidades}</td></tr>`).join("")}</tbody>
@@ -2311,18 +2476,61 @@ function render() {
         <p style="font-size:0.83rem; margin-top:5px;"><strong>Júpiter (${ret.jupiter.natal}):</strong> ${ret.jupiter.retornos.slice(0, 5).map((r) => `${r.ciclo.split(" ")[0]} ~${r.dataAprox}`).join(" · ")}</p>
       </section>
 
-      <section class="card col-12">
+      <section class="card col-12" id="sec-prev-12meses">
         <div class="card-header">
           <div>
             <span class="kicker">CALENDÁRIO MENSAL DE TRÂNSITOS &amp; PROFECÇÕES</span>
             <h2 class="serif-title">Trânsitos e Profecções Mensais — Próximos 12 Meses</h2>
           </div>
+          <button type="button" class="btn btn-sm btn-ghost" id="btn-prev-tr-reset">Restaurar Filtro</button>
         </div>
-        <p class="muted" style="margin:0 0 12px; color:var(--text-primary);">
-          Os trânsitos marcados como <strong>Cronocrator</strong> envolvem o Senhor do Ano, o regente da Firdaria ou o Regente da Profecção Mensal vigente, concentrando maior força efetiva para produzir acontecimentos concretos.
-        </p>
+
+        <details class="interp-item" style="margin-bottom:12px;">
+          <summary style="cursor:pointer; font-weight:600; font-size:0.84rem;">⚙ Escolher Planetas, Lotes e Pontos exibidos nos 12 Meses ▾</summary>
+          <div class="form-grid" style="margin-top:10px;">
+            <div class="field field-full">
+              <label>Planetas / Nodos em Trânsito</label>
+              <div class="checks-inline" id="prev-tr-bodies">
+                ${["Saturno", "Júpiter", "Marte", "Sol", "Vênus", "Mercúrio", "Nodo Norte", "Nodo Sul"].map((p) => `
+                  <label><input type="checkbox" class="chk-prev-tr-body" value="${p}" ${(State.prevTransitsFilter.planetasTransito || []).includes(p) ? "checked" : ""} /> ${p}</label>`).join("")}
+              </div>
+            </div>
+            <div class="field field-full">
+              <label>Pontos Natais &amp; Lotes Ativados</label>
+              <div class="checks-inline" id="prev-tr-targets">
+                ${[
+                  ["planetas", "Planetas Natais (Sol–Saturno)"],
+                  ["lua", "Lua Natal"],
+                  ["angulos", "Ângulos (ASC / DSC / MC)"],
+                  ["lotes_casamento", "Lotes de Casamento & Núpcias"],
+                  ["lotes_romance", "Lotes de Encontro, Amor & Eros"],
+                  ["dodecatemorias", "Dodecatemórias (Casa 7 / Vênus)"]
+                ].map(([val, lbl]) => `
+                  <label><input type="checkbox" class="chk-prev-tr-target" value="${val}" ${(State.prevTransitsFilter.alvos || []).includes(val) ? "checked" : ""} /> ${lbl}</label>`).join("")}
+              </div>
+            </div>
+            <div class="field">
+              <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
+                <input type="checkbox" id="prev-tr-only-crono" ${State.prevTransitsFilter.apenasCronocratores ? "checked" : ""} />
+                Exibir apenas Cronocratores
+              </label>
+            </div>
+            <div class="field">
+              <label for="prev-tr-max">Máximo por mês</label>
+              <select id="prev-tr-max">
+                <option value="4" ${Number(State.prevTransitsFilter.maxPorMes) === 4 ? "selected" : ""}>Até 4 por mês</option>
+                <option value="6" ${Number(State.prevTransitsFilter.maxPorMes) === 6 ? "selected" : ""}>Até 6 por mês</option>
+                <option value="10" ${Number(State.prevTransitsFilter.maxPorMes) === 10 ? "selected" : ""}>Até 10 por mês</option>
+                <option value="0" ${Number(State.prevTransitsFilter.maxPorMes) === 0 ? "selected" : ""}>Todos sem limite</option>
+              </select>
+            </div>
+          </div>
+        </details>
+
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(360px, 1fr)); gap:14px;">
-          ${(pv.proximos12Meses || State.calculoAtivo?.proximos12Meses || []).map((m) => `
+          ${(pv.proximos12Meses || State.calculoAtivo?.proximos12Meses || []).map((m) => {
+            const listaMes = filterMonthAspectsForPrevisoes(m);
+            return `
             <div class="guide-note" style="margin:0; padding:14px; color:var(--text-primary); display:flex; flex-direction:column; justify-content:space-between;">
               <div>
                 <div style="display:flex; justify-content:space-between; align-items:baseline; gap:8px; border-bottom:1px solid var(--border); padding-bottom:6px; margin-bottom:6px;">
@@ -2332,19 +2540,18 @@ function render() {
                 <div class="muted" style="font-size:0.78rem; margin-bottom:8px;">${m.cabecalhoCurto}</div>
                 <p style="margin:0 0 8px; font-size:0.86rem; line-height:1.55;">${m.resumo}</p>
                 <ul style="margin:0 0 10px; padding-left:16px; font-size:0.83rem; line-height:1.48;">
-                  ${(m.aspectos || []).map((a) => `
+                  ${listaMes.length ? listaMes.map((a) => `
                     <li style="margin-bottom:5px;">
                       <strong>${a.transito} ${a.glyph} ${a.natal} natal</strong> · ${a.aspecto}, ${a.faixa}${a.cronocratorTag ? ` <em style="color:var(--accent-strong); font-weight:600;">${a.cronocratorTag}</em>` : ""} — ${a.texto}
-                    </li>
-                  `).join("")}
+                    </li>`).join("") : `<li class="muted">Nenhum trânsito para os filtros selecionados neste mês.</li>`}
                 </ul>
               </div>
               <div style="border-top:1px dashed var(--border); padding-top:8px; font-size:0.82rem; line-height:1.45;">
                 <div style="margin-bottom:4px;"><strong>Oportunidade:</strong> ${m.oportunidade}</div>
                 <div><strong>Atenção:</strong> ${m.atencao}</div>
               </div>
-            </div>
-          `).join("")}
+            </div>`;
+          }).join("")}
         </div>
       </section>`;
     applyCmsEdits(mapa.id);
@@ -2427,6 +2634,10 @@ function render() {
       theme: State.theme,
       onMapaAtualizado: () => carregarMapas()
     });
+  } else if (State.activeTab === "vitalidade") {
+    window.VitalidadeUI?.render(elContent, mapa);
+  } else if (State.activeTab === "relacionamentos") {
+    window.RelacionamentosUI?.render(elContent, mapa, State.mapas);
   } else if (State.activeTab === "gerenciador") {
     window.GerenciadorMapasUI.render(elContent, {
       getMapas: () => State.mapas,
@@ -2441,7 +2652,6 @@ function render() {
     });
   }
 }
-
 
 /* ==========================================================================
    EVENTOS GLOBAIS (NAVEGAÇÃO, CRUD, MODO EDITOR UNIFICADO, MODAIS & PDF)
@@ -2688,12 +2898,31 @@ elContent.addEventListener("change", (e) => {
   } else if (e.target.closest("#filtro-estrelas-checks")) {
     State.filtros.estrelas = Array.from(document.querySelectorAll("#filtro-estrelas-checks input:checked")).map((c) => c.value);
     saveFiltros();
+  } else if (
+    e.target.classList.contains("chk-prev-tr-body") ||
+    e.target.classList.contains("chk-prev-tr-target") ||
+    e.target.id === "prev-tr-only-crono" ||
+    e.target.id === "prev-tr-max"
+  ) {
+    const f = {
+      planetasTransito: Array.from(document.querySelectorAll(".chk-prev-tr-body:checked")).map((c) => c.value),
+      alvos: Array.from(document.querySelectorAll(".chk-prev-tr-target:checked")).map((c) => c.value),
+      apenasCronocratores: Boolean(document.getElementById("prev-tr-only-crono")?.checked),
+      maxPorMes: Number(document.getElementById("prev-tr-max")?.value ?? 6)
+    };
+    savePrevTransitsFilter(f);
+    render();
   }
 });
 
 elContent.addEventListener("click", async (e) => {
   if (e.target.id === "btn-voltar-detalhe") {
     State.detailStack.pop();
+    render();
+    return;
+  }
+  if (e.target.id === "btn-prev-tr-reset") {
+    savePrevTransitsFilter({ ...DEFAULT_PREV_TRANSITS_FILTER });
     render();
     return;
   }
@@ -2726,7 +2955,7 @@ elContent.addEventListener("click", async (e) => {
   if (e.target.id === "btn-fechar-toc") { State.showToc = false; render(); return; }
   if (e.target.id === "btn-ir-filtros") { State.activeTab = "filtros"; document.querySelectorAll(".tab-btn").forEach((el) => el.classList.remove("active")); render(); return; }
   if (e.target.id === "btn-filtros-voltar") { State.activeTab = "natal"; document.querySelectorAll(".tab-btn").forEach((el) => el.classList.toggle("active", el.dataset.tab === "natal")); render(); return; }
-  if (e.target.id === "btn-filtros-reset") { State.filtros = { ...DEFAULT_FILTROS }; saveFiltros(); render(); return; }
+  if (e.target.id === "btn-filtros-reset") { State.filtros = { ...DEFAULT_FILTROS }; saveFiltros(true); render(); return; }
   if (e.target.id === "btn-partes-todas") { State.filtros.partes = null; saveFiltros(); render(); return; }
   if (e.target.id === "btn-partes-nenhuma") { State.filtros.partes = []; saveFiltros(); render(); return; }
   if (e.target.id === "btn-estrelas-todas") { State.filtros.estrelas = null; saveFiltros(); render(); return; }
