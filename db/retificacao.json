@@ -43,8 +43,8 @@
   ],
   "770dfb69-45c1-4ff7-90f5-2d0bf248db57": [
     {
-      "id": "ev_1797083111682",
-      "data": "2016-04-04",
+      "id": "ev_1796779588749",
+      "data": "2016-05-04",
       "titulo": "Início da Faculdade UFJF",
       "categoria": "estudos_viagem",
       "peso": 2,
@@ -59,59 +59,43 @@
       "notas": ""
     },
     {
-      "id": "ev_1797090325562",
-      "data": "2017-03-03",
-      "titulo": "Perda Ente Querido",
-      "categoria": "perda_luto",
-      "peso": 2,
-      "notas": ""
-    },
-    {
       "id": "ev_1796779651013",
       "data": "2017-09-05",
       "titulo": "Médico",
       "categoria": "saude_acidente",
       "peso": 1,
       "notas": ""
-    },
-    {
-      "id": "ev_1797100545630",
-      "data": "2026-12-05",
-      "titulo": "Ensino Superior",
-      "categoria": "estudos_viagem",
-      "peso": 2,
-      "notas": ""
     }
   ],
   "7dd06518-09ca-4a47-81c1-11d6dfcf5c1d": [
     {
-      "id": "ev_1797101246614",
-      "data": "2005-03-22",
-      "titulo": "Ensino Fundamental",
-      "categoria": "estudos_viagem",
-      "peso": 2,
-      "notas": ""
-    },
-    {
-      "id": "ev_1797101232013",
-      "data": "2005-04-14",
+      "id": "ev_1797062113850",
+      "data": "2005-04-12",
       "titulo": "Perda Ente Querido",
       "categoria": "perda_luto",
       "peso": 2,
       "notas": ""
     },
     {
-      "id": "ev_1797088702795",
-      "data": "2012-12-16",
+      "id": "ev_1796701204303",
+      "data": "2012-12-12",
       "titulo": "Ensino Médio",
       "categoria": "estudos_viagem",
       "peso": 2,
       "notas": ""
     },
     {
-      "id": "ev_1797090653273",
-      "data": "2014-08-05",
-      "titulo": "Início da Faculdade UFJF1",
+      "id": "ev_1797062712462",
+      "data": "2016-04-05",
+      "titulo": "Início da Faculdade UFJF",
+      "categoria": "estudos_viagem",
+      "peso": 2,
+      "notas": ""
+    },
+    {
+      "id": "ev_1797062864361",
+      "data": "2017-03-07",
+      "titulo": "Início da Faculdade UFMG",
       "categoria": "estudos_viagem",
       "peso": 2,
       "notas": ""
@@ -120,14 +104,6 @@
       "id": "ev_1796701229631",
       "data": "2024-10-29",
       "titulo": "Trabalho MGS",
-      "categoria": "carreira",
-      "peso": 2,
-      "notas": ""
-    },
-    {
-      "id": "ev_1797090765141",
-      "data": "2025-07-31",
-      "titulo": "MGS2",
       "categoria": "carreira",
       "peso": 2,
       "notas": ""
