@@ -8,6 +8,7 @@
     "dev": "node --watch server.js"
   },
   "dependencies": {
+    "@vercel/global-config": "^1.5.1",
     "astronomy-engine": "^2.1.19",
     "express": "^4.21.2",
     "multer": "^2.5.0"
