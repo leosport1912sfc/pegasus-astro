@@ -277,9 +277,7 @@ function buildParecerGeral(mapa, topCandidatos, animodar, trutina, totalEventos,
         : "O Animodar não encontrou alinhamento exato dentro da margem estreita selecionada.";
 
     const trutPart = trutina?.principal
-        ? trutina.principal.manual
-            ? ` Pela Trutina de Hermes (variante personalizada no Tipo ${trutina.principal.tipo} para ${trutina.parametros?.mesesLunaresSelecionados || 10} meses lunares), a referência escolhida indica ${trutina.principal.horario}, adaptando o vínculo entre concepção e nascimento ao histórico gestacional informado.`
-            : ` Pela Trutina de Hermes, a variante mais próxima indica ${trutina.principal.horario}, no Tipo ${trutina.principal.tipo}, confirmando o vínculo clássico entre o instante da concepção e o nascimento.`
+        ? ` Pela Trutina de Hermes, a variante mais próxima indica ${trutina.principal.horario}, no Tipo ${trutina.principal.tipo}, confirmando o vínculo clássico entre o instante da concepção e o nascimento.`
         : "";
 
     const p2 = `${animPart}${trutPart} ${fronteiras.length ? `Dentro da janela examinada ocorrem ${fronteiras.length} fronteiras críticas de mudança de signo, termo, face ou seita, detalhadas abaixo para conferência.` : "Dentro desta janela o Ascendente mantém estabilidade de signo e seita."}`;
@@ -295,22 +293,11 @@ function runRectification(mapa, options = {}) {
     const modo = options.modo || "fino";
     const margemMin = Math.max(15, Math.min(240, Number(options.margemMinutos) || 60));
     const gestationMonths = Math.max(7, Math.min(11, Number(options.gestationMonths) || 10));
-    const trutinaVariantRaw = String(options.trutinaVariant || "auto").trim().toUpperCase();
-    const trutinaVariant = ["A", "B", "C", "D"].includes(trutinaVariantRaw) ? trutinaVariantRaw : "auto";
     const primaryKey = options.primaryKey === "naibod" ? "naibod" : "ptolemy";
     const turnoInicio = Number(options.turnoInicioHora ?? 6);
     const turnoFim = Number(options.turnoFimHora ?? 12);
     const weights = normalizeWeights(options.weights);
     const horizonPrefs = normalizeHorizonPrefs(options.horizonPrefs);
-
-    const fuso = mapa.fusoHorario || "-03:00";
-    const customTimes = [...new Set(
-        (Array.isArray(options.customTimes) ? options.customTimes : [])
-            .map((h) => String(h || "").trim())
-            .filter((h) => /^\d{2}:\d{2}(:\d{2})?$/.test(h))
-            .map((h) => (h.length === 5 ? `${h}:00` : h))
-    )].slice(0, 12);
-    const onlyCustomTimes = Boolean(options.onlyCustomTimes) && customTimes.length > 0;
 
     const { dayStartMs, dayEndMs, offsetMin } = getLocalDayBoundsUtc(mapa);
     const baseDate = getBaseBirthDate(mapa, "12:00:00");
@@ -336,29 +323,6 @@ function runRectification(mapa, options = {}) {
         conceptionLng: options.conceptionLng
     });
 
-    // Aplica variante manual da Trutina (ex.: parto cesariana / antecipação)
-    if (trutina?.parametros) {
-        trutina.parametros.tipoSelecionado = trutinaVariant === "auto"
-            ? (trutina.parametros.tipoClassicoSugerido || "A")
-            : trutinaVariant;
-        trutina.parametros.modoVariante = trutinaVariant === "auto" ? "auto" : "manual";
-    }
-
-    if (trutinaVariant !== "auto" && Array.isArray(trutina?.porMesLunar)) {
-        const mesAlvo = trutina.porMesLunar.find((m) => m.mesesLunares === gestationMonths) || trutina.porMesLunar[0];
-        const varAlvo = mesAlvo?.variantes?.find((v) => v.tipo === trutinaVariant);
-        if (varAlvo?.retificada) {
-            trutina.principal = {
-                ...(trutina.principal || {}),
-                tipo: varAlvo.tipo,
-                horario: varAlvo.retificada.horario,
-                dataIso: varAlvo.retificada.dataIso,
-                mesesLunares: mesAlvo.mesesLunares,
-                manual: true
-            };
-        }
-    }
-
     const eventos = Array.isArray(options.eventos)
         ? options.eventos
         : getEventosRetificacao(mapa.id);
@@ -374,24 +338,15 @@ function runRectification(mapa, options = {}) {
     const trutinaCandidatesMs = [];
     for (const mes of (trutina.porMesLunar || [])) {
         for (const v of (mes.variantes || [])) {
-            const isSelected = trutinaVariant !== "auto"
-                && v.tipo === trutinaVariant
-                && mes.mesesLunares === gestationMonths;
-            v.selecionado = isSelected;
-
             const tMs = new Date(v.retificada.dataIso).getTime();
-            if (Number.isNaN(tMs)) continue;
-
-            if (trutinaVariant === "auto") {
-                trutinaCandidatesMs.push({ ms: tMs, fator: v.classico ? 1.25 : 0.9 });
-            } else if (v.tipo === trutinaVariant) {
-                trutinaCandidatesMs.push({ ms: tMs, fator: mes.mesesLunares === gestationMonths ? 1.35 : 0.7 });
+            if (!Number.isNaN(tMs)) {
+                trutinaCandidatesMs.push({ ms: tMs, classico: v.classico });
             }
         }
     }
 
-    const evalAndStore = (ms, customKey = null) => {
-        const key = customKey || Math.round(ms / 60000);
+    const evalAndStore = (ms) => {
+        const key = Math.round(ms / 60000);
         if (avaliados.has(key)) return avaliados.get(key);
         const res = evaluateCandidateBiographical(ms, planetsAt, mapa, eventsCtx, primaryKey);
 
@@ -412,7 +367,7 @@ function runRectification(mapa, options = {}) {
         for (const tc of trutinaCandidatesMs) {
             const diffT = Math.abs((ms - tc.ms) / 60000);
             if (diffT <= 5) {
-                const pts = (6 - diffT) * tc.fator;
+                const pts = (6 - diffT) * (tc.classico ? 1.25 : 0.9);
                 if (pts > rawTrutina) rawTrutina = pts;
             }
         }
@@ -479,41 +434,19 @@ function runRectification(mapa, options = {}) {
     if (trutina?.principal) evalAndStore(new Date(trutina.principal.dataIso).getTime());
     evalAndStore(baseDate.getTime());
 
-    // Avalia os horários escolhidos manualmente preservando os segundos exatos
-    const customEvaluated = [];
-    for (const horaStr of customTimes) {
-        const dtCustom = new Date(`${mapa.dataNascimento}T${horaStr}${fuso}`);
-        if (Number.isNaN(dtCustom.getTime())) continue;
-        const cMs = dtCustom.getTime();
-        const evaluated = evalAndStore(cMs, `custom_${cMs}`);
-        customEvaluated.push({ ...evaluated, ms: cMs, horarioExato: horaStr, manual: true });
-    }
-
     const allSorted = [...avaliados.values()].sort((a, b) => b.scoreTotal - a.scoreTotal);
     const hasPrefs = Boolean(horizonPrefs.signo || horizonPrefs.termo || horizonPrefs.face || horizonPrefs.decano);
     const poolRanking = (hasPrefs && horizonPrefs.modoFiltro === "restrito")
         ? allSorted.filter((c) => c.matchesHorizon)
         : allSorted;
     const listaFinal = poolRanking.length ? poolRanking : allSorted;
+    const maxScore = Math.max(1, listaFinal[0]?.scoreTotal || 1);
+    const topCandidatos = [];
 
-    let chosenRaw = [];
-    if (onlyCustomTimes) {
-        chosenRaw = [...customEvaluated].sort((a, b) => b.scoreTotal - a.scoreTotal);
-    } else {
-        chosenRaw = [...customEvaluated];
-        const limiteTotal = Math.max(8, customEvaluated.length + 5);
-        for (const cand of listaFinal) {
-            if (chosenRaw.some((t) => Math.abs(t.ms - cand.ms) < 6 * 60000)) continue;
-            chosenRaw.push({ ...cand, manual: false });
-            if (chosenRaw.length >= limiteTotal) break;
-        }
-        chosenRaw.sort((a, b) => b.scoreTotal - a.scoreTotal);
-    }
-
-    const maxScore = Math.max(1, chosenRaw[0]?.scoreTotal || 1);
-    const topCandidatos = chosenRaw.map((cand) => {
+    for (const cand of listaFinal) {
+        if (topCandidatos.some((t) => Math.abs(new Date(t.dataIso).getTime() - cand.ms) < 6 * 60000)) continue;
         const dt = new Date(cand.ms);
-        const horaStr = cand.horarioExato || fmtLocalHHMMSS(dt, offsetMin);
+        const horaStr = fmtLocalHHMMSS(dt, offsetMin);
         const exactChart = analyzeTraditionalChart(
             calculateChartPositions({ ...mapa, horaNascimento: horaStr }),
             { seitaModo: mapa.seitaModo }
@@ -523,7 +456,6 @@ function runRectification(mapa, options = {}) {
             horario: horaStr,
             horarioCurto: fmtLocalHHMM(dt, offsetMin),
             dataIso: dt.toISOString(),
-            manual: Boolean(cand.manual),
             diffMinutosBase: Math.round((cand.ms - baseDate.getTime()) / 60000),
             confiancaPct: Math.min(99, Math.max(10, Math.round((cand.scoreTotal / maxScore) * 100))),
             scoreTotal: cand.scoreTotal,
@@ -540,8 +472,10 @@ function runRectification(mapa, options = {}) {
         };
 
         const prose = buildCandidateProse(candBase, exactChart, eventos.length);
-        return { ...candBase, ...prose };
-    });
+        topCandidatos.push({ ...candBase, ...prose });
+
+        if (topCandidatos.length >= 8) break;
+    }
 
     const porSignoMap = new Map();
     for (const cand of allSorted) {
@@ -571,9 +505,6 @@ function runRectification(mapa, options = {}) {
             modo,
             margemMinutos: margemMin,
             gestationMonths,
-            trutinaVariant,
-            customTimes,
-            onlyCustomTimes,
             primaryKey,
             weights,
             totalEventos: eventos.length,
