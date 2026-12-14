@@ -2,6 +2,29 @@ const express = require("express");
 const fs = require("fs");
 const path = require("path");
 const db = require("./db/database");
+
+const { AsyncLocalStorage } = require("async_hooks");
+const requestMapStore = new AsyncLocalStorage();
+
+const dbProxy = {
+  listarMapas: () => {
+    const mem = requestMapStore.getStore();
+    return mem && mem.length ? mem : db.listarMapas();
+  },
+  buscarPorId: (id) => {
+    const mem = requestMapStore.getStore();
+    if (mem) {
+      const found = mem.find((m) => m.id === id);
+      if (found) return found;
+    }
+    return db.buscarPorId(id);
+  },
+  criarMapa: (dados) => (process.env.VERCEL ? { ...dados, id: dados.id || String(Date.now()) } : db.criarMapa(dados)),
+  atualizarMapa: (id, dados) => (process.env.VERCEL ? { ...dados, id } : db.atualizarMapa(id, dados)),
+  atualizarFiltros: (id, filtros) => (process.env.VERCEL ? { id, filtros } : db.atualizarFiltros(id, filtros)),
+  excluirMapa: (id) => (process.env.VERCEL ? true : db.excluirMapa(id))
+};
+
 const cms = require("./db/cms");
 const { applyNatalEditorialReform, applyPrevisoesEditorialReform } = require("./engine/natal-prose");
 const { enrichStarsCatalog, enrichStarContacts } = require("./engine/fixed-stars-pdf-enrich");
@@ -236,6 +259,21 @@ function buildAlmutenChartSVG(ranking, theme = "light") {
    MIDDLEWARES & ROTAS DE CMS / IMAGENS / MAPAS
    ========================================================================== */
 app.use(express.json({ limit: "15mb" }));
+
+app.use(express.urlencoded({ extended: true, limit: "15mb" }));
+
+app.use((req, res, next) => {
+  const hdr = req.headers["x-pegasus-mapas"];
+  if (!hdr) return next();
+  try {
+    const parsed = JSON.parse(Buffer.from(String(hdr), "base64").toString("utf8"));
+    if (Array.isArray(parsed)) {
+      return requestMapStore.run(parsed, () => next());
+    }
+  } catch (_) { }
+  next();
+});
+
 app.use(express.static(path.join(__dirname, "public")));
 
 app.get("/", (req, res) => {
@@ -250,10 +288,10 @@ app.delete("/api/cms", (req, res) => {
 });
 
 app.get("/api/imagens", (req, res) => res.json(getAllImagesManifest()));
-app.get("/api/mapas", (req, res) => res.json(db.listarMapas()));
+app.get("/api/mapas", (req, res) => res.json(dbProxy.listarMapas()));
 
 app.get("/api/mapas/:id", (req, res) => {
-  const mapa = db.buscarPorId(req.params.id);
+  const mapa = dbProxy.buscarPorId(req.params.id);
   if (!mapa) return res.status(404).json({ erro: "Mapa não encontrado." });
   res.json(mapa);
 });
@@ -263,23 +301,23 @@ app.post("/api/mapas", (req, res) => {
   if (!nome || !dataNascimento || !cidade || latitude === undefined || longitude === undefined) {
     return res.status(400).json({ erro: "Preencha nome, data, cidade, latitude e longitude." });
   }
-  res.status(201).json(db.criarMapa(req.body));
+  res.status(201).json(dbProxy.criarMapa(req.body));
 });
 
 app.put("/api/mapas/:id", (req, res) => {
-  const atualizado = db.atualizarMapa(req.params.id, req.body);
+  const atualizado = dbProxy.atualizarMapa(req.params.id, req.body);
   if (!atualizado) return res.status(404).json({ erro: "Mapa não encontrado." });
   res.json(atualizado);
 });
 
 app.put("/api/mapas/:id/filtros", (req, res) => {
-  const atualizado = db.atualizarFiltros(req.params.id, req.body?.filtros ?? null);
+  const atualizado = dbProxy.atualizarFiltros(req.params.id, req.body?.filtros ?? null);
   if (!atualizado) return res.status(404).json({ erro: "Mapa não encontrado." });
   res.json(atualizado);
 });
 
 app.delete("/api/mapas/:id", (req, res) => {
-  const removido = db.excluirMapa(req.params.id);
+  const removido = dbProxy.excluirMapa(req.params.id);
   if (!removido) return res.status(404).json({ erro: "Mapa não encontrado." });
   res.status(204).send();
 });
@@ -291,7 +329,7 @@ app.use("/api/geo", require("./routes/geo")());
    ========================================================================== */
 app.get("/api/mapas/:id/calcular", (req, res) => {
   try {
-    const mapa = db.buscarPorId(req.params.id);
+    const mapa = dbProxy.buscarPorId(req.params.id);
     if (!mapa) return res.status(404).json({ erro: "Mapa não encontrado." });
     const calculo = computeFullChart(mapa, new Date());
     res.json({ mapa, calculo });
@@ -302,7 +340,7 @@ app.get("/api/mapas/:id/calcular", (req, res) => {
 
 app.get("/api/mapas/:id/previsoes", (req, res) => {
   try {
-    const mapa = db.buscarPorId(req.params.id);
+    const mapa = dbProxy.buscarPorId(req.params.id);
     if (!mapa) return res.status(404).json({ erro: "Mapa não encontrado." });
     const refDate = req.query.data ? new Date(`${req.query.data}T12:00:00Z`) : new Date();
     const safeDate = Number.isNaN(refDate.getTime()) ? new Date() : refDate;
@@ -327,7 +365,7 @@ app.get("/api/mapas/:id/previsoes", (req, res) => {
 
 app.get("/api/mapas/:id/hoje", (req, res) => {
   try {
-    const mapa = db.buscarPorId(req.params.id);
+    const mapa = dbProxy.buscarPorId(req.params.id);
     if (!mapa) return res.status(404).json({ erro: "Mapa não encontrado." });
     res.json({ mapa, hoje: analyzeToday(mapa, req.query.data) });
   } catch (err) {
@@ -338,7 +376,7 @@ app.get("/api/mapas/:id/hoje", (req, res) => {
 
 app.get("/api/mapas/:id/dia-semana", (req, res) => {
   try {
-    const mapa = db.buscarPorId(req.params.id);
+    const mapa = dbProxy.buscarPorId(req.params.id);
     if (!mapa) return res.status(404).json({ erro: "Mapa não encontrado." });
     res.json(buildDayAndWeekHighlights(mapa, req.query.data));
   } catch (err) {
@@ -351,7 +389,7 @@ app.get("/api/estrelas", (req, res) => res.json(BEHENIAN_STARS));
 
 app.post("/api/mapas/:id/eleicoes/avaliar", (req, res) => {
   try {
-    const mapa = db.buscarPorId(req.params.id);
+    const mapa = dbProxy.buscarPorId(req.params.id);
     if (!mapa) return res.status(404).json({ erro: "Mapa não encontrado." });
     const ev = evaluateSpecificMoment(mapa, req.body.dataHora, req.body.proposito);
     ev.kamea = ev.kamea || KAMEAS[ev.horaRegente] || null;
@@ -363,7 +401,7 @@ app.post("/api/mapas/:id/eleicoes/avaliar", (req, res) => {
 
 app.post("/api/mapas/:id/eleicoes/buscar", (req, res) => {
   try {
-    const mapa = db.buscarPorId(req.params.id);
+    const mapa = dbProxy.buscarPorId(req.params.id);
     if (!mapa) return res.status(404).json({ erro: "Mapa não encontrado." });
     const { de, ate, proposito, ordenarPor } = req.body;
     const lista = searchBestElections(mapa, de, ate, proposito, 16, ordenarPor || "qualidade");
@@ -375,7 +413,7 @@ app.post("/api/mapas/:id/eleicoes/buscar", (req, res) => {
 
 app.post("/api/mapas/:id/eleicoes/planetas", (req, res) => {
   try {
-    const mapa = db.buscarPorId(req.params.id);
+    const mapa = dbProxy.buscarPorId(req.params.id);
     if (!mapa) return res.status(404).json({ erro: "Mapa não encontrado." });
     res.json(searchPlanetaryElections(mapa, req.body));
   } catch (err) {
@@ -385,7 +423,7 @@ app.post("/api/mapas/:id/eleicoes/planetas", (req, res) => {
 
 app.post("/api/mapas/:id/eleicoes/estrelas", (req, res) => {
   try {
-    const mapa = db.buscarPorId(req.params.id);
+    const mapa = dbProxy.buscarPorId(req.params.id);
     if (!mapa) return res.status(404).json({ erro: "Mapa não encontrado." });
     res.json(searchFixedStarElections(mapa, req.body));
   } catch (err) {
@@ -395,7 +433,7 @@ app.post("/api/mapas/:id/eleicoes/estrelas", (req, res) => {
 
 app.post("/api/mapas/:id/eleicoes/vertice", (req, res) => {
   try {
-    const mapa = db.buscarPorId(req.params.id);
+    const mapa = dbProxy.buscarPorId(req.params.id);
     if (!mapa) return res.status(404).json({ erro: "Mapa não encontrado." });
     res.json(searchVertexTransits(mapa, req.body.de, req.body.ate));
   } catch (err) {
@@ -405,7 +443,7 @@ app.post("/api/mapas/:id/eleicoes/vertice", (req, res) => {
 
 app.post("/api/mapas/:id/talismas/buscar", (req, res) => {
   try {
-    const mapa = db.buscarPorId(req.params.id);
+    const mapa = dbProxy.buscarPorId(req.params.id);
     if (!mapa) return res.status(404).json({ erro: "Mapa não encontrado." });
     res.json(searchTalismans(mapa, req.body));
   } catch (err) {
@@ -415,7 +453,7 @@ app.post("/api/mapas/:id/talismas/buscar", (req, res) => {
 
 app.get("/api/mapas/:id/talismas/semana", (req, res) => {
   try {
-    const mapa = db.buscarPorId(req.params.id);
+    const mapa = dbProxy.buscarPorId(req.params.id);
     if (!mapa) return res.status(404).json({ erro: "Mapa não encontrado." });
     const de = new Date().toISOString().slice(0, 10);
     const ate = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
@@ -428,29 +466,36 @@ app.get("/api/mapas/:id/talismas/semana", (req, res) => {
   }
 });
 
-app.use("/api/mapas/:id/previsoes-avancadas", require("./routes/previsoes-avancadas")(db));
+app.use("/api/mapas/:id/previsoes-avancadas", require("./routes/previsoes-avancadas")(dbProxy));
 
 // ==========================================================================
 // ROTAS DE RETIFICAÇÃO DO MAPA NATAL (TAṢḤĪḤ AL-ṬĀLIʿ)
 // ==========================================================================
 
-app.use("/api/mapas/:id/retificacao", require("./routes/retificacao")(db));
+app.use("/api/mapas/:id/retificacao", require("./routes/retificacao")(dbProxy));
 
 // ==========================================================================
 // ROTAS DE VITALIDADE (HYLEG/ALCOCODEN) E RELACIONAMENTOS (SINASTRIA)
 // ==========================================================================
 
-app.use("/api/mapas", require("./routes/modulos-avancados")(db, computeFullChart));
+app.use("/api/mapas", require("./routes/modulos-avancados")(dbProxy, computeFullChart));
 
 /* ==========================================================================
    ROTA DE RELATÓRIO / EXPORTAÇÃO PDF — PADRÃO EDITORIAL PÉGASUS
    ========================================================================== */
-app.get("/relatorio/:id", (req, res) => {
-  const mapa = db.buscarPorId(req.params.id);
+app.all("/relatorio/:id", (req, res) => {
+  let mapa = null;
+  if (req.body?.mapaJson) {
+    try { mapa = JSON.parse(req.body.mapaJson); } catch (_) { }
+  }
+  if (!mapa) mapa = dbProxy.buscarPorId(req.params.id);
   if (!mapa) return res.status(404).send("Mapa não encontrado.");
 
   const c = computeFullChart(mapa, new Date());
-  const cmsSnapshot = cms.getCms();
+  let cmsSnapshot = cms.getCms();
+  if (req.body?.cmsJson) {
+    try { cmsSnapshot = JSON.parse(req.body.cmsJson); } catch (_) { }
+  }
 
   const savedF = mapa.filtros || null;
   const savedStars = Array.isArray(savedF?.estrelas)

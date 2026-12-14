@@ -69,7 +69,7 @@ module.exports = function createModulosAvancadosRouter(db, computeFullChart) {
         }
     });
 
-    /* PREVISÕES EXTRA & BOLETIM PDF */
+    /* PREVISÕES EXTRA & BOLETIM PDF (SUPORTA GET E POST COM MAPA DO LOCALSTORAGE) */
     router.get("/:id/previsoes-extra", (req, res) => {
         try {
             const mapa = db.buscarPorId(req.params.id);
@@ -83,11 +83,16 @@ module.exports = function createModulosAvancadosRouter(db, computeFullChart) {
         }
     });
 
-    router.get("/:id/boletim-preditivo", (req, res) => {
+    router.all("/:id/boletim-preditivo", (req, res) => {
         try {
-            const mapa = db.buscarPorId(req.params.id);
+            let mapa = null;
+            if (req.body?.mapaJson) {
+                try { mapa = JSON.parse(req.body.mapaJson); } catch (_) { }
+            }
+            if (!mapa) mapa = db.buscarPorId(req.params.id);
             if (!mapa) return res.status(404).send("Mapa não encontrado.");
-            const refDate = req.query.data ? new Date(`${req.query.data}T12:00:00Z`) : new Date();
+            const dataParam = req.query.data || req.body?.data;
+            const refDate = dataParam ? new Date(`${dataParam}T12:00:00Z`) : new Date();
             const safeDate = Number.isNaN(refDate.getTime()) ? new Date() : refDate;
             const c = computeFullChart(mapa, safeDate);
             const extra = buildPrevisoesExtra(c, mapa, safeDate);
@@ -97,7 +102,7 @@ module.exports = function createModulosAvancadosRouter(db, computeFullChart) {
         }
     });
 
-    /* RETIFICAÇÃO EXTRA (ANIMODAR 3 MÉTODOS, ZOOM SEGUNDOS, ENGENHARIA REVERSA & APLICAR) */
+    /* RETIFICAÇÃO EXTRA */
     router.get("/:id/retificacao-extra/diagnostico", (req, res) => {
         try {
             const mapa = db.buscarPorId(req.params.id);
