@@ -160,7 +160,6 @@ function computeFullChart(mapa, refDate = new Date()) {
 
   const todasEstrelasCatalogo = buildFullPrecessedStarsCatalog(rawStarsList, mapa, calculo);
 
-  // Inclui eventuais conjunções natais de estrelas novas trazidas pelo catálogo do PDF
   if (Array.isArray(calculo.estrelasConjuncoes) && Array.isArray(todasEstrelasCatalogo)) {
     const existingNames = new Set(calculo.estrelasConjuncoes.map((s) => s.estrela));
     for (const cat of todasEstrelasCatalogo) {
@@ -218,8 +217,8 @@ function buildAlmutenChartSVG(ranking, theme = "light") {
     ? { border: "rgba(226,178,86,0.45)", title: "#f5f0e4", label: "#e6edf7", axis: "#94a3b8", grid: "rgba(226,178,86,0.16)", bar1: "#3b82f6", bar2: "#14b8a6", barOther: "#7c8596" }
     : { border: "rgba(154,114,46,0.52)", title: "#241d15", label: "#241d15", axis: "#635542", grid: "rgba(154,114,46,0.22)", bar1: "#1a3b73", bar2: "#0d6b7c", barOther: "#968c7d" };
 
-  const width = 680, leftPad = 86, chartW = 430, topPad = 56, rowH = 30, barH = 19;
-  const height = topPad + order.length * rowH + 34;
+  const width = 680, leftPad = 86, chartW = 430, topPad = 48, rowH = 27, barH = 17;
+  const height = topPad + order.length * rowH + 30;
 
   const ticks = [];
   for (let v = 0; v <= maxPts; v += 5) ticks.push(v);
@@ -227,8 +226,8 @@ function buildAlmutenChartSVG(ranking, theme = "light") {
 
   const gridLines = ticks.map((v) => {
     const x = leftPad + (v / maxPts) * chartW;
-    return `<line x1="${x.toFixed(1)}" y1="${topPad - 6}" x2="${x.toFixed(1)}" y2="${topPad + order.length * rowH}" stroke="${pal.grid}" stroke-width="1" />
-                <text x="${x.toFixed(1)}" y="${topPad + order.length * rowH + 18}" text-anchor="middle" font-size="11" fill="${pal.axis}">${v}</text>`;
+    return `<line x1="${x.toFixed(1)}" y1="${topPad - 5}" x2="${x.toFixed(1)}" y2="${topPad + order.length * rowH}" stroke="${pal.grid}" stroke-width="1" />
+                <text x="${x.toFixed(1)}" y="${topPad + order.length * rowH + 16}" text-anchor="middle" font-size="10.5" fill="${pal.axis}">${v}</text>`;
   }).join("");
 
   const bars = order.map((planeta, idx) => {
@@ -239,15 +238,15 @@ function buildAlmutenChartSVG(ranking, theme = "light") {
     let suffix = `${pts} pts`;
     if (planeta === firstPlanet) { fill = pal.bar1; suffix = `${pts} pts — Almuten Figuris (1.º)`; }
     else if (planeta === secondPlanet && pts > 0) { fill = pal.bar2; suffix = `${pts} pts — Co-regente (2.º)`; }
-    return `<text x="${leftPad - 10}" y="${y + 13}" text-anchor="end" font-size="11.5" font-weight="700" fill="${pal.label}">${planeta}</text>
+    return `<text x="${leftPad - 10}" y="${y + 12}" text-anchor="end" font-size="11" font-weight="700" fill="${pal.label}">${planeta}</text>
                 <rect x="${leftPad}" y="${y}" width="${w.toFixed(1)}" height="${barH}" rx="4" fill="${fill}" />
-                <text x="${(leftPad + w + 8).toFixed(1)}" y="${y + 13}" font-size="11" font-weight="600" fill="${pal.label}">${suffix}</text>`;
+                <text x="${(leftPad + w + 8).toFixed(1)}" y="${y + 12}" font-size="10.5" font-weight="600" fill="${pal.label}">${suffix}</text>`;
   }).join("");
 
-  return `<div style="border:1px solid ${pal.border}; border-radius:12px; padding:12px 14px; margin:12px 0 14px; break-inside:avoid;">
+  return `<div style="border:1px solid ${pal.border}; border-radius:10px; padding:10px 12px; margin:10px 0 12px; break-inside:avoid;">
       <svg viewBox="0 0 ${width} ${height}" style="width:100%; height:auto; display:block;" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Pontuação do Almuten Figuris">
-        <text x="12" y="22" font-size="13" font-weight="700" fill="${pal.title}">Pontuação do Almuten Figuris</text>
-        <line x1="12" y1="34" x2="${width - 12}" y2="34" stroke="${pal.border}" stroke-width="1" />
+        <text x="12" y="20" font-size="12.5" font-weight="700" fill="${pal.title}">Pontuação do Almuten Figuris</text>
+        <line x1="12" y1="30" x2="${width - 12}" y2="30" stroke="${pal.border}" stroke-width="1" />
         ${gridLines}
         <line x1="${leftPad}" y1="${topPad + order.length * rowH}" x2="${leftPad + chartW}" y2="${topPad + order.length * rowH}" stroke="${pal.border}" stroke-width="1" />
         ${bars}
@@ -259,7 +258,6 @@ function buildAlmutenChartSVG(ranking, theme = "light") {
    MIDDLEWARES & ROTAS DE CMS / IMAGENS / MAPAS
    ========================================================================== */
 app.use(express.json({ limit: "15mb" }));
-
 app.use(express.urlencoded({ extended: true, limit: "15mb" }));
 
 app.use((req, res, next) => {
@@ -467,21 +465,11 @@ app.get("/api/mapas/:id/talismas/semana", (req, res) => {
 });
 
 app.use("/api/mapas/:id/previsoes-avancadas", require("./routes/previsoes-avancadas")(dbProxy));
-
-// ==========================================================================
-// ROTAS DE RETIFICAÇÃO DO MAPA NATAL (TAṢḤĪḤ AL-ṬĀLIʿ)
-// ==========================================================================
-
 app.use("/api/mapas/:id/retificacao", require("./routes/retificacao")(dbProxy));
-
-// ==========================================================================
-// ROTAS DE VITALIDADE (HYLEG/ALCOCODEN) E RELACIONAMENTOS (SINASTRIA)
-// ==========================================================================
-
 app.use("/api/mapas", require("./routes/modulos-avancados")(dbProxy, computeFullChart));
 
 /* ==========================================================================
-   ROTA DE RELATÓRIO / EXPORTAÇÃO PDF — PADRÃO EDITORIAL PÉGASUS
+   ROTA DE RELATÓRIO / EXPORTAÇÃO PDF — PADRÃO EDITORIAL PÉGASUS OTIMIZADO
    ========================================================================== */
 app.all("/relatorio/:id", (req, res) => {
   let mapa = null;
@@ -507,7 +495,6 @@ app.all("/relatorio/:id", (req, res) => {
 
   const baseStars = c.estrelasConjuncoes || [];
 
-  // Padrão automático: somente estrelas em conjunção partil (orbe <= 1°), salvo quando houver filtro salvo ou query na URL
   const selectedStars = req.query.stars !== undefined
     ? [...new Set(req.query.stars.split(",").map((s) => s.trim()).filter(Boolean))]
     : (savedStars !== null
@@ -522,7 +509,6 @@ app.all("/relatorio/:id", (req, res) => {
     ? req.query.parts.split(",").map((s) => s.trim()).filter(Boolean)
     : savedParts;
 
-  // Sincronização global das estrelas selecionadas
   let estrelasFiltradas = baseStars;
   if (selectedStars !== null) {
     const mapBase = new Map();
@@ -601,8 +587,10 @@ app.all("/relatorio/:id", (req, res) => {
   const pageNumColor = isDark ? "#e2b85c" : "#7d5313";
   const pageBorderScreen = isDark ? "rgba(226, 178, 86, 0.52)" : "rgba(154, 114, 46, 0.48)";
   const cronoTagColor = isDark ? "#e8c16d" : "#8b5e2b";
+  const zebraBg = isDark ? "rgba(255, 255, 255, 0.03)" : "rgba(154, 114, 46, 0.045)";
+  const thBg = isDark ? "rgba(226, 178, 86, 0.14)" : "rgba(154, 114, 46, 0.12)";
+  const tableBorder = isDark ? "rgba(226, 178, 86, 0.24)" : "rgba(154, 114, 46, 0.28)";
 
-  // Padrão estrelado sutil em SVG (funciona offline e imprime no PDF sem poluir a leitura)
   const starStroke = isDark ? "%23e2b85c" : "%239a722e";
   const starDot = isDark ? "%23fff6e0" : "%237d5313";
   const starBgSvg = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none'%3E%3Cpath d='M24 18 L25.2 21.8 L29 23 L25.2 24.2 L24 28 L22.8 24.2 L19 23 L22.8 21.8 Z' fill='${starStroke}' fill-opacity='${isDark ? "0.18" : "0.13"}'/%3E%3Cpath d='M92 78 L93 81 L96 82 L93 83 L92 86 L91 83 L88 82 L91 81 Z' fill='${starStroke}' fill-opacity='${isDark ? "0.15" : "0.11"}'/%3E%3Ccircle cx='68' cy='28' r='1.1' fill='${starDot}' fill-opacity='${isDark ? "0.18" : "0.12"}'/%3E%3Ccircle cx='18' cy='88' r='1.0' fill='${starDot}' fill-opacity='${isDark ? "0.14" : "0.10"}'/%3E%3Ccircle cx='104' cy='24' r='0.9' fill='${starStroke}' fill-opacity='${isDark ? "0.16" : "0.10"}'/%3E%3Ccircle cx='54' cy='96' r='1.1' fill='${starDot}' fill-opacity='${isDark ? "0.14" : "0.10"}'/%3E%3C/g%3E%3C/svg%3E")`;
@@ -620,6 +608,34 @@ app.all("/relatorio/:id", (req, res) => {
     const d = Math.floor(orbDeg);
     const m = Math.round((orbDeg - d) * 60);
     return `${d}°${String(m).padStart(2, "0")}'`;
+  };
+
+  // Condensador elegante para os 12 meses no PDF (2 a 3 cards por página)
+  const formatMonthAspectsForPdf = (aspectos = []) => {
+    const priorizados = [
+      ...aspectos.filter((a) => a.isCronocrator),
+      ...aspectos.filter((a) => !a.isCronocrator && a.isRelationshipLot),
+      ...aspectos.filter((a) => !a.isCronocrator && !a.isRelationshipLot)
+    ];
+    const vistos = new Set();
+    const unicos = [];
+    for (const a of priorizados) {
+      const k = `${a.transito}_${a.aspecto}_${a.natal}`;
+      if (vistos.has(k)) continue;
+      vistos.add(k);
+      unicos.push(a);
+      if (unicos.length >= 5) break;
+    }
+    return unicos.map((a) => {
+      const txtLimpo = String(a.texto || "")
+        .replace(/\s*Pela Regra de Ouro, ativar .*?movimenta diretamente relacionamentos\.?/gi, "")
+        .replace(/\s*Sincronizado ao ciclo anual \(.*?\)\./gi, "")
+        .trim();
+      const tagCurta = a.cronocratorTag
+        ? a.cronocratorTag.replace(/Dispositor de [^\]]+/i, "Dispositor Afetivo")
+        : "";
+      return `<li><strong>${a.transito} ${a.glyph} ${a.natal}</strong> (${a.aspecto}, ${a.faixa})${tagCurta ? ` <span style="color:${cronoTagColor}; font-weight:600;">${tagCurta}</span>` : ""} — ${txtLimpo}</li>`;
+    }).join("");
   };
 
   const st = cmsSnapshot.styles || {};
@@ -660,7 +676,7 @@ app.all("/relatorio/:id", (req, res) => {
     }
     @page {
       size: A4 portrait;
-      margin: 17mm 15mm 19mm 15mm;
+      margin: 13mm 12mm 15mm 12mm;
       background-color: ${bgSolid};
       background-image: ${starBgSvg};
       @bottom-center {
@@ -676,42 +692,211 @@ app.all("/relatorio/:id", (req, res) => {
     body { padding: 24px 0 48px !important; }
     .report-sheet { max-width: 820px; margin: 0 auto; display: block; position: relative; z-index: 2; }
     .report-actions { display: flex; justify-content: flex-end; gap: 10px; padding: 0 8px; margin-bottom: 18px; }
-    .pdf-cover, .pdf-chapter { margin-bottom: 22px; }
+    .pdf-cover, .pdf-chapter { margin-bottom: 20px; }
     .pdf-cover { min-height: 90vh; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 40px 32px; border-radius: 16px; background: var(--bg-card); border: 1.5px solid var(--border-strong); box-shadow: var(--shadow-card); }
     .pdf-cover .cover-emblem { width: 82px; height: 82px; object-fit: contain; border-radius: 16px; background: #070b14; padding: 8px; border: 1.5px solid var(--border-strong); margin-bottom: 22px; }
     .pdf-cover .cover-art { max-width: 280px; width: 100%; border-radius: 14px; border: 2px solid var(--border-strong); margin: 22px auto; display: block; }
-    .pdf-chapter { background: var(--bg-card); border: 1px solid var(--border); border-radius: 14px; padding: 26px 28px; box-shadow: var(--shadow-card); }
-    .chapter-title { font-family: var(--cms-font-heading); font-size: calc(1.32rem * var(--cms-title-scale)); font-weight: 500; color: var(--text-primary); border-left: 3.5px solid var(--accent); padding-left: 12px; margin: 6px 0 14px; }
-    .sub-heading { font-family: var(--cms-font-heading); font-size: calc(1.04rem * var(--cms-title-scale)); color: var(--accent-strong); margin: 16px 0 6px; }
-    .prose { font-size: 0.89rem; line-height: 1.62; color: var(--text-primary); text-align: justify; margin-bottom: 12px; }
-    .toc-list { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
-    .toc-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 4px 2px; text-decoration: none; color: var(--text-primary); font-size: 0.92rem; }
+    .pdf-chapter { background: var(--bg-card); border: 1px solid var(--border); border-radius: 14px; padding: 22px 24px; box-shadow: var(--shadow-card); }
+
+    .chapter-title {
+      font-family: var(--cms-font-heading);
+      font-size: calc(1.28rem * var(--cms-title-scale));
+      font-weight: 500;
+      color: var(--text-primary);
+      border-left: 3.5px solid var(--accent);
+      padding-left: 12px;
+      margin: 4px 0 12px;
+    }
+    .sub-heading, .qe-heading {
+      font-family: var(--cms-font-heading);
+      font-size: calc(1.0rem * var(--cms-title-scale));
+      color: var(--accent-strong);
+      margin: 13px 0 5px;
+    }
+    .keep-block {
+      break-inside: avoid;
+      page-break-inside: avoid;
+      margin-bottom: 10px;
+    }
+
+    .prose { font-size: 0.86rem; line-height: 1.56; color: var(--text-primary); text-align: justify; margin-bottom: 8px; orphans: 3; widows: 3; }
+    .toc-list { display: flex; flex-direction: column; gap: 9px; margin-top: 14px; }
+    .toc-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 4px 2px; text-decoration: none; color: var(--text-primary); font-size: 0.9rem; }
     .toc-dots { flex: 1; border-bottom: 1px dotted var(--border-strong); margin: 0 8px; }
     .toc-page { font-weight: 700; color: var(--accent-strong); min-width: 26px; text-align: right; }
-    .pagedjs_page {
-      margin: 18px auto;
-      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.16);
+
+    .editorial-block {
+      background: transparent;
+      border: none;
+      border-left: 3px solid var(--accent);
+      padding: 3px 0 3px 12px;
+      margin-bottom: 11px;
+      break-inside: avoid;
+      page-break-inside: avoid;
     }
-    @media print {
-      .pagedjs_page {
-        margin: 0 !important;
-        box-shadow: none !important;
-      }
+    .editorial-block h3 { font-family: var(--cms-font-heading); font-size: 0.93rem; color: var(--accent-strong); margin-bottom: 4px; }
+    .editorial-block p { font-size: 0.83rem; line-height: 1.52; color: var(--text-primary); text-align: justify; }
+    .editorial-plain { margin-bottom: 12px; }
+    .editorial-plain h3 { font-family: var(--cms-font-heading); font-size: 0.96rem; color: var(--accent-strong); margin-bottom: 5px; }
+    .editorial-plain p { font-size: 0.86rem; line-height: 1.56; color: var(--text-primary); text-align: justify; }
+    .native-banner-line { font-size: 0.86rem; line-height: 1.5; color: var(--text-primary); border-left: 3.5px solid var(--accent); padding: 4px 0 4px 12px; margin-bottom: 10px; }
+
+    /* Tabelas compactas, harmônicas e com proporção travada após quebras de página */
+    .table-card {
+      background: transparent;
+      border: 1px solid ${tableBorder};
+      border-radius: 6px;
+      padding: 0;
+      margin: 5px 0 12px;
+      overflow: visible;
+      break-inside: avoid;
+      page-break-inside: avoid;
     }
-    .editorial-block { background: transparent; border: none; border-left: 3.5px solid var(--accent); padding: 4px 0 4px 14px; margin-bottom: 14px; break-inside: avoid; page-break-inside: avoid; }
-    .editorial-block h3 { font-family: var(--cms-font-heading); font-size: 0.96rem; color: var(--accent-strong); margin-bottom: 5px; }
-    .editorial-block p { font-size: 0.85rem; line-height: 1.6; color: var(--text-primary); text-align: justify; }
-    .editorial-plain { margin-bottom: 14px; }
-    .editorial-plain h3 { font-family: var(--cms-font-heading); font-size: 0.98rem; color: var(--accent-strong); margin-bottom: 6px; }
-    .editorial-plain p { font-size: 0.88rem; line-height: 1.62; color: var(--text-primary); text-align: justify; }
-    .native-banner-line { font-size: 0.88rem; line-height: 1.55; color: var(--text-primary); border-left: 3.5px solid var(--accent); padding: 4px 0 4px 14px; margin-bottom: 12px; }
-    .table-card { background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; margin: 8px 0 14px; }
-    .report-sheet .data-table { width: 100% !important; max-width: 100% !important; table-layout: fixed; border-collapse: collapse; background: var(--bg-elevated); }
-    .report-sheet .data-table th, .report-sheet .data-table td { padding: 6px 7px; font-size: 0.77rem; line-height: 1.38; overflow-wrap: break-word; word-break: break-word; vertical-align: top; }
-    .chart-box-pdf { width: 100%; max-width: 100%; margin: 10px auto 0; text-align: center; }
-    .chart-box-pdf svg { max-width: 450px !important; width: 100% !important; height: auto !important; }
-    .chart-box-pdf p { max-width: 96%; margin: 8px auto 0 !important; white-space: normal !important; line-height: 1.45; font-size: 0.74rem !important; }
+    .table-card.allow-split {
+      break-inside: auto;
+      page-break-inside: auto;
+      border: none;
+      border-radius: 0;
+      overflow: visible;
+    }
+    .report-sheet .data-table {
+      width: 100% !important;
+      max-width: 100% !important;
+      table-layout: fixed !important;
+      border-collapse: collapse;
+      background: transparent;
+    }
+    .report-sheet .data-table[data-split-from] {
+      border-top: 1px solid ${tableBorder};
+    }
+    .report-sheet .data-table th {
+      position: static !important;
+      background: ${thBg} !important;
+      color: var(--accent-strong) !important;
+      font-size: 6.9pt !important;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 5px 6px !important;
+      border-top: 1px solid ${tableBorder};
+      border-bottom: 1.2px solid var(--border-strong);
+      line-height: 1.25;
+      vertical-align: middle;
+    }
+    .report-sheet .data-table td {
+      padding: 4.5px 6px !important;
+      font-size: 7.9pt !important;
+      line-height: 1.34 !important;
+      border-bottom: 1px solid ${tableBorder};
+      overflow-wrap: break-word;
+      word-break: normal;
+      vertical-align: top;
+      color: var(--text-primary);
+    }
+    .report-sheet .data-table tbody tr:nth-child(even) {
+      background: ${zebraBg};
+    }
+    .report-sheet .data-table tbody tr {
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .report-sheet .data-table .col-nowrap {
+      white-space: nowrap;
+    }
+
+    /* Larguras explícitas em TH e TD (impede distorção quando o Paged.js divide a tabela) */
+    .tbl-estrelas th:nth-child(1), .tbl-estrelas td:nth-child(1) { width: 14% !important; }
+    .tbl-estrelas th:nth-child(2), .tbl-estrelas td:nth-child(2) { width: 6% !important; }
+    .tbl-estrelas th:nth-child(3), .tbl-estrelas td:nth-child(3) { width: 13% !important; }
+    .tbl-estrelas th:nth-child(4), .tbl-estrelas td:nth-child(4) { width: 13% !important; }
+    .tbl-estrelas th:nth-child(5), .tbl-estrelas td:nth-child(5) { width: 8% !important; }
+    .tbl-estrelas th:nth-child(6), .tbl-estrelas td:nth-child(6) { width: 46% !important; }
+
+    .tbl-partes th:nth-child(1), .tbl-partes td:nth-child(1) { width: 16% !important; }
+    .tbl-partes th:nth-child(2), .tbl-partes td:nth-child(2) { width: 15% !important; }
+    .tbl-partes th:nth-child(3), .tbl-partes td:nth-child(3) { width: 11% !important; }
+    .tbl-partes th:nth-child(4), .tbl-partes td:nth-child(4) { width: 58% !important; }
+
+    .tbl-fisionomia th:nth-child(1), .tbl-fisionomia td:nth-child(1) { width: 17% !important; }
+    .tbl-fisionomia th:nth-child(2), .tbl-fisionomia td:nth-child(2) { width: 22% !important; }
+    .tbl-fisionomia th:nth-child(3), .tbl-fisionomia td:nth-child(3) { width: 61% !important; }
+
+    .tbl-duodecimas th:nth-child(1), .tbl-duodecimas td:nth-child(1) { width: 13% !important; }
+    .tbl-duodecimas th:nth-child(2), .tbl-duodecimas td:nth-child(2) { width: 14% !important; }
+    .tbl-duodecimas th:nth-child(3), .tbl-duodecimas td:nth-child(3) { width: 16% !important; }
+    .tbl-duodecimas th:nth-child(4), .tbl-duodecimas td:nth-child(4) { width: 15% !important; }
+    .tbl-duodecimas th:nth-child(5), .tbl-duodecimas td:nth-child(5) { width: 42% !important; }
+
+    .tbl-temas th:nth-child(1), .tbl-temas td:nth-child(1) { width: 13% !important; }
+    .tbl-temas th:nth-child(2), .tbl-temas td:nth-child(2) { width: 17% !important; }
+    .tbl-temas th:nth-child(3), .tbl-temas td:nth-child(3) { width: 20% !important; }
+    .tbl-temas th:nth-child(4), .tbl-temas td:nth-child(4) { width: 50% !important; }
+
+    .chart-box-pdf { width: 100%; max-width: 100%; margin: 8px auto 0; text-align: center; }
+    .chart-box-pdf svg { max-width: 430px !important; width: 100% !important; height: auto !important; }
+    .chart-box-pdf p { max-width: 96%; margin: 6px auto 0 !important; white-space: normal !important; line-height: 1.4; font-size: 0.72rem !important; }
     .page-break { break-before: page; page-break-before: always; }
+
+    /* Cards dos Próximos 12 Meses: compactos para caber 2 a 3 por página */
+    .pdf-months-grid {
+      display: block;
+    }
+    .pdf-month-card {
+      border: 1px solid ${isDark ? "rgba(226, 178, 86, 0.28)" : "#d5c5a3"};
+      border-left: 3px solid ${isDark ? "#d4a94e" : "#9a7b4f"};
+      background: ${isDark ? "rgba(25, 43, 72, 0.88)" : "rgba(252, 249, 242, 0.94)"};
+      color: ${isDark ? "#edf2f7" : "#241d15"};
+      border-radius: 6px;
+      padding: 6.5px 10px;
+      margin-bottom: 7.5px;
+      page-break-inside: avoid;
+      break-inside: avoid;
+      font-size: 8.1pt;
+      line-height: 1.28;
+    }
+    .pdf-month-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      border-bottom: 1px solid ${isDark ? "rgba(226, 178, 86, 0.22)" : "#e3d6bc"};
+      padding-bottom: 3px;
+      margin-bottom: 4px;
+      font-weight: 700;
+      font-size: 8.8pt;
+      color: ${isDark ? "#e8c16d" : "#7c5c2e"};
+    }
+    .pdf-month-sub {
+      font-weight: 600;
+      font-size: 7.6pt;
+      color: ${isDark ? "#b8c7dc" : "#6b5b47"};
+      text-align: right;
+    }
+    .pdf-month-resumo {
+      margin: 0 0 3.5px;
+      font-size: 7.9pt;
+      line-height: 1.28;
+    }
+    .pdf-month-list {
+      margin: 3px 0 4px;
+      padding-left: 13px;
+    }
+    .pdf-month-list li {
+      margin-bottom: 2px;
+      font-size: 7.7pt;
+      line-height: 1.26;
+    }
+    .pdf-month-foot {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 4px;
+      padding-top: 4px;
+      border-top: 1px dashed ${isDark ? "rgba(226, 178, 86, 0.24)" : "#dfd1b6"};
+      font-size: 7.6pt;
+      line-height: 1.26;
+    }
+
     @media print {
       body { padding: 0 !important; background-color: ${bgSolid} !important; }
       .report-actions { display: none !important; }
@@ -719,57 +904,8 @@ app.all("/relatorio/:id", (req, res) => {
       .pdf-cover, .pdf-chapter { margin-bottom: 0; }
       .pdf-cover { min-height: 297mm; height: 297mm; padding: 24mm 18mm; border: none; border-radius: 0; box-shadow: none; background: transparent; }
       .pdf-chapter { border: none; border-radius: 0; box-shadow: none; background: transparent; padding: 0; width: 100%; }
-      .editorial-block, .table-card, tr { break-inside: avoid; page-break-inside: avoid; }
+      .editorial-block, .keep-block, .table-card, .pdf-month-card, tr { break-inside: avoid; page-break-inside: avoid; }
       .table-card.allow-split { break-inside: auto; page-break-inside: auto; }
-    }
-    .pdf-months-grid {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-    .pdf-month-card {
-      border: 1px solid ${isDark ? "rgba(226, 178, 86, 0.28)" : "#d9ccb4"};
-      border-left: 3px solid ${isDark ? "#d4a94e" : "#9a7b4f"};
-      background: ${isDark ? "rgba(25, 43, 72, 0.90)" : "rgba(251, 248, 241, 0.92)"};
-      color: ${isDark ? "#edf2f7" : "#241d15"};
-      border-radius: 6px;
-      padding: 9px 12px;
-      page-break-inside: avoid;
-      break-inside: avoid;
-      font-size: 10.2px;
-      line-height: 1.36;
-    }
-    .pdf-month-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      border-bottom: 1px solid ${isDark ? "rgba(226, 178, 86, 0.22)" : "#e5dac5"};
-      padding-bottom: 4px;
-      margin-bottom: 5px;
-      font-weight: 700;
-      font-size: 10.8px;
-      color: ${isDark ? "#e8c16d" : "#7c5c2e"};
-    }
-    .pdf-month-sub {
-      font-weight: 600;
-      font-size: 9.6px;
-      color: ${isDark ? "#b8c7dc" : "#6b5b47"};
-    }
-    .pdf-month-list {
-      margin: 5px 0;
-      padding-left: 14px;
-    }
-    .pdf-month-list li {
-      margin-bottom: 3px;
-    }
-    .pdf-month-foot {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      margin-top: 5px;
-      padding-top: 5px;
-      border-top: 1px dashed ${isDark ? "rgba(226, 178, 86, 0.24)" : "#e2d6bf"};
-      font-size: 9.8px;
     }
   </style>
   <script>
@@ -879,7 +1015,7 @@ app.all("/relatorio/:id", (req, res) => {
       <div class="native-banner-line">
         <strong>${mapa.nome}</strong> · ${SEXO_LABEL[mapa.sexo] || "Não informado"} · Nascido(a) em <strong>${fmtDataBR(mapa.dataNascimento)}</strong>${mapa.horaNascimento ? ` às <strong>${mapa.horaNascimento}</strong>` : ""} em <strong>${mapa.cidade}</strong> (UTC${mapa.fusoHorario}) · Carta de <strong>Seita ${c.seita}</strong>.
       </div>
-      <div class="editorial-block" style="margin-bottom:10px;">
+      <div class="editorial-block" style="margin-bottom:8px;">
         <h3>Parâmetros Técnicos Utilizados</h3>
         <p>Zodíaco Tropical · Coordenadas Geocêntricas · Regentes Tradicionais (7 planetas clássicos) · Casas de Signos Inteiros · Nodos Médios · Termos Egípcios · Triplicidades de Doroteu · Inversão de Partes por Seita · Estrelas Fixas com Precessão para ${String(mapa.dataNascimento).slice(0, 4)}.</p>
       </div>
@@ -888,10 +1024,10 @@ app.all("/relatorio/:id", (req, res) => {
       <div class="visao-twin-grid">
         <div class="visao-box">
           <span class="kicker">TEMPERAMENTO DA NATIVIDADE (AL-MIZĀJ)</span>
-          <h3 style="margin:6px 0; font-size:1.05rem;">${c.temperamentoInfo.principal} (${c.temperamentoInfo.subtitulo})</h3>
-          <p style="font-size:0.8rem; line-height:1.5; text-align:justify;">${c.temperamentoInfo.resumo}</p>
-          <hr class="divider" style="margin:10px 0 8px;" />
-          <p style="font-size:0.76rem;"><strong>Qualidades:</strong> Quente ${c.temperamento.contagem.quente} · Úmido ${c.temperamento.contagem.umido} · Frio ${c.temperamento.contagem.frio} · Seco ${c.temperamento.contagem.seco}</p>
+          <h3 style="margin:5px 0; font-size:1rem;">${c.temperamentoInfo.principal} (${c.temperamentoInfo.subtitulo})</h3>
+          <p style="font-size:0.78rem; line-height:1.45; text-align:justify;">${c.temperamentoInfo.resumo}</p>
+          <hr class="divider" style="margin:8px 0 6px;" />
+          <p style="font-size:0.74rem;"><strong>Qualidades:</strong> Quente ${c.temperamento.contagem.quente} · Úmido ${c.temperamento.contagem.umido} · Frio ${c.temperamento.contagem.frio} · Seco ${c.temperamento.contagem.seco}</p>
         </div>
         <div class="visao-box">
           <span class="kicker" style="color:#60a5fa;">PRINCIPAIS ASPECTOS DO MAPA (${aspectosFiltrados.length} EXIBIDOS)</span>
@@ -899,13 +1035,13 @@ app.all("/relatorio/:id", (req, res) => {
             ${aspectosFiltrados.slice(0, 12).map((a) => `
               <div class="compact-asp-row">
                 <span><strong>${a.p1}</strong> ${ASP_GLYPH[a.aspecto] || ""} <strong>${a.p2}</strong>${a.recepcao ? ` <em style="color:var(--success);">(Rec.)</em>` : ""}</span>
-                <span class="muted" style="font-size:0.72rem; white-space:nowrap;">${fmtOrbDM(a.orb)}${a.orb <= 1 ? " (P)" : ""}</span>
+                <span class="muted" style="font-size:0.71rem; white-space:nowrap;">${fmtOrbDM(a.orb)}${a.orb <= 1 ? " (P)" : ""}</span>
               </div>`).join("")}
           </div>
         </div>
       </div>
 
-      <div class="triad-box">
+      <div class="triad-box keep-block">
         <span class="kicker">PRIMEIRA LEITURA DO MAPA — A TRÍADE PESSOAL DE ${mapa.nome.toUpperCase()}</span>
         <div class="triad-item"><h4>${c.triadePessoal.asc.titulo}</h4><p>${c.triadePessoal.asc.texto}</p></div>
         <div class="triad-item"><h4>${c.triadePessoal.sol.titulo}</h4><p>${c.triadePessoal.sol.texto}</p></div>
@@ -919,14 +1055,16 @@ app.all("/relatorio/:id", (req, res) => {
       <h2 class="chapter-title" data-cms-global="title_cap1">Capítulo 1: Pilares Estruturais e Escopo Geral do Mapa</h2>
       <p class="prose">${c.chapterIntros.cap1}</p>
 
-      <h3 class="sub-heading">Ângulos-Chave &amp; Sizígia Pré-Natal</h3>
-      <div class="table-card">
-        <table class="data-table">
-          <thead><tr><th style="width:24%;">Ponto</th><th style="width:17%;">Posição</th><th style="width:15%;">Regente</th><th style="width:44%;">Significado Clássico</th></tr></thead>
-          <tbody>
-            ${c.angulosTextos.map((a) => `<tr><td><strong>${a.nome}</strong></td><td>${a.pos}</td><td>${a.regente || "—"}</td><td>${a.texto}</td></tr>`).join("")}
-          </tbody>
-        </table>
+      <div class="keep-block">
+        <h3 class="sub-heading">Ângulos-Chave &amp; Sizígia Pré-Natal</h3>
+        <div class="table-card">
+          <table class="data-table">
+            <thead><tr><th style="width:20%;">Ponto</th><th style="width:15%;">Posição</th><th style="width:14%;">Regente</th><th style="width:51%;">Significado Clássico</th></tr></thead>
+            <tbody>
+              ${c.angulosTextos.map((a) => `<tr><td><strong>${a.nome}</strong></td><td class="col-nowrap">${a.pos}</td><td class="col-nowrap">${a.regente || "—"}</td><td>${a.texto}</td></tr>`).join("")}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       <div class="editorial-block"><h3>A Seita da Carta (${c.seita})</h3><p>${c.textoSeita}</p></div>
@@ -934,23 +1072,25 @@ app.all("/relatorio/:id", (req, res) => {
       <div class="editorial-block"><h3>Almuten da Natividade (Al-Mubtazz): ${c.almuten.vencedor} (${c.almuten.pontos} pts)</h3><p>${c.textoAlmuten}</p></div>
       ${buildAlmutenChartSVG(c.almuten.ranking, theme)}
 
-      <h3 class="sub-heading">Matriz dos 5 Lugares Hilegíacos (Almuten Figuris)</h3>
-      <p class="prose">${c.almuten.notaDesempate || ""}</p>
-      <div class="table-card">
-        <table class="data-table">
-          <thead><tr><th>Lugar</th><th>Posição</th><th>Domicílio (+5)</th><th>Exaltação (+4)</th><th>Triplicidade (+3)</th><th>Termo (+2)</th><th>Face (+1)</th></tr></thead>
-          <tbody>
-            ${(c.almuten.matriz || []).map((m) => `<tr><td><strong>${m.lugar}</strong></td><td>${m.posicao}</td><td>${m.domicilio}</td><td>${m.exaltacao}</td><td>${m.triplicidade}</td><td>${m.termo}</td><td>${m.face}</td></tr>`).join("")}
-          </tbody>
-        </table>
+      <div class="keep-block">
+        <h3 class="sub-heading">Matriz dos 5 Lugares Hilegíacos (Almuten Figuris)</h3>
+        <p class="prose">${c.almuten.notaDesempate || ""}</p>
+        <div class="table-card">
+          <table class="data-table">
+            <thead><tr><th style="width:16%;">Lugar</th><th style="width:15%;">Posição</th><th style="width:14%;">Dom. (+5)</th><th style="width:14%;">Exalt. (+4)</th><th style="width:15%;">Tripl. (+3)</th><th style="width:13%;">Termo (+2)</th><th style="width:13%;">Face (+1)</th></tr></thead>
+            <tbody>
+              ${(c.almuten.matriz || []).map((m) => `<tr><td><strong>${m.lugar}</strong></td><td class="col-nowrap">${m.posicao}</td><td>${m.domicilio}</td><td>${m.exaltacao}</td><td>${m.triplicidade}</td><td>${m.termo}</td><td>${m.face}</td></tr>`).join("")}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       ${c.almuten.honra ? `
       <div class="editorial-block">
         <h3>Honra ao teu Almuten (al-ʿIlāj) — ${c.almuten.vencedor} (${c.almuten.honra.arabe} · Anjo ${c.almuten.honra.anjo})</h3>
         <p><strong>Dia:</strong> ${c.almuten.honra.diaSemana} · <strong>Metal:</strong> ${c.almuten.honra.metal} · <strong>Pedra:</strong> ${c.almuten.honra.pedra} · <strong>Cor:</strong> ${c.almuten.honra.cor} · <strong>Incenso:</strong> ${c.almuten.honra.incenso} · <strong>Estrelas Afins:</strong> ${c.almuten.honra.estrelasAfins}.</p>
-        <p style="margin-top:5px;"><strong>Como honrar:</strong> ${c.almuten.honra.honra}</p>
-        <p style="margin-top:4px;"><strong>O que moderar:</strong> ${c.almuten.honra.moderacao}</p>
+        <p style="margin-top:4px;"><strong>Como honrar:</strong> ${c.almuten.honra.honra}</p>
+        <p style="margin-top:3px;"><strong>O que moderar:</strong> ${c.almuten.honra.moderacao}</p>
       </div>` : ""}
 
       ${c.horaNatal ? `
@@ -959,21 +1099,21 @@ app.all("/relatorio/:id", (req, res) => {
         <p><strong>Dia Natal:</strong> regido por ${c.horaNatal.regenteDia} (Anjo ${c.horaNatal.anjoDia}) · <strong>Hora Natal (${c.horaNatal.numeroHora}ª hora ${c.horaNatal.periodo} · ${c.horaNatal.intervalo}):</strong> regida por ${c.horaNatal.regenteHora} (Anjo ${c.horaNatal.anjoHora}). ${c.horaNatal.guiaHora}</p>
       </div>` : ""}
 
-      <div class="qe-section">
+      <div class="qe-section keep-block">
         <h3 class="qe-heading">As Qualidades</h3>
         <div class="qe-grid-3">
           <div class="qe-card"><h4 style="color:#3b82f6;">${c.distribuicao.qualidades.Cardeal}% Cardeal (Áries, Câncer, Libra, Capricórnio)</h4><p>Impulso para começar projetos, iniciativa direta e liderança.</p></div>
           <div class="qe-card"><h4 style="color:#f59e0b;">${c.distribuicao.qualidades.Fixo}% Fixo (Touro, Leão, Escorpião, Aquário)</h4><p>Perseverança, foco constante, lealdade e construção duradoura.</p></div>
           <div class="qe-card"><h4 style="color:#10b981;">${c.distribuicao.qualidades.Mutável}% Mutável (Gêmeos, Virgem, Sagitário, Peixes)</h4><p>Flexibilidade, adaptação, versatilidade e mediação.</p></div>
         </div>
-        <h3 class="qe-heading" style="margin-top:14px;">Os Elementos</h3>
+        <h3 class="qe-heading" style="margin-top:12px;">Os Elementos</h3>
         <div class="qe-grid-2">
           <div class="qe-card"><h4 style="color:#ef4444;">${c.distribuicao.elementos.Fogo}% Fogo (Áries, Leão, Sagitário)</h4><p>Coragem, entusiasmo, franqueza e energia proativa.</p></div>
           <div class="qe-card"><h4 style="color:#f59e0b;">${c.distribuicao.elementos.Terra}% Terra (Touro, Virgem, Capricórnio)</h4><p>Pragmatismo, segurança material, paciência e realidade concreta.</p></div>
           <div class="qe-card"><h4 style="color:#38bdf8;">${c.distribuicao.elementos.Ar}% Ar (Gêmeos, Libra, Aquário)</h4><p>Raciocínio claro, comunicação, sociabilidade e ideias.</p></div>
           <div class="qe-card"><h4 style="color:#60a5fa;">${c.distribuicao.elementos.Água}% Água (Câncer, Escorpião, Peixes)</h4><p>Sensibilidade, intuição, memória afetiva e empatia.</p></div>
         </div>
-        <h3 class="qe-heading" style="margin-top:14px;">O Temperamento</h3>
+        <h3 class="qe-heading" style="margin-top:12px;">O Temperamento</h3>
         <p class="prose">${c.temperamentoInfo.textoDetalhado}</p>
       </div>
     </section>
@@ -986,9 +1126,9 @@ app.all("/relatorio/:id", (req, res) => {
       <p class="prose">${c.chapterIntros.cap2}</p>
 
       <div class="editorial-block">
-        <div style="margin-bottom:8px; line-height:1.35;">
+        <div style="margin-bottom:6px; line-height:1.35;">
           <h3 style="margin:0;">${c.ascendenteTitulo || `Ascendente em ${c.angulos.asc.formatado}`}</h3>
-          ${c.ascendenteSubtitulo ? `<div style="font-size:0.88em; opacity:0.8;">${c.ascendenteSubtitulo}</div>` : ""}
+          ${c.ascendenteSubtitulo ? `<div style="font-size:0.86em; opacity:0.8;">${c.ascendenteSubtitulo}</div>` : ""}
         </div>
         <div>${c.ascendenteTextoFluido || c.angulosTextos[0].texto}</div>
       </div>
@@ -998,12 +1138,12 @@ app.all("/relatorio/:id", (req, res) => {
     if (!p) return "";
     return `
         <div class="editorial-block">
-          <div style="margin-bottom:8px; line-height:1.35;">
+          <div style="margin-bottom:6px; line-height:1.35;">
             <h3 style="margin:0;">${p.tituloCabecalho || `${p.nome} em ${p.formatado} · Casa ${p.house}`}</h3>
-            <div style="font-size:0.88em; opacity:0.8;">${p.subtituloCabecalho || `Regente: ${p.dispositor || ""}`}</div>
+            <div style="font-size:0.86em; opacity:0.8;">${p.subtituloCabecalho || `Regente: ${p.dispositor || ""}`}</div>
           </div>
           <div>${p.textoSigno || ""}</div>
-          <div style="margin-top:8px;">${p.textoCasa || ""}</div>
+          <div style="margin-top:6px;">${p.textoCasa || ""}</div>
         </div>`;
   }).join("")}
     </section>
@@ -1018,12 +1158,12 @@ app.all("/relatorio/:id", (req, res) => {
     if (!p) return "";
     return `
         <div class="editorial-block">
-          <div style="margin-bottom:8px; line-height:1.35;">
+          <div style="margin-bottom:6px; line-height:1.35;">
             <h3 style="margin:0;">${p.tituloCabecalho || `${p.nome} em ${p.formatado} · Casa ${p.house}`}</h3>
-            <div style="font-size:0.88em; opacity:0.8;">${p.subtituloCabecalho || `Regente: ${p.dispositor || ""}`}</div>
+            <div style="font-size:0.86em; opacity:0.8;">${p.subtituloCabecalho || `Regente: ${p.dispositor || ""}`}</div>
           </div>
           <div>${p.textoSigno || ""}</div>
-          <div style="margin-top:8px;">${p.textoCasa || ""}</div>
+          <div style="margin-top:6px;">${p.textoCasa || ""}</div>
         </div>`;
   }).join("")}
     </section>
@@ -1038,12 +1178,12 @@ app.all("/relatorio/:id", (req, res) => {
     if (!p) return "";
     return `
         <div class="editorial-block">
-          <div style="margin-bottom:8px; line-height:1.35;">
+          <div style="margin-bottom:6px; line-height:1.35;">
             <h3 style="margin:0;">${p.tituloCabecalho || `${p.nome} em ${p.formatado} · Casa ${p.house}`}</h3>
-            <div style="font-size:0.88em; opacity:0.8;">${p.subtituloCabecalho || `Regente: ${p.dispositor || ""}`}</div>
+            <div style="font-size:0.86em; opacity:0.8;">${p.subtituloCabecalho || `Regente: ${p.dispositor || ""}`}</div>
           </div>
           <div>${p.textoSigno || ""}</div>
-          <div style="margin-top:8px;">${p.textoCasa || ""}</div>
+          <div style="margin-top:6px;">${p.textoCasa || ""}</div>
         </div>`;
   }).join("")}
 
@@ -1060,22 +1200,24 @@ app.all("/relatorio/:id", (req, res) => {
       <h2 class="chapter-title" data-cms-global="title_cap5">Capítulo 5: As 12 Casas, Estrelas Fixas e Partes Árabes</h2>
       <p class="prose">${c.chapterIntros.cap5}</p>
 
-      <h3 class="sub-heading">Tabela de Dignidades e Condições Planetárias</h3>
-      <div class="table-card">
-        <table class="data-table">
-          <thead><tr><th style="width:14%;">Planeta</th><th style="width:17%;">Posição</th><th style="width:11%;">Casa</th><th style="width:28%;">Dignidades</th><th style="width:18%;">Condições</th><th style="width:12%;">Score</th></tr></thead>
-          <tbody>
-            ${listaPlanetas.map((p) => `
-              <tr>
-                <td><strong>${p.nome}</strong></td>
-                <td>${p.formatado}${p.retrograde ? " ℞" : ""}</td>
-                <td>Casa ${p.house}${p.inJoy ? " ★" : ""}</td>
-                <td>${p.dignidades.join(", ")}</td>
-                <td>${p.solarCondition !== "Livre" ? p.solarCondition : p.pitted ? "Grau Poço" : "Normal"}</td>
-                <td><strong>${p.totalScore > 0 ? `+${p.totalScore}` : p.totalScore}</strong></td>
-              </tr>`).join("")}
-          </tbody>
-        </table>
+      <div class="keep-block">
+        <h3 class="sub-heading">Tabela de Dignidades e Condições Planetárias</h3>
+        <div class="table-card">
+          <table class="data-table">
+            <thead><tr><th style="width:13%;">Planeta</th><th style="width:18%;">Posição</th><th style="width:12%;">Casa</th><th style="width:27%;">Dignidades</th><th style="width:19%;">Condições</th><th style="width:11%;">Score</th></tr></thead>
+            <tbody>
+              ${listaPlanetas.map((p) => `
+                <tr>
+                  <td><strong>${p.nome}</strong></td>
+                  <td class="col-nowrap">${p.formatado}${p.retrograde ? " ℞" : ""}</td>
+                  <td class="col-nowrap">Casa ${p.house}${p.inJoy ? " ★" : ""}</td>
+                  <td>${p.dignidades.join(", ")}</td>
+                  <td>${p.solarCondition !== "Livre" ? p.solarCondition : p.pitted ? "Grau Poço" : "Normal"}</td>
+                  <td><strong>${p.totalScore > 0 ? `+${p.totalScore}` : p.totalScore}</strong></td>
+                </tr>`).join("")}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       ${c.condicoesFigura ? `
@@ -1088,7 +1230,7 @@ app.all("/relatorio/:id", (req, res) => {
       ${c.dozeCasas.map((casa) => `
         <div class="editorial-block">
           <h3>Casa ${casa.numero}: ${casa.titulo}</h3>
-          <p style="font-size:0.79rem; color:var(--accent-strong); font-weight:600; margin-bottom:5px;">${casa.subtitulo}</p>
+          <p style="font-size:0.78rem; color:var(--accent-strong); font-weight:600; margin-bottom:4px;">${casa.subtitulo}</p>
           <p>${stripUnselectedStars(casa.leitura)}</p>
         </div>`).join("")}
 
@@ -1096,25 +1238,25 @@ app.all("/relatorio/:id", (req, res) => {
       <p class="prose">${c.chapterIntros.estrelas}</p>
       <div class="table-card allow-split">
         ${estrelasFiltradas.length ? `
-          <table class="data-table">
+          <table class="data-table tbl-estrelas">
             <thead>
               <tr>
-                <th style="width:17%;">Estrela</th>
-                <th style="width:7%;">Mag.</th>
-                <th style="width:14%;">Posição</th>
-                <th style="width:15%;">Contato</th>
-                <th style="width:10%;">Orbe</th>
-                <th style="width:37%;">Natureza &amp; Influência</th>
+                <th>Estrela</th>
+                <th>Mag.</th>
+                <th>Posição</th>
+                <th>Contato</th>
+                <th>Orbe</th>
+                <th>Natureza &amp; Influência</th>
               </tr>
             </thead>
             <tbody>
               ${estrelasFiltradas.map((s) => `
                 <tr>
-                  <td><strong>${s.estrela}</strong><div class="muted" style="font-size:0.7rem;">${s.constelacao}</div></td>
-                  <td>${s.mag ? `${s.mag}ª` : "—"}</td>
-                  <td>${s.posicao}</td>
+                  <td><strong>${s.estrela}</strong><div class="muted" style="font-size:0.68rem;">${s.constelacao}</div></td>
+                  <td class="col-nowrap">${s.mag ? `${s.mag}ª` : "—"}</td>
+                  <td class="col-nowrap">${s.posicao}</td>
                   <td>${s.alvo === `Casa ${s.casa}` ? `Casa ${s.casa}` : `${s.alvo} (C.${s.casa})`}</td>
-                  <td>${s.orb !== null && s.orb !== undefined ? `${s.orb}°${s.partil ? " (P)" : ""}` : "—"}</td>
+                  <td class="col-nowrap">${s.orb !== null && s.orb !== undefined ? `${s.orb}°${s.partil ? " (P)" : ""}` : "—"}</td>
                   <td><strong>${s.natureza}:</strong> ${s.texto}</td>
                 </tr>`).join("")}
             </tbody>
@@ -1125,12 +1267,12 @@ app.all("/relatorio/:id", (req, res) => {
       <p class="prose">${c.chapterIntros.partes}</p>
       <div class="table-card allow-split">
         ${partesFiltradas.length ? `
-          <table class="data-table">
-            <thead><tr><th style="width:18%;">Parte</th><th style="width:19%;">Posição &amp; Casa</th><th style="width:15%;">Regente</th><th style="width:48%;">Significado Prático</th></tr></thead>
+          <table class="data-table tbl-partes">
+            <thead><tr><th>Parte</th><th>Posição &amp; Casa</th><th>Regente</th><th>Significado Prático</th></tr></thead>
             <tbody>
               ${partesFiltradas.map((pt) => `
                 <tr>
-                  <td><strong>${pt.nome}</strong><div class="muted" style="font-size:0.7rem;">${pt.arabe}</div></td>
+                  <td><strong>${pt.nome}</strong><div class="muted" style="font-size:0.68rem;">${pt.arabe}</div></td>
                   <td>${pt.formatado} (C.${pt.house})</td>
                   <td>${pt.regente} (C.${pt.regenteCasa})</td>
                   <td>${pt.texto}</td>
@@ -1138,14 +1280,17 @@ app.all("/relatorio/:id", (req, res) => {
             </tbody>
           </table>` : `<p class="muted">Nenhuma Parte Árabe selecionada.</p>`}
       </div>
+
       ${c.cenarioGeralCap5 ? `
-      <h3 class="sub-heading">O Cenário Geral, Propósito e Temas Importantes no Mapa</h3>
-      <div class="editorial-block">
-        <p><strong>Contexto Geral, Seita, Temperamento e Almuten:</strong> ${c.cenarioGeralCap5.contextoGeral}</p>
-        <p style="margin-top:6px;"><strong>Temas Mais Importantes e Eixo dos Nodos:</strong> ${stripUnselectedStars(c.cenarioGeralCap5.temasENodos)}</p>
-        <p style="margin-top:6px;"><strong>Propósito e Direção (Espírito, Fortuna e Meio do Céu):</strong> ${c.cenarioGeralCap5.propositoEDirecao}</p>
-        <p style="margin-top:6px;"><strong>Desafios e Pontos de Amadurecimento:</strong> ${c.cenarioGeralCap5.desafios}</p>
-        <p style="margin-top:6px;"><strong>Compreensão das Dinâmicas da Vida:</strong> ${c.cenarioGeralCap5.dinamicasVida}</p>
+      <div class="keep-block">
+        <h3 class="sub-heading">O Cenário Geral, Propósito e Temas Importantes no Mapa</h3>
+        <div class="editorial-block">
+          <p><strong>Contexto Geral, Seita, Temperamento e Almuten:</strong> ${c.cenarioGeralCap5.contextoGeral}</p>
+          <p style="margin-top:5px;"><strong>Temas Mais Importantes e Eixo dos Nodos:</strong> ${stripUnselectedStars(c.cenarioGeralCap5.temasENodos)}</p>
+          <p style="margin-top:5px;"><strong>Propósito e Direção (Espírito, Fortuna e Meio do Céu):</strong> ${c.cenarioGeralCap5.propositoEDirecao}</p>
+          <p style="margin-top:5px;"><strong>Desafios e Pontos de Amadurecimento:</strong> ${c.cenarioGeralCap5.desafios}</p>
+          <p style="margin-top:5px;"><strong>Compreensão das Dinâmicas da Vida:</strong> ${c.cenarioGeralCap5.dinamicasVida}</p>
+        </div>
       </div>` : ""}
     </section>
 
@@ -1158,23 +1303,27 @@ app.all("/relatorio/:id", (req, res) => {
       ${aspectosFiltrados.length ? aspectosFiltrados.map((a) => `
         <div class="editorial-block">
           <h3>${a.tituloLinha1}</h3>
-          <p style="font-size:0.78rem; color:var(--accent-strong); font-weight:600; margin-bottom:5px;">${a.tituloLinha2}</p>
+          <p style="font-size:0.76rem; color:var(--accent-strong); font-weight:600; margin-bottom:4px;">${a.tituloLinha2}</p>
           <p>${a.texto}</p>
         </div>`).join("") : `<p class="muted">Nenhum aspecto encontrado para os filtros selecionados.</p>`}
 
-      <h3 class="sub-heading">Translação e Coleção</h3>
-      ${(c.dinamicasLuz || []).length
+      <div class="keep-block">
+        <h3 class="sub-heading">Translação e Coleção</h3>
+        ${(c.dinamicasLuz || []).length
       ? c.dinamicasLuz.map((dl) => `<div class="editorial-block"><h3>${dl.titulo}</h3><p>${dl.texto}</p></div>`).join("")
       : `<p class="prose">Não foram identificadas dinâmicas ativas de Translação ou Coleção de Luz dentro dos orbes selecionados.</p>`}
+      </div>
 
-      <h3 class="sub-heading">Contraste de Naturezas Planetárias</h3>
-      <div class="table-card allow-split">
-        <table class="data-table">
-          <thead><tr><th style="width:16%;">Par</th><th style="width:22%;">Contraste de Naturezas</th><th style="width:30%;">Posição neste Mapa</th><th style="width:32%;">Equilíbrio na Vida Prática</th></tr></thead>
-          <tbody>
-            ${(c.contrastesNatureza || []).map((cn) => `<tr><td><strong>${cn.numero}. ${cn.par}</strong></td><td>${cn.contraste}</td><td>${cn.posicao}</td><td>${cn.equilibrio}</td></tr>`).join("")}
-          </tbody>
-        </table>
+      <div class="keep-block">
+        <h3 class="sub-heading">Contraste de Naturezas Planetárias</h3>
+        <div class="table-card">
+          <table class="data-table">
+            <thead><tr><th style="width:15%;">Par</th><th style="width:21%;">Contraste de Naturezas</th><th style="width:30%;">Posição neste Mapa</th><th style="width:34%;">Equilíbrio na Vida Prática</th></tr></thead>
+            <tbody>
+              ${(c.contrastesNatureza || []).map((cn) => `<tr><td><strong>${cn.numero}. ${cn.par}</strong></td><td>${cn.contraste}</td><td>${cn.posicao}</td><td>${cn.equilibrio}</td></tr>`).join("")}
+            </tbody>
+          </table>
+        </div>
       </div>
     </section>
 
@@ -1183,7 +1332,7 @@ app.all("/relatorio/:id", (req, res) => {
       <span class="kicker">CAPÍTULO 7</span>
       <h2 class="chapter-title" data-cms-global="title_cap7">Capítulo 7: Relacionamentos, Carreira e Raízes</h2>
       <p class="prose">${c.chapterIntros.cap7}</p>
-      <div class="editorial-block"><h3>Relacionamentos e Parcerias</h3><p>${c.capitulo7.relacionamentos}</p><p style="margin-top:6px;">${c.capitulo7.relacionamentosGuia}</p></div>
+      <div class="editorial-block"><h3>Relacionamentos e Parcerias</h3><p>${c.capitulo7.relacionamentos}</p><p style="margin-top:5px;">${c.capitulo7.relacionamentosGuia}</p></div>
       <div class="editorial-block"><h3>Mentalidade, Vocação e Carreira</h3><p>${c.capitulo7.carreira}</p></div>
       <div class="editorial-block"><h3>Questões Familiares e Raízes</h3><p>${c.capitulo7.raizes}</p></div>
     </section>
@@ -1196,22 +1345,24 @@ app.all("/relatorio/:id", (req, res) => {
 
       <h3 class="sub-heading">Fisionomia e Porte Físico</h3>
       <div class="table-card allow-split">
-        <table class="data-table">
-          <thead><tr><th style="width:20%;">Dimensão</th><th style="width:24%;">Testemunhos</th><th style="width:56%;">Interpretação</th></tr></thead>
+        <table class="data-table tbl-fisionomia">
+          <thead><tr><th>Dimensão</th><th>Testemunhos</th><th>Interpretação</th></tr></thead>
           <tbody>
             ${(c.capitulo8.fisionomiaTabela || []).map((r) => `<tr><td><strong>${r.dimensao}</strong></td><td>${r.testemunhos}</td><td>${r.leitura}</td></tr>`).join("")}
           </tbody>
         </table>
       </div>
 
-      <h3 class="sub-heading">Eixos de Análise da Saúde</h3>
-      <div class="table-card">
-        <table class="data-table">
-          <thead><tr><th style="width:24%;">Eixo Vital</th><th style="width:18%;">Regente</th><th style="width:58%;">Foco e Cuidados com a Saúde</th></tr></thead>
-          <tbody>
-            ${c.capitulo8.eixosSaude.map((e) => `<tr><td><strong>${e.eixo}</strong></td><td>${e.regente || "—"}</td><td>${e.foco}</td></tr>`).join("")}
-          </tbody>
-        </table>
+      <div class="keep-block">
+        <h3 class="sub-heading">Eixos de Análise da Saúde</h3>
+        <div class="table-card">
+          <table class="data-table">
+            <thead><tr><th style="width:20%;">Eixo Vital</th><th style="width:15%;">Regente</th><th style="width:65%;">Foco e Cuidados com a Saúde</th></tr></thead>
+            <tbody>
+              ${c.capitulo8.eixosSaude.map((e) => `<tr><td><strong>${e.eixo}</strong></td><td class="col-nowrap">${e.regente || "—"}</td><td>${e.foco}</td></tr>`).join("")}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       <div class="editorial-block"><h3>Recomendações pelo Temperamento (${c.temperamento.principal})</h3><p>${stripUnselectedStars(c.capitulo8.recomendacoes)}</p></div>
@@ -1225,14 +1376,14 @@ app.all("/relatorio/:id", (req, res) => {
 
       <div class="editorial-block">
         <h3>Mansão Lunar Natal: Mansão ${c.mansaoLunar.numero} — ${c.mansaoLunar.nome} (${c.mansaoLunar.titulo})</h3>
-        <p style="margin-bottom:8px;">${c.capitulo9Extras.mansaoExplicacao}</p>
+        <p style="margin-bottom:6px;">${c.capitulo9Extras.mansaoExplicacao}</p>
         <div class="mansion-media">
           ${mansaoImg ? `<img src="${mansaoImg}" alt="Mansão ${c.mansaoLunar.numero}" class="mansion-img" />` : ""}
           <div>
             <p><strong>Faixa Tropical:</strong> ${c.mansaoLunar.faixaTropical || "—"} · <strong>Natureza:</strong> ${c.mansaoLunar.natureza} · <strong>Anjo regente:</strong> ${c.mansaoLunar.anjo}</p>
-            <p style="margin-top:6px;"><strong>Leitura Natal:</strong> ${c.mansaoLunar.texto}</p>
-            <p style="margin-top:5px;"><strong>Favorece (Saʿd):</strong> ${c.mansaoLunar.sad || "—"}</p>
-            <p style="margin-top:5px;"><strong>Evitar (Naḥs):</strong> ${c.mansaoLunar.evitar}</p>
+            <p style="margin-top:5px;"><strong>Leitura Natal:</strong> ${c.mansaoLunar.texto}</p>
+            <p style="margin-top:4px;"><strong>Favorece (Saʿd):</strong> ${c.mansaoLunar.sad || "—"}</p>
+            <p style="margin-top:4px;"><strong>Evitar (Naḥs):</strong> ${c.mansaoLunar.evitar}</p>
           </div>
         </div>
       </div>
@@ -1240,22 +1391,22 @@ app.all("/relatorio/:id", (req, res) => {
       <div class="editorial-block">
         <h3>Daemon (Natureza Perfeita / al-Ṭibāʿ al-Tāmm) — Esfera de ${c.daemonInfo.planeta} (${c.daemonInfo.anjo})</h3>
         <p>${c.capitulo9Extras.daemonExplicacao}</p>
-        <p style="margin-top:6px;">${c.daemonInfo.texto}</p>
+        <p style="margin-top:5px;">${c.daemonInfo.texto}</p>
       </div>
 
       <h3 class="sub-heading">Duodécimas Partes (al-Ithnā ʿAshariyyāt)</h3>
       <p class="prose">${c.capitulo9Extras.duodecimasExplicacao}</p>
 
       <div class="table-card allow-split">
-        <table class="data-table">
-          <thead><tr><th style="width:15%;">Ponto</th><th style="width:16%;">Posição</th><th style="width:19%;">Porção (2°30')</th><th style="width:18%;">12ª Parte</th><th style="width:32%;">Nuance Interna</th></tr></thead>
+        <table class="data-table tbl-duodecimas">
+          <thead><tr><th>Ponto</th><th>Posição</th><th>Porção (2°30')</th><th>12ª Parte</th><th>Nuance Interna</th></tr></thead>
           <tbody>
             ${(c.duodecimasPuras || []).map((d) => `
               <tr>
                 <td><strong>${d.ponto}</strong></td>
-                <td>${d.posicao}</td>
+                <td class="col-nowrap">${d.posicao}</td>
                 <td>${d.faixa}</td>
-                <td><strong>${d.signo12}</strong><div class="muted" style="font-size:0.7rem;">${d.regente12}</div></td>
+                <td><strong>${d.signo12}</strong><div class="muted" style="font-size:0.68rem;">${d.regente12}</div></td>
                 <td>${d.nuance}</td>
               </tr>`).join("")}
           </tbody>
@@ -1274,38 +1425,40 @@ app.all("/relatorio/:id", (req, res) => {
       <div class="editorial-block">
         <h3>1. Ciclo Anterior — Firdaria de ${c.firdaria.anterior.planeta} (${c.firdaria.anterior.inicioCurto || c.firdaria.anterior.inicio} a ${c.firdaria.anterior.fimCurto || c.firdaria.anterior.fim}) • ${c.firdaria.anterior.idadeFaixa || ""}</h3>
         <p><strong>Período maior de ${c.firdaria.anterior.planeta} (${c.firdaria.anterior.anos} anos):</strong> ${stripUnselectedStars(c.firdaria.anterior.leitura)}</p>
-        ${c.firdaria.ultimaSubAnterior ? `<p style="margin-top:6px;"><strong>Última Subfirdaria (${c.firdaria.ultimaSubAnterior.regente}/${c.firdaria.ultimaSubAnterior.subRegente} — ${c.firdaria.ultimaSubAnterior.inicioCurto || c.firdaria.ultimaSubAnterior.inicio} a ${c.firdaria.ultimaSubAnterior.fimCurto || c.firdaria.ultimaSubAnterior.fim} • ${c.firdaria.ultimaSubAnterior.idadeFaixa || ""}):</strong> ${stripUnselectedStars(c.firdaria.ultimaSubAnterior.leitura)}</p>` : ""}
+        ${c.firdaria.ultimaSubAnterior ? `<p style="margin-top:5px;"><strong>Última Subfirdaria (${c.firdaria.ultimaSubAnterior.regente}/${c.firdaria.ultimaSubAnterior.subRegente} — ${c.firdaria.ultimaSubAnterior.inicioCurto || c.firdaria.ultimaSubAnterior.inicio} a ${c.firdaria.ultimaSubAnterior.fimCurto || c.firdaria.ultimaSubAnterior.fim} • ${c.firdaria.ultimaSubAnterior.idadeFaixa || ""}):</strong> ${stripUnselectedStars(c.firdaria.ultimaSubAnterior.leitura)}</p>` : ""}
       </div>` : ""}
 
       <div class="editorial-block">
         <h3>2. Ciclo Vigente — Firdaria de ${c.firdaria.ativo.planeta} (${c.firdaria.ativo.inicioCurto || c.firdaria.ativo.inicio} a ${c.firdaria.ativo.fimCurto || c.firdaria.ativo.fim}) • ${c.firdaria.ativo.idadeFaixa || ""}</h3>
         <p><strong>Período Maior de ${c.firdaria.ativo.planeta} (${c.firdaria.ativo.inicioCurto || c.firdaria.ativo.inicio} a ${c.firdaria.ativo.fimCurto || c.firdaria.ativo.fim} • Idade: ${c.firdaria.ativo.idadeFaixa || ""}):</strong> ${stripUnselectedStars(c.firdaria.leituraAtual)}</p>
-        ${c.firdaria.subAtivo ? `<p style="margin-top:6px;"><strong>Subfirdaria Atual (${c.firdaria.subAtivo.regente}/${c.firdaria.subAtivo.subRegente} — ${c.firdaria.subAtivo.inicioCurto || c.firdaria.subAtivo.inicio} a ${c.firdaria.subAtivo.fimCurto || c.firdaria.subAtivo.fim} • ${c.firdaria.subAtivo.idadeFaixa || ""}):</strong> ${stripUnselectedStars(c.firdaria.subAtivo.leitura)}</p>` : ""}
+        ${c.firdaria.subAtivo ? `<p style="margin-top:5px;"><strong>Subfirdaria Atual (${c.firdaria.subAtivo.regente}/${c.firdaria.subAtivo.subRegente} — ${c.firdaria.subAtivo.inicioCurto || c.firdaria.subAtivo.inicio} a ${c.firdaria.subAtivo.fimCurto || c.firdaria.subAtivo.fim} • ${c.firdaria.subAtivo.idadeFaixa || ""}):</strong> ${stripUnselectedStars(c.firdaria.subAtivo.leitura)}</p>` : ""}
       </div>
 
       <div class="editorial-block">
         <h3>3. Próximas Etapas — Subfirdaria e Firdaria Seguintes</h3>
         ${c.firdaria.proximaSub ? `<p><strong>Próxima Subfirdaria (${c.firdaria.proximaSub.regente}/${c.firdaria.proximaSub.subRegente} — ${c.firdaria.proximaSub.inicioCurto || c.firdaria.proximaSub.inicio} a ${c.firdaria.proximaSub.fimCurto || c.firdaria.proximaSub.fim} • ${c.firdaria.proximaSub.idadeFaixa || ""}):</strong> ${stripUnselectedStars(c.firdaria.proximaSub.leitura)}</p>` : ""}
-        ${c.firdaria.proximaFirdaria ? `<p style="margin-top:6px;"><strong>Próxima Firdaria Maior (${c.firdaria.proximaFirdaria.planeta} — ${c.firdaria.proximaFirdaria.inicioCurto || c.firdaria.proximaFirdaria.inicio} a ${c.firdaria.proximaFirdaria.fimCurto || c.firdaria.proximaFirdaria.fim} • Idade: ${c.firdaria.proximaFirdaria.idadeFaixa || ""}):</strong> ${stripUnselectedStars(c.firdaria.proximaFirdaria.leitura)}</p>` : ""}
+        ${c.firdaria.proximaFirdaria ? `<p style="margin-top:5px;"><strong>Próxima Firdaria Maior (${c.firdaria.proximaFirdaria.planeta} — ${c.firdaria.proximaFirdaria.inicioCurto || c.firdaria.proximaFirdaria.inicio} a ${c.firdaria.proximaFirdaria.fimCurto || c.firdaria.proximaFirdaria.fim} • Idade: ${c.firdaria.proximaFirdaria.idadeFaixa || ""}):</strong> ${stripUnselectedStars(c.firdaria.proximaFirdaria.leitura)}</p>` : ""}
       </div>
 
-      <h3 class="sub-heading">Linha do Tempo da Firdaria (Ciclo de 75 Anos)</h3>
-      <div class="table-card">
-        <table class="data-table">
-          <thead><tr><th style="width:24%;">Regente Maior</th><th style="width:14%;">Duração</th><th style="width:26%;">Início</th><th style="width:26%;">Término</th><th style="width:10%;">Status</th></tr></thead>
-          <tbody>
-            ${c.firdaria.periodos.map((p) => `<tr style="${p.ativo ? "font-weight:700;" : ""}"><td>${p.planeta}</td><td>${p.anos} anos</td><td>${p.inicio}</td><td>${p.fim}</td><td>${p.ativo ? "Ativo" : "—"}</td></tr>`).join("")}
-          </tbody>
-        </table>
+      <div class="keep-block">
+        <h3 class="sub-heading">Linha do Tempo da Firdaria (Ciclo de 75 Anos)</h3>
+        <div class="table-card">
+          <table class="data-table">
+            <thead><tr><th style="width:24%;">Regente Maior</th><th style="width:16%;">Duração</th><th style="width:24%;">Início</th><th style="width:24%;">Término</th><th style="width:12%;">Status</th></tr></thead>
+            <tbody>
+              ${c.firdaria.periodos.map((p) => `<tr style="${p.ativo ? "font-weight:700;" : ""}"><td><strong>${p.planeta}</strong></td><td class="col-nowrap">${p.anos} anos</td><td class="col-nowrap">${p.inicio}</td><td class="col-nowrap">${p.fim}</td><td>${p.ativo ? "Ativo" : "—"}</td></tr>`).join("")}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       <div class="editorial-block">
         <h3>Retornos de Saturno (~29,5 anos) &amp; Júpiter (~12 anos)</h3>
         <p>${c.retornosPlanetarios.explicacaoTecnica}</p>
-        <p style="margin-top:6px;"><strong>Saturno Natal (${c.retornosPlanetarios.saturno.natal}):</strong> ${c.retornosPlanetarios.saturno.notaSeita}</p>
-        ${c.retornosPlanetarios.saturno.retornos.map((r) => `<p style="margin-top:4px;">• <strong>${r.ciclo} (~${r.dataAprox}):</strong> ${r.descricao}</p>`).join("")}
-        <p style="margin-top:8px;"><strong>Júpiter Natal (${c.retornosPlanetarios.jupiter.natal}):</strong> ${c.retornosPlanetarios.jupiter.notaSeita}</p>
-        <p style="margin-top:4px;">${c.retornosPlanetarios.jupiter.retornos.slice(0, 5).map((r) => `${r.ciclo}: ~${r.dataAprox} (${r.idadeAprox} anos)`).join(" · ")}</p>
+        <p style="margin-top:5px;"><strong>Saturno Natal (${c.retornosPlanetarios.saturno.natal}):</strong> ${c.retornosPlanetarios.saturno.notaSeita}</p>
+        ${c.retornosPlanetarios.saturno.retornos.map((r) => `<p style="margin-top:3px;">• <strong>${r.ciclo} (~${r.dataAprox}):</strong> ${r.descricao}</p>`).join("")}
+        <p style="margin-top:7px;"><strong>Júpiter Natal (${c.retornosPlanetarios.jupiter.natal}):</strong> ${c.retornosPlanetarios.jupiter.notaSeita}</p>
+        <p style="margin-top:3px;">${c.retornosPlanetarios.jupiter.retornos.slice(0, 5).map((r) => `${r.ciclo}: ~${r.dataAprox} (${r.idadeAprox} anos)`).join(" · ")}</p>
       </div>
     </section>
 
@@ -1322,43 +1475,45 @@ app.all("/relatorio/:id", (req, res) => {
       <div class="editorial-block">
         <h3>Direções Primárias (Tasyīr) &amp; Divisor (al-Qāsim): ${c.direcoesPrimarias.divisor}</h3>
         <p>${c.direcoesPrimarias.explicacaoTecnica}</p>
-        <p style="margin-top:5px;">${c.direcoesPrimarias.leituraAtual}</p>
+        <p style="margin-top:4px;">${c.direcoesPrimarias.leituraAtual}</p>
       </div>
 
       <div class="editorial-block">
         <h3>Ano Profectado Atual: Casa ${c.profeccoes.atual.casa} em ${c.profeccoes.atual.signo} (${c.profeccoes.atual.inicio} a ${c.profeccoes.atual.fim})</h3>
         <p><strong>Senhor do Ano (Chronokratōr):</strong> ${c.profeccoes.atual.senhorAno} (Casa ${c.profeccoes.atual.senhorAnoCasa} em ${c.profeccoes.atual.senhorAnoSigno}).</p>
-        <p style="margin-top:6px;">${c.profeccoes.atual.leitura}</p>
+        <p style="margin-top:5px;">${c.profeccoes.atual.leitura}</p>
       </div>
 
       <div class="editorial-block">
         <h3>Revolução Solar Vigente (${c.revolucaoSolar.ano} · ${c.revolucaoSolar.dataFormatada})</h3>
         <p>${c.revolucaoSolar.explicacaoTecnica}</p>
-        <p style="margin-top:6px;"><strong>Leitura do Ano:</strong> ${c.revolucaoSolar.leitura}</p>
+        <p style="margin-top:5px;"><strong>Leitura do Ano:</strong> ${c.revolucaoSolar.leitura}</p>
       </div>
 
       <h3 class="sub-heading">Guia de Mapeamento dos 4 Temas (Carreira, Relacionamentos, Finanças e Saúde)</h3>
       <div class="table-card allow-split">
-        <table class="data-table">
-          <thead><tr><th style="width:16%;">Tema</th><th style="width:20%;">Casas</th><th style="width:24%;">Significadores</th><th style="width:40%;">Diagnóstico no Ciclo Vigente</th></tr></thead>
+        <table class="data-table tbl-temas">
+          <thead><tr><th>Tema</th><th>Casas</th><th>Significadores</th><th>Diagnóstico no Ciclo Vigente</th></tr></thead>
           <tbody>
             ${c.guiaQuatroTemas.map((g) => `<tr><td><strong>${g.tema}</strong></td><td>${g.casas}</td><td>${g.significadores}</td><td>${g.leitura}</td></tr>`).join("")}
           </tbody>
         </table>
       </div>
 
-      <h3 class="sub-heading">Próximos 3 Anos Profectados</h3>
-      <div class="table-card">
-        <table class="data-table">
-          <thead><tr><th>Idade</th><th>Período</th><th>Casa &amp; Signo</th><th>Senhor do Ano</th></tr></thead>
-          <tbody>
-            ${c.profeccoes.proximosAnos.map((y) => `<tr><td>${y.idade} anos</td><td>${y.inicio} – ${y.fim}</td><td>Casa ${y.casa} (${y.signo})</td><td>${y.senhorAno} (Casa ${y.senhorAnoCasa})</td></tr>`).join("")}
-          </tbody>
-        </table>
+      <div class="keep-block">
+        <h3 class="sub-heading">Próximos 3 Anos Profectados</h3>
+        <div class="table-card">
+          <table class="data-table">
+            <thead><tr><th style="width:16%;">Idade</th><th style="width:30%;">Período</th><th style="width:28%;">Casa &amp; Signo</th><th style="width:26%;">Senhor do Ano</th></tr></thead>
+            <tbody>
+              ${c.profeccoes.proximosAnos.map((y) => `<tr><td class="col-nowrap"><strong>${y.idade} anos</strong></td><td class="col-nowrap">${y.inicio} – ${y.fim}</td><td>Casa ${y.casa} (${y.signo})</td><td>${y.senhorAno} (Casa ${y.senhorAnoCasa})</td></tr>`).join("")}
+            </tbody>
+          </table>
+        </div>
       </div>
 
-      <h3 style="margin:14px 0 6px;">Trânsitos e Profecções Mensais — Próximos 12 Meses</h3>
-      <p class="prose" style="margin-bottom:8px; font-size:10.5px;">Os trânsitos marcados como Cronocrator envolvem o Senhor do Ano da Profecção, o regente da Firdaria ou o Regente da Profecção Mensal vigente, possuindo força efetiva para produzir acontecimentos concretos.</p>
+      <h3 class="sub-heading">Trânsitos e Profecções Mensais — Próximos 12 Meses</h3>
+      <p class="prose" style="font-size:0.8rem;">Os trânsitos prioritários marcados como Cronocrator envolvem o Senhor do Ano da Profecção, o regente da Firdaria ou o Regente Mensal vigente, possuindo maior força para produzir acontecimentos concretos.</p>
       <div class="pdf-months-grid">
         ${(c.proximos12Meses || []).map((m) => `
           <div class="pdf-month-card">
@@ -1366,11 +1521,9 @@ app.all("/relatorio/:id", (req, res) => {
               <span>${m.rotuloMes} · ${m.etiqueta}</span>
               <span class="pdf-month-sub">${m.cabecalhoCurto}</span>
             </div>
-            <p style="margin:0 0 4px;">${m.resumo}</p>
+            <p class="pdf-month-resumo">${m.resumo}</p>
             <ul class="pdf-month-list">
-              ${(m.aspectos || []).map((a) => `
-                <li><strong>${a.transito} ${a.glyph} ${a.natal} natal</strong> (${a.aspecto}, ${a.faixa})${a.cronocratorTag ? ` <span style="color:${cronoTagColor}; font-weight:600;">${a.cronocratorTag}</span>` : ""} — ${a.texto}</li>
-              `).join("")}
+              ${formatMonthAspectsForPdf(m.aspectos)}
             </ul>
             <div class="pdf-month-foot">
               <div><strong>Oportunidade:</strong> ${m.oportunidade}</div>
@@ -1428,7 +1581,6 @@ app.all("/relatorio/:id", (req, res) => {
         });
       }
 
-      // Marca cada título de capítulo antes da paginação
       document.querySelectorAll("section[id^='sec-']").forEach((sec) => {
         const h2 = sec.querySelector("h2.chapter-title");
         if (h2) h2.setAttribute("data-toc-target", sec.id);
