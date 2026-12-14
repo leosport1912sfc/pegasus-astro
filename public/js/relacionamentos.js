@@ -1,136 +1,82 @@
 window.RelacionamentosUI = (() => {
-  const local = {
-    mapaId: null,
-    mapa: null,
-    mapas: [],
-    otherId: null,
-<<<<<<< HEAD
-    subMode: "direcoes_romance", // direcoes_romance | radar | sinastria
-    romanceScope: "individual", // individual | comparar
-=======
-    subMode: "radar", // historico | radar | sinastria
-    bioFilter: "futuro15", // passado | atual | futuro15 | todos
-    selectedAge: null,
->>>>>>> ac36f1f2fa9684a0f2fba57338c3e870fba73466
-    dataRef: new Date().toISOString().slice(0, 10),
-    indDados: null,
-    sinDados: null,
-    selectedMonthIdx: 0,
-    loading: false,
-    container: null,
-    bound: false,
-<<<<<<< HEAD
-    histTipoFiltro: "todos",
-    histJanelaFiltro: "proximo"
-=======
-    histTipoFiltro: "todos", // todos | encontro_identico | direcao_cruzada | profeccao_coincidente
-    histJanelaFiltro: "proximo", // passado | proximo | futuro | todos
->>>>>>> ac36f1f2fa9684a0f2fba57338c3e870fba73466
-  };
+    const local = {
+        mapaId: null,
+        mapa: null,
+        mapas: [],
+        otherId: null,
+        subMode: "direcoes_romance", // direcoes_romance | radar | sinastria
+        romanceScope: "individual", // individual | comparar
+        dataRef: new Date().toISOString().slice(0, 10),
+        indDados: null,
+        sinDados: null,
+        selectedMonthIdx: 0,
+        loading: false,
+        container: null,
+        bound: false,
+        histTipoFiltro: "todos",
+        histJanelaFiltro: "proximo"
+    };
 
-  async function carregarIndividual() {
-    if (!local.mapaId) return;
-    local.loading = true;
-    draw();
-    try {
-<<<<<<< HEAD
-      const res = await fetch(`/api/mapas/${encodeURIComponent(local.mapaId)}/relacionamentos?data=${encodeURIComponent(local.dataRef)}`);
-      local.indDados = res.ok ? await res.json() : null;
-      local.selectedMonthIdx = 0;
-=======
-      const res = await fetch(
-        `/api/mapas/${encodeURIComponent(local.mapaId)}/relacionamentos?data=${encodeURIComponent(local.dataRef)}`,
-      );
-      local.indDados = res.ok ? await res.json() : null;
-      local.selectedMonthIdx = 0;
-      local.selectedAge = local.indDados?.mapa?.idadeAtual ?? 25;
->>>>>>> ac36f1f2fa9684a0f2fba57338c3e870fba73466
-    } catch (err) {
-      console.error("[RelacionamentosUI] Erro ao carregar individual:", err);
-      local.indDados = null;
+    async function carregarIndividual() {
+        if (!local.mapaId) return;
+        local.loading = true;
+        draw();
+        try {
+            const res = await fetch(`/api/mapas/${encodeURIComponent(local.mapaId)}/relacionamentos?data=${encodeURIComponent(local.dataRef)}`);
+            local.indDados = res.ok ? await res.json() : null;
+            local.selectedMonthIdx = 0;
+        } catch (err) {
+            console.error("[RelacionamentosUI] Erro ao carregar individual:", err);
+            local.indDados = null;
+        }
+        local.loading = false;
+        draw();
     }
-    local.loading = false;
-    draw();
-  }
 
-  async function carregarSinastria() {
-    if (!local.mapaId || !local.otherId) return;
-    local.loading = true;
-    draw();
-    try {
-      const url = `/api/mapas/${encodeURIComponent(local.mapaId)}/sinastria/${encodeURIComponent(local.otherId)}?data=${encodeURIComponent(local.dataRef)}`;
-      const res = await fetch(url);
-      if (!res.ok) {
-        const errText = await res.text().catch(() => "");
-<<<<<<< HEAD
-        console.error("[RelacionamentosUI] Falha HTTP na sinastria:", res.status, errText);
-=======
-        console.error(
-          "[RelacionamentosUI] Falha HTTP na sinastria:",
-          res.status,
-          errText,
-        );
->>>>>>> ac36f1f2fa9684a0f2fba57338c3e870fba73466
-        local.sinDados = null;
-      } else {
-        local.sinDados = await res.json();
-      }
-    } catch (err) {
-      console.error("[RelacionamentosUI] Erro na sinastria:", err);
-      local.sinDados = null;
+    async function carregarSinastria() {
+        if (!local.mapaId || !local.otherId) return;
+        local.loading = true;
+        draw();
+        try {
+            const url = `/api/mapas/${encodeURIComponent(local.mapaId)}/sinastria/${encodeURIComponent(local.otherId)}?data=${encodeURIComponent(local.dataRef)}`;
+            const res = await fetch(url);
+            if (!res.ok) {
+                const errText = await res.text().catch(() => "");
+                console.error("[RelacionamentosUI] Falha HTTP na sinastria:", res.status, errText);
+                local.sinDados = null;
+            } else {
+                local.sinDados = await res.json();
+            }
+        } catch (err) {
+            console.error("[RelacionamentosUI] Erro na sinastria:", err);
+            local.sinDados = null;
+        }
+        local.loading = false;
+        draw();
     }
-    local.loading = false;
-    draw();
-  }
 
-  function buildRadarSVG(radar = [], selectedIdx = 0) {
-    if (!radar.length) return "";
-<<<<<<< HEAD
-    const W = 760, H = 205, padL = 32, padR = 12, padT = 22, padB = 34;
-    const plotW = W - padL - padR, plotH = H - padT - padB;
-    const slotW = plotW / radar.length;
-    const barW = Math.max(8, Math.min(18, slotW * 0.32));
+    function buildRadarSVG(radar = [], selectedIdx = 0) {
+        if (!radar.length) return "";
+        const W = 760, H = 205, padL = 32, padR = 12, padT = 22, padB = 34;
+        const plotW = W - padL - padR, plotH = H - padT - padB;
+        const slotW = plotW / radar.length;
+        const barW = Math.max(8, Math.min(18, slotW * 0.32));
 
-    const bars = radar.map((m, i) => {
-      const cx = padL + i * slotW + slotW / 2;
-      const hEros = (m.scoreEros / 100) * plotH;
-      const hCas = (m.scoreCasamento / 100) * plotH;
-      const isSel = i === selectedIdx;
-      return `
-=======
-    const W = 760,
-      H = 200,
-      padL = 32,
-      padR = 12,
-      padT = 22,
-      padB = 34;
-    const plotW = W - padL - padR,
-      plotH = H - padT - padB;
-    const slotW = plotW / radar.length;
-    const barW = Math.max(8, Math.min(18, slotW * 0.32));
-
-    const bars = radar
-      .map((m, i) => {
-        const cx = padL + i * slotW + slotW / 2;
-        const hEros = (m.scoreEros / 100) * plotH;
-        const hCas = (m.scoreCasamento / 100) * plotH;
-        const isSel = i === selectedIdx;
-        return `
->>>>>>> ac36f1f2fa9684a0f2fba57338c3e870fba73466
+        const bars = radar.map((m, i) => {
+            const cx = padL + i * slotW + slotW / 2;
+            const hEros = (m.scoreEros / 100) * plotH;
+            const hCas = (m.scoreCasamento / 100) * plotH;
+            const isSel = i === selectedIdx;
+            return `
         <g data-rel-month="${i}" style="cursor:pointer;">
           <rect x="${(padL + i * slotW + 2).toFixed(1)}" y="${padT - 6}" width="${(slotW - 4).toFixed(1)}" height="${plotH + 30}" rx="6" fill="${isSel ? "var(--accent-soft)" : "transparent"}" />
           <rect x="${(cx - barW - 2).toFixed(1)}" y="${(padT + plotH - hEros).toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(3, hEros).toFixed(1)}" rx="3" fill="#e11d48" />
           <rect x="${(cx + 2).toFixed(1)}" y="${(padT + plotH - hCas).toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(3, hCas).toFixed(1)}" rx="3" fill="#c99b42" />
           <text x="${cx.toFixed(1)}" y="${H - 12}" text-anchor="middle" font-size="9.5" font-weight="${isSel ? "700" : "500"}" fill="var(--text-primary)">${m.rotuloCurto}</text>
         </g>`;
-<<<<<<< HEAD
-    }).join("");
-=======
-      })
-      .join("");
->>>>>>> ac36f1f2fa9684a0f2fba57338c3e870fba73466
+        }).join("");
 
-    return `
+        return `
       <svg viewBox="0 0 ${W} ${H}" style="width:100%; height:auto; display:block;" role="img" aria-label="Radar de Movimentação Afetiva">
         <line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="var(--border-strong)" stroke-width="1" />
         ${bars}
@@ -140,108 +86,24 @@ window.RelacionamentosUI = (() => {
         <span><span style="display:inline-block; width:10px; height:10px; border-radius:2px; background:#c99b42; margin-right:5px;"></span>Compromisso / Casamento</span>
         <span class="muted">(Clique em qualquer mês para inspecionar os dias exatos)</span>
       </div>`;
-  }
-<<<<<<< HEAD
-
-  /* ==========================================================================
-     MODO INDIVIDUAL (1 MAPA): AS 5 TÉCNICAS DE DIREÇÕES NO TEMPO PARA ROMANCE
-     ========================================================================== */
-  function renderRomanceFiveTechniquesHTML(dr) {
-    if (!dr) {
-      return `<section class="card col-12"><p class="muted">Sem dados de Direções no Tempo para Romance calculados.</p></section>`;
     }
 
-    const t1 = dr.tecnica1_profeccaoLotes;
-    const t2 = dr.tecnica2_valensCasa7;
-    const t3 = dr.tecnica3_tasyirLotes;
-    const t4 = dr.tecnica4_liberacaoEros;
-    const t5 = dr.tecnica5_revolucaoSolarLotes;
+    /* ==========================================================================
+       MODO INDIVIDUAL (1 MAPA): AS 5 TÉCNICAS DE DIREÇÕES NO TEMPO PARA ROMANCE
+       ========================================================================== */
+    function renderRomanceFiveTechniquesHTML(dr) {
+        if (!dr) {
+            return `<section class="card col-12"><p class="muted">Sem dados de Direções no Tempo para Romance calculados.</p></section>`;
+        }
 
-    return `
-      <!-- SÍNTESE UNIFICADA + 3 LOTES ESSENCIAIS -->
-=======
+        const t1 = dr.tecnica1_profeccaoLotes;
+        const t2 = dr.tecnica2_valensCasa7;
+        const t3 = dr.tecnica3_tasyirLotes;
+        const t4 = dr.tecnica4_liberacaoEros;
+        const t5 = dr.tecnica5_revolucaoSolarLotes;
 
-  function buildBiographySVG(lista = [], selectedAge = 0) {
-    if (!lista.length) return "";
-    const W = 820,
-      H = 195,
-      padL = 24,
-      padR = 12,
-      padT = 18,
-      padB = 34;
-    const plotW = W - padL - padR,
-      plotH = H - padT - padB;
-    const slotW = plotW / lista.length;
-    const barW = Math.max(4, Math.min(20, slotW * 0.72));
-    const labelStep = lista.length > 40 ? 5 : lista.length > 20 ? 2 : 1;
-
-    const bars = lista
-      .map((item, idx) => {
-        const cx = padL + idx * slotW + slotW / 2;
-        const h = (item.scoreAtivacao / 100) * plotH;
-        const isSel = item.idade === selectedAge;
-        const fill =
-          item.scoreAtivacao >= 65
-            ? "#10b981"
-            : item.scoreAtivacao >= 40
-              ? "#c99b42"
-              : item.scoreAtivacao >= 20
-                ? "#3b82f6"
-                : "var(--border-strong)";
         return `
-        <g data-rel-age="${item.idade}" style="cursor:pointer;">
-          <rect x="${(padL + idx * slotW).toFixed(1)}" y="${padT - 4}" width="${slotW.toFixed(1)}" height="${plotH + 28}" fill="${isSel ? "var(--accent-soft)" : "transparent"}" rx="3" />
-          <rect x="${(cx - barW / 2).toFixed(1)}" y="${(padT + plotH - h).toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(3, h).toFixed(1)}" rx="2" fill="${fill}" stroke="${item.atual ? "#ffffff" : "none"}" stroke-width="${item.atual ? "1.4" : "0"}" />
-          ${idx % labelStep === 0 || isSel || item.atual ? `<text x="${cx.toFixed(1)}" y="${H - 12}" text-anchor="middle" font-size="8.5" font-weight="${isSel || item.atual ? "700" : "500"}" fill="var(--text-primary)">${item.idade}a</text>` : ""}
-        </g>`;
-      })
-      .join("");
-
-    return `
-      <svg viewBox="0 0 ${W} ${H}" style="width:100%; height:auto; display:block;" role="img" aria-label="Linha do Tempo Biográfica Afetiva">
-        <line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="var(--border-strong)" stroke-width="1" />
-        ${bars}
-      </svg>
-      <div style="display:flex; gap:14px; justify-content:center; font-size:0.76rem; margin-top:4px; flex-wrap:wrap;">
-        <span><span style="display:inline-block; width:10px; height:10px; border-radius:2px; background:#10b981; margin-right:4px;"></span>Pico Maior (≥ 65%)</span>
-        <span><span style="display:inline-block; width:10px; height:10px; border-radius:2px; background:#c99b42; margin-right:4px;"></span>Janela Favorável (40–64%)</span>
-        <span><span style="display:inline-block; width:10px; height:10px; border-radius:2px; background:#3b82f6; margin-right:4px;"></span>Moderada (20–39%)</span>
-        <span class="muted">(Clique em qualquer ano para abrir os detalhes)</span>
-      </div>`;
-  }
-
-  function renderHistoricoHTML() {
-    const d = local.indDados;
-    const hist = d?.historicoVidaInteira || [];
-    if (!hist.length)
-      return `<section class="card col-12"><p class="muted">Sem dados biográficos calculados.</p></section>`;
-
-    const idadeAtual = d.mapa?.idadeAtual ?? 25;
-    const filtrado = hist.filter((x) => {
-      if (local.bioFilter === "passado")
-        return x.idade >= 14 && x.idade <= idadeAtual;
-      if (local.bioFilter === "atual")
-        return (
-          x.idade >= Math.max(0, idadeAtual - 2) &&
-          x.idade <= Math.min(85, idadeAtual + 2)
-        );
-      if (local.bioFilter === "futuro15")
-        return (
-          x.idade >= idadeAtual && x.idade <= Math.min(85, idadeAtual + 15)
-        );
-      return true;
-    });
-
-    const alvoLista = filtrado.length ? filtrado : hist;
-    const itemSel =
-      hist.find((x) => x.idade === local.selectedAge) || alvoLista[0];
-    const picos = alvoLista
-      .filter((x) => x.scoreAtivacao >= 40)
-      .sort((a, b) => b.scoreAtivacao - a.scoreAtivacao)
-      .slice(0, 12);
-
-    return `
->>>>>>> ac36f1f2fa9684a0f2fba57338c3e870fba73466
+      <!-- SÍNTESE UNIFICADA + 3 LOTES ESSENCIAIS -->
       <section class="card col-12">
         <div class="card-header">
           <div>
@@ -255,7 +117,6 @@ window.RelacionamentosUI = (() => {
           ${(dr.sinteseNarrativa || []).map((p, idx) => `<p style="margin:${idx ? "8px 0 0" : "0"}; line-height:1.65; color:var(--text-primary);">${p}</p>`).join("")}
         </div>
 
-<<<<<<< HEAD
         <h3 class="qe-heading">Os 3 Lotes Fundamentais da Tradição para Vida Afetiva</h3>
         <div class="qe-grid-3" style="margin-bottom:16px;">
           ${(dr.tresLotes || []).map((l) => `
@@ -286,31 +147,6 @@ window.RelacionamentosUI = (() => {
             </table>
           </div>
         </details>
-=======
-        ${
-          itemSel
-            ? `
-        <div class="interp-item" style="margin-top:14px; border-left:3.5px solid var(--accent);">
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-            <strong>${itemSel.idade} anos (${itemSel.periodo}) — ${itemSel.classificacao}</strong>
-            <div>
-              <span class="pill ${itemSel.scoreAtivacao >= 65 ? "pill-ok" : ""}">Ativação: ${itemSel.scoreAtivacao}%</span>
-              ${itemSel.atual ? `<span class="pill pill-ok">ANO ATUAL</span>` : ""}
-            </div>
-          </div>
-          <div class="angles-grid" style="margin-top:10px;">
-            <div class="angle-box"><span class="kicker">Profecção do Ascendente</span><strong>Casa ${itemSel.casaProfeccao} (${itemSel.signoProfeccao})</strong><span class="muted" style="font-size:0.75rem;">Senhor do Ano: ${itemSel.senhorAno}</span></div>
-            <div class="angle-box"><span class="kicker">Profecção Lote Casamento</span><strong>Casa ${itemSel.loteCasamentoProfCasa} (${itemSel.loteCasamentoProfSigno})</strong><span class="muted" style="font-size:0.75rem;">Eros: C.${itemSel.loteErosProfCasa} (${itemSel.loteErosProfSigno})</span></div>
-            <div class="angle-box"><span class="kicker">Firdaria / Subfirdaria</span><strong>${itemSel.firdaria}</strong><span class="muted" style="font-size:0.75rem;">Foco: ${itemSel.focoPredominante.join(", ")}</span></div>
-          </div>
-          <div style="margin-top:10px;">
-            <strong>Gatilhos Ativos neste Ano:</strong>
-            ${itemSel.gatilhos.length ? itemSel.gatilhos.map((g) => `<div style="font-size:0.83rem; margin-top:3px;">• ${g}</div>`).join("") : `<p class="muted" style="font-size:0.82rem; margin-top:4px;">Sem ativações fortes de relacionamento neste ano.</p>`}
-          </div>
-        </div>`
-            : ""
-        }
->>>>>>> ac36f1f2fa9684a0f2fba57338c3e870fba73466
       </section>
 
       <!-- TÉCNICA 1: PROFECÇÃO ANUAL E MENSAL DOS LOTES (ABŪ MAʿSHAR) -->
@@ -405,8 +241,8 @@ window.RelacionamentosUI = (() => {
         <div class="interp-item" style="margin-bottom:14px;">
           <strong>Diagnóstico de Valens para o Ano Atual (${t2.atual.idade} anos · ${t2.atual.periodo})</strong>
           ${[...(t2.atual.encontrosSignificadores || []), ...(t2.atual.transferencias || [])].length
-        ? [...(t2.atual.encontrosSignificadores || []), ...(t2.atual.transferencias || [])].map((x) => `<p style="margin-top:4px; color:var(--text-primary);">★ ${x}</p>`).join("")
-        : `<p class="muted" style="margin-top:4px;">Sem encontro direto entre Casa 7, Vênus e Lote do Casamento profectados neste ano — confira abaixo os próximos anos críticos do ciclo de 12 anos.</p>`}
+                ? [...(t2.atual.encontrosSignificadores || []), ...(t2.atual.transferencias || [])].map((x) => `<p style="margin-top:4px; color:var(--text-primary);">★ ${x}</p>`).join("")
+                : `<p class="muted" style="margin-top:4px;">Sem encontro direto entre Casa 7, Vênus e Lote do Casamento profectados neste ano — confira abaixo os próximos anos críticos do ciclo de 12 anos.</p>`}
         </div>
 
         <h3 class="qe-heading">Ciclo de 12 Anos — Anos Críticos de Valens</h3>
@@ -414,10 +250,9 @@ window.RelacionamentosUI = (() => {
           <table class="data-table">
             <thead><tr><th>Idade / Ano</th><th>Status</th><th>Casa 7 Prof.</th><th>Vênus / Casam.</th><th>Encontros &amp; Transferências</th></tr></thead>
             <tbody>
-<<<<<<< HEAD
               ${(t2.ciclo12Anos || []).map((y) => {
-          const notas = [...(y.encontrosSignificadores || []), ...(y.transferencias || [])];
-          return `
+                    const notas = [...(y.encontrosSignificadores || []), ...(y.transferencias || [])];
+                    return `
                 <tr style="${y.atual ? "background:var(--accent-soft); font-weight:700;" : ""}">
                   <td style="white-space:nowrap;"><strong>${y.idade}a</strong> (${y.periodo})</td>
                   <td><span class="pill ${y.score >= 60 ? "pill-ok" : ""}">${y.classe}</span></td>
@@ -425,25 +260,7 @@ window.RelacionamentosUI = (() => {
                   <td style="font-size:0.78rem;">${y.profVenus} / ${y.profCasamento}</td>
                   <td style="font-size:0.78rem;">${notas.length ? notas.slice(0, 2).join(" · ") : "Fluxo regular"}</td>
                 </tr>`;
-        }).join("")}
-=======
-              ${
-                picos.length
-                  ? picos
-                      .map(
-                        (p) => `
-                <tr data-rel-age="${p.idade}" style="cursor:pointer; ${p.idade === itemSel?.idade ? "background:var(--accent-soft); font-weight:700;" : ""}">
-                  <td><strong>${p.idade} anos</strong> (${p.periodo})</td>
-                  <td><span class="pill ${p.scoreAtivacao >= 65 ? "pill-ok" : ""}">${p.scoreAtivacao}%</span></td>
-                  <td style="font-size:0.78rem;">${p.focoPredominante.join(", ")}</td>
-                  <td style="font-size:0.78rem;">C.${p.casaProfeccao} (${p.senhorAno}) · ${p.firdaria}</td>
-                  <td style="font-size:0.78rem;">${p.gatilhos.slice(0, 2).join(" · ")}</td>
-                </tr>`,
-                      )
-                      .join("")
-                  : `<tr><td colspan="5" class="muted">Nenhum pico acima de 40% neste recorte.</td></tr>`
-              }
->>>>>>> ac36f1f2fa9684a0f2fba57338c3e870fba73466
+                }).join("")}
             </tbody>
           </table>
         </div>
@@ -528,8 +345,8 @@ window.RelacionamentosUI = (() => {
             <p style="margin-top:5px;">${t4.l3Ativo?.inicioBR} a ${t4.l3Ativo?.fimBR}</p>
             <p style="margin-top:5px;"><strong>Próximos Picos / Viradas (L2):</strong></p>
             ${(t4.proximosPicos || []).length
-        ? t4.proximosPicos.slice(0, 3).map((pk) => `<div style="font-size:0.76rem; margin-top:3px;">• <strong>${pk.signo}</strong> (${pk.inicioBR}–${pk.fimBR}): ${pk.marcos.slice(0, 2).join(", ")}</div>`).join("")
-        : `<p class="muted" style="font-size:0.76rem;">Sem picos adicionais neste capítulo L1.</p>`}
+                ? t4.proximosPicos.slice(0, 3).map((pk) => `<div style="font-size:0.76rem; margin-top:3px;">• <strong>${pk.signo}</strong> (${pk.inicioBR}–${pk.fimBR}): ${pk.marcos.slice(0, 2).join(", ")}</div>`).join("")
+                : `<p class="muted" style="font-size:0.76rem;">Sem picos adicionais neste capítulo L1.</p>`}
           </div>
         </div>
 
@@ -608,8 +425,8 @@ window.RelacionamentosUI = (() => {
           <div class="qe-card" style="background:var(--bg-elevated);">
             <h4>1. Planetas da RS em ${t5.signoProfectadoCasamento} / ${t5.signoProfectadoEros}</h4>
             ${(t5.check1PlanetasNoSigno || []).length
-        ? t5.check1PlanetasNoSigno.map((x) => `<p style="margin-top:5px; color:var(--text-primary);">★ ${x}</p>`).join("")
-        : `<p class="muted" style="margin-top:5px;">Nenhum planeta da RS ocupa diretamente os signos profectados de Casamento (${t5.signoProfectadoCasamento}) ou Eros (${t5.signoProfectadoEros}).</p>`}
+                ? t5.check1PlanetasNoSigno.map((x) => `<p style="margin-top:5px; color:var(--text-primary);">★ ${x}</p>`).join("")
+                : `<p class="muted" style="margin-top:5px;">Nenhum planeta da RS ocupa diretamente os signos profectados de Casamento (${t5.signoProfectadoCasamento}) ou Eros (${t5.signoProfectadoEros}).</p>`}
           </div>
           <div class="qe-card" style="background:var(--bg-elevated);">
             <h4>2. Estado de ${t5.regenteProfectadoCasamento} na RS</h4>
@@ -618,8 +435,8 @@ window.RelacionamentosUI = (() => {
           <div class="qe-card" style="background:var(--bg-elevated);">
             <h4>3. Sobreposição dos Lotes da RS</h4>
             ${(t5.check3LotesDaRS || []).length
-        ? t5.check3LotesDaRS.map((sl) => `<p style="margin-top:5px; color:var(--text-primary);"><strong>${sl.nome}:</strong> ${sl.posicao} — ${sl.nota}</p>`).join("")
-        : `<p class="muted" style="margin-top:5px;">Sem sobreposição direta de lotes da RS.</p>`}
+                ? t5.check3LotesDaRS.map((sl) => `<p style="margin-top:5px; color:var(--text-primary);"><strong>${sl.nome}:</strong> ${sl.posicao} — ${sl.nota}</p>`).join("")
+                : `<p class="muted" style="margin-top:5px;">Sem sobreposição direta de lotes da RS.</p>`}
           </div>
         </div>
 
@@ -628,40 +445,39 @@ window.RelacionamentosUI = (() => {
           <p style="margin-top:4px; color:var(--text-primary);">${t5.veredito}</p>
         </div>
       </section>`;
-  }
-<<<<<<< HEAD
-
-  /* ==========================================================================
-     MODO COMPARATIVO (2 MAPAS): AS 5 TÉCNICAS COMPLETAS LADO A LADO (A × B)
-     ========================================================================== */
-  function renderRomanceComparativeFullHTML(sin) {
-    const comp = sin?.direcoesRomanceComparativo;
-    const drA = sin?.direcoesRomanceA;
-    const drB = sin?.direcoesRomanceB;
-    if (!comp || !drA || !drB) {
-      return `<section class="card col-12"><p class="muted">Clique em <strong>Comparar Direções no Tempo</strong> acima para gerar o dossiê comparativo completo das 5 técnicas.</p></section>`;
     }
 
-    const nA = drA.mapa.nome;
-    const nB = drB.mapa.nome;
-    const t1A = drA.tecnica1_profeccaoLotes, t1B = drB.tecnica1_profeccaoLotes;
-    const t2A = drA.tecnica2_valensCasa7, t2B = drB.tecnica2_valensCasa7;
-    const t3A = drA.tecnica3_tasyirLotes, t3B = drB.tecnica3_tasyirLotes;
-    const t4A = drA.tecnica4_liberacaoEros, t4B = drB.tecnica4_liberacaoEros;
-    const t5A = drA.tecnica5_revolucaoSolarLotes, t5B = drB.tecnica5_revolucaoSolarLotes;
+    /* ==========================================================================
+       MODO COMPARATIVO (2 MAPAS): AS 5 TÉCNICAS COMPLETAS LADO A LADO (A × B)
+       ========================================================================== */
+    function renderRomanceComparativeFullHTML(sin) {
+        const comp = sin?.direcoesRomanceComparativo;
+        const drA = sin?.direcoesRomanceA;
+        const drB = sin?.direcoesRomanceB;
+        if (!comp || !drA || !drB) {
+            return `<section class="card col-12"><p class="muted">Clique em <strong>Comparar Direções no Tempo</strong> acima para gerar o dossiê comparativo completo das 5 técnicas.</p></section>`;
+        }
 
-    // Unifica contatos de Tasyīr de A e B em ordem cronológica por ano civil
-    const tasyirBilateral = [
-      ...(t3A.contatos || []).map((c) => ({ ...c, mapaNome: nA, badgeMapa: "Mapa A" })),
-      ...(t3B.contatos || []).map((c) => ({ ...c, mapaNome: nB, badgeMapa: "Mapa B" }))
-    ].sort((x, y) => (x.anoAprox - y.anoAprox) || (x.idade - y.idade));
+        const nA = drA.mapa.nome;
+        const nB = drB.mapa.nome;
+        const t1A = drA.tecnica1_profeccaoLotes, t1B = drB.tecnica1_profeccaoLotes;
+        const t2A = drA.tecnica2_valensCasa7, t2B = drB.tecnica2_valensCasa7;
+        const t3A = drA.tecnica3_tasyirLotes, t3B = drB.tecnica3_tasyirLotes;
+        const t4A = drA.tecnica4_liberacaoEros, t4B = drB.tecnica4_liberacaoEros;
+        const t5A = drA.tecnica5_revolucaoSolarLotes, t5B = drB.tecnica5_revolucaoSolarLotes;
 
-    // Alinha ciclo de 12 anos de Valens por ano civil (ano inicial do período)
-    const valensMapA = new Map((t2A.ciclo12Anos || []).map((y) => [Number(String(y.periodo).slice(0, 4)), y]));
-    const valensMapB = new Map((t2B.ciclo12Anos || []).map((y) => [Number(String(y.periodo).slice(0, 4)), y]));
-    const anosValens = [...new Set([...valensMapA.keys(), ...valensMapB.keys()])].sort((a, b) => a - b);
+        // Unifica contatos de Tasyīr de A e B em ordem cronológica por ano civil
+        const tasyirBilateral = [
+            ...(t3A.contatos || []).map((c) => ({ ...c, mapaNome: nA, badgeMapa: "Mapa A" })),
+            ...(t3B.contatos || []).map((c) => ({ ...c, mapaNome: nB, badgeMapa: "Mapa B" }))
+        ].sort((x, y) => (x.anoAprox - y.anoAprox) || (x.idade - y.idade));
 
-    return `
+        // Alinha ciclo de 12 anos de Valens por ano civil (ano inicial do período)
+        const valensMapA = new Map((t2A.ciclo12Anos || []).map((y) => [Number(String(y.periodo).slice(0, 4)), y]));
+        const valensMapB = new Map((t2B.ciclo12Anos || []).map((y) => [Number(String(y.periodo).slice(0, 4)), y]));
+        const anosValens = [...new Set([...valensMapA.keys(), ...valensMapB.keys()])].sort((a, b) => a - b);
+
+        return `
       <!-- 0. SÍNTESE COMPARATIVA UNIFICADA DAS 5 TÉCNICAS (A × B) -->
       <section class="card col-12">
         <div class="card-header">
@@ -691,22 +507,22 @@ window.RelacionamentosUI = (() => {
             </thead>
             <tbody>
               ${(drA.tresLotes || []).map((lA, idx) => {
-      const lB = drB.tresLotes?.[idx];
-      const mesmoSigno = lB && lA.signo === lB.signo;
-      const mesmoDisp = lB && lA.dispositor === lB.dispositor;
-      const sintonia = mesmoSigno
-        ? `★ Mesmo signo (${lA.signo}) e mesmo dispositor (${lA.dispositor})!`
-        : mesmoDisp
-          ? `★ Mesmo planeta dispositor (${lA.dispositor}) regendo ambos os lotes.`
-          : `Dispositores distintos (${lA.dispositor} × ${lB?.dispositor || "—"}); observe ativações mútuas nos ciclos abaixo.`;
-      return `
+                  const lB = drB.tresLotes?.[idx];
+                  const mesmoSigno = lB && lA.signo === lB.signo;
+                  const mesmoDisp = lB && lA.dispositor === lB.dispositor;
+                  const sintonia = mesmoSigno
+                      ? `★ Mesmo signo (${lA.signo}) e mesmo dispositor (${lA.dispositor})!`
+                      : mesmoDisp
+                          ? `★ Mesmo planeta dispositor (${lA.dispositor}) regendo ambos os lotes.`
+                          : `Dispositores distintos (${lA.dispositor} × ${lB?.dispositor || "—"}); observe ativações mútuas nos ciclos abaixo.`;
+                  return `
                 <tr style="${mesmoSigno ? "background:var(--accent-soft);" : ""}">
                   <td><strong>${lA.nome}</strong><div class="muted" style="font-size:0.74rem;">${lA.papel}</div></td>
                   <td><strong>${lA.formatado}</strong> (C.${lA.casa})<div class="muted" style="font-size:0.75rem;">Disp.: ${lA.dispositor} (C.${lA.dispositorCasa})</div></td>
                   <td>${lB ? `<strong>${lB.formatado}</strong> (C.${lB.casa})<div class="muted" style="font-size:0.75rem;">Disp.: ${lB.dispositor} (C.${lB.dispositorCasa})</div>` : "—"}</td>
                   <td style="font-size:0.79rem;">${sintonia}</td>
                 </tr>`;
-    }).join("")}
+              }).join("")}
             </tbody>
           </table>
         </div>
@@ -748,8 +564,8 @@ window.RelacionamentosUI = (() => {
         <div class="interp-item" style="margin-bottom:14px; border-left-color:${(comp.alinhamentosProf || []).length ? "var(--success)" : "var(--accent)"};">
           <strong>Alinhamentos Diretos nas Profecções dos Lotes (Ano Atual)</strong>
           ${(comp.alinhamentosProf || []).length
-        ? comp.alinhamentosProf.map((x) => `<p style="margin-top:4px; color:var(--text-primary);">★ ${x}</p>`).join("")
-        : `<p class="muted" style="margin-top:4px;">Neste ano civil, os lotes profectados percorrem signos distintos em cada mapa — observe a seguir a ativação individual de cada um e o horizonte bilateral de 6 anos.</p>`}
+                ? comp.alinhamentosProf.map((x) => `<p style="margin-top:4px; color:var(--text-primary);">★ ${x}</p>`).join("")
+                : `<p class="muted" style="margin-top:4px;">Neste ano civil, os lotes profectados percorrem signos distintos em cada mapa — observe a seguir a ativação individual de cada um e o horizonte bilateral de 6 anos.</p>`}
         </div>
 
         <div class="qe-grid-2" style="margin-bottom:16px;">
@@ -856,8 +672,8 @@ window.RelacionamentosUI = (() => {
 
         <div class="qe-grid-2" style="margin-bottom:16px;">
           ${[[nA, t2A.atual], [nB, t2B.atual]].map(([nome, v]) => {
-          const lista = [...(v.encontrosSignificadores || []), ...(v.transferencias || [])];
-          return `
+              const lista = [...(v.encontrosSignificadores || []), ...(v.transferencias || [])];
+              return `
             <div class="qe-card" style="background:var(--bg-elevated); border-left:3.5px solid ${v.score >= 60 ? "var(--success)" : v.score >= 30 ? "var(--accent)" : "var(--border-strong)"};">
               <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
                 <strong>${nome} (${v.idade}a · ${v.periodo})</strong>
@@ -873,7 +689,7 @@ window.RelacionamentosUI = (() => {
                 ${lista.length ? lista.map((x) => `<p style="margin-top:4px; color:var(--text-primary);">★ ${x}</p>`).join("") : `<p class="muted" style="margin-top:4px;">Sem encontro direto entre Casa 7, Vênus e Lote do Casamento neste ano.</p>`}
               </div>
             </div>`;
-        }).join("")}
+          }).join("")}
         </div>
 
         <h3 class="qe-heading">Ciclo Comparativo de 12 Anos — Anos Críticos de Valens (A × B)</h3>
@@ -889,13 +705,13 @@ window.RelacionamentosUI = (() => {
             </thead>
             <tbody>
               ${anosValens.map((ano) => {
-          const vA = valensMapA.get(ano);
-          const vB = valensMapB.get(ano);
-          const ambosFortes = (vA?.score || 0) >= 35 && (vB?.score || 0) >= 35;
-          const atual = vA?.atual || vB?.atual;
-          const nA_txt = vA ? [...(vA.encontrosSignificadores || []), ...(vA.transferencias || [])][0] : null;
-          const nB_txt = vB ? [...(vB.encontrosSignificadores || []), ...(vB.transferencias || [])][0] : null;
-          return `
+                  const vA = valensMapA.get(ano);
+                  const vB = valensMapB.get(ano);
+                  const ambosFortes = (vA?.score || 0) >= 35 && (vB?.score || 0) >= 35;
+                  const atual = vA?.atual || vB?.atual;
+                  const nA_txt = vA ? [...(vA.encontrosSignificadores || []), ...(vA.transferencias || [])][0] : null;
+                  const nB_txt = vB ? [...(vB.encontrosSignificadores || []), ...(vB.transferencias || [])][0] : null;
+                  return `
                 <tr style="${atual ? "background:var(--accent-soft); font-weight:700;" : ambosFortes ? "background:rgba(79,184,134,0.10);" : ""}">
                   <td style="white-space:nowrap;"><strong>${ano}–${ano + 1}</strong>${atual ? " ★" : ""}</td>
                   <td style="font-size:0.79rem;">${vA ? `<strong>${vA.idade}a</strong> · <span class="pill ${vA.score >= 60 ? "pill-ok" : ""}">${vA.classe}</span><div class="muted" style="font-size:0.74rem; margin-top:2px;">C7: ${vA.profCasa7} · Cas.: ${vA.profCasamento}</div>` : "—"}</td>
@@ -907,7 +723,7 @@ window.RelacionamentosUI = (() => {
                     ${!nA_txt && !nB_txt ? `<span class="muted">Fluxo regular</span>` : ""}
                   </td>
                 </tr>`;
-        }).join("")}
+              }).join("")}
             </tbody>
           </table>
         </div>
@@ -929,8 +745,8 @@ window.RelacionamentosUI = (() => {
         <div class="interp-item" style="margin-bottom:14px; border-left-color:${(comp.alinhamentosTasyir || []).length ? "var(--success)" : "var(--accent)"};">
           <strong>Convergência nos Termos Egípcios (Divisores Afetivos Atuais)</strong>
           ${(comp.alinhamentosTasyir || []).length
-        ? comp.alinhamentosTasyir.map((x) => `<p style="margin-top:4px; color:var(--text-primary);">★ ${x}</p>`).join("")
-        : `<p class="muted" style="margin-top:4px;">Os Lotes dirigidos percorrem Termos Egípcios de planetas distintos no momento — compare abaixo a qualidade do termo de cada um e as próximas mudanças de fase.</p>`}
+                ? comp.alinhamentosTasyir.map((x) => `<p style="margin-top:4px; color:var(--text-primary);">★ ${x}</p>`).join("")
+                : `<p class="muted" style="margin-top:4px;">Os Lotes dirigidos percorrem Termos Egípcios de planetas distintos no momento — compare abaixo a qualidade do termo de cada um e as próximas mudanças de fase.</p>`}
         </div>
 
         <div class="qe-grid-2" style="margin-bottom:16px;">
@@ -1087,8 +903,8 @@ window.RelacionamentosUI = (() => {
               <div style="padding-top:6px; border-top:1px dashed var(--border);">
                 <strong style="font-size:0.81rem;">1. Planetas da RS em ${t5.signoProfectadoCasamento} / ${t5.signoProfectadoEros}:</strong>
                 ${(t5.check1PlanetasNoSigno || []).length
-            ? t5.check1PlanetasNoSigno.map((x) => `<p style="margin-top:4px; color:var(--text-primary);">★ ${x}</p>`).join("")
-            : `<p class="muted" style="margin-top:4px;">Sem planeta da RS ocupando diretamente ${t5.signoProfectadoCasamento} ou ${t5.signoProfectadoEros}.</p>`}
+                    ? t5.check1PlanetasNoSigno.map((x) => `<p style="margin-top:4px; color:var(--text-primary);">★ ${x}</p>`).join("")
+                    : `<p class="muted" style="margin-top:4px;">Sem planeta da RS ocupando diretamente ${t5.signoProfectadoCasamento} ou ${t5.signoProfectadoEros}.</p>`}
               </div>
               <div style="margin-top:8px; padding-top:6px; border-top:1px dashed var(--border);">
                 <strong style="font-size:0.81rem;">2. Estado de ${t5.regenteProfectadoCasamento} na RS:</strong>
@@ -1097,8 +913,8 @@ window.RelacionamentosUI = (() => {
               <div style="margin-top:8px; padding-top:6px; border-top:1px dashed var(--border);">
                 <strong style="font-size:0.81rem;">3. Sobreposição dos Lotes da RS:</strong>
                 ${(t5.check3LotesDaRS || []).length
-            ? t5.check3LotesDaRS.map((sl) => `<p style="margin-top:4px; color:var(--text-primary);"><strong>${sl.nome}:</strong> ${sl.posicao} — ${sl.nota}</p>`).join("")
-            : `<p class="muted" style="margin-top:4px;">Sem sobreposição direta de lotes na RS.</p>`}
+                    ? t5.check3LotesDaRS.map((sl) => `<p style="margin-top:4px; color:var(--text-primary);"><strong>${sl.nome}:</strong> ${sl.posicao} — ${sl.nota}</p>`).join("")
+                    : `<p class="muted" style="margin-top:4px;">Sem sobreposição direta de lotes na RS.</p>`}
               </div>
               <div class="interp-item" style="margin-top:10px; background:var(--bg-card);">
                 <strong>Veredito para ${nome}</strong>
@@ -1107,16 +923,16 @@ window.RelacionamentosUI = (() => {
             </div>`).join("")}
         </div>
       </section>`;
-  }
+    }
 
-  /* ==========================================================================
-     SUB-ABA 1: DIREÇÕES NO TEMPO PARA ROMANCE (1 MAPA OU COMPARAR 2 MAPAS)
-     ========================================================================== */
-  function renderDirecoesRomanceHTML() {
-    const outros = local.mapas.filter((m) => m.id !== local.mapaId);
-    const drInd = local.indDados?.direcoesRomance;
+    /* ==========================================================================
+       SUB-ABA 1: DIREÇÕES NO TEMPO PARA ROMANCE (1 MAPA OU COMPARAR 2 MAPAS)
+       ========================================================================== */
+    function renderDirecoesRomanceHTML() {
+        const outros = local.mapas.filter((m) => m.id !== local.mapaId);
+        const drInd = local.indDados?.direcoesRomance;
 
-    const selectorHeader = `
+        const selectorHeader = `
       <section class="card col-12">
         <div class="card-header" style="margin-bottom:10px;">
           <div>
@@ -1133,15 +949,15 @@ window.RelacionamentosUI = (() => {
         </div>
       </section>`;
 
-    if (local.romanceScope === "individual") {
-      return `${selectorHeader}${renderRomanceFiveTechniquesHTML(drInd)}`;
-    }
+        if (local.romanceScope === "individual") {
+            return `${selectorHeader}${renderRomanceFiveTechniquesHTML(drInd)}`;
+        }
 
-    if (!outros.length) {
-      return `${selectorHeader}<section class="card col-12"><p class="muted">Cadastre pelo menos mais um mapa natal para comparar as Direções no Tempo para Romance entre duas pessoas.</p></section>`;
-    }
+        if (!outros.length) {
+            return `${selectorHeader}<section class="card col-12"><p class="muted">Cadastre pelo menos mais um mapa natal para comparar as Direções no Tempo para Romance entre duas pessoas.</p></section>`;
+        }
 
-    const pickerCard = `
+        const pickerCard = `
       <section class="card col-12">
         <div class="form-grid" style="align-items:end; grid-template-columns:repeat(3, minmax(0,1fr));">
           <div class="field">
@@ -1160,37 +976,23 @@ window.RelacionamentosUI = (() => {
         </div>
       </section>`;
 
-    return `${selectorHeader}${pickerCard}${renderRomanceComparativeFullHTML(local.sinDados)}`;
-  }
+        return `${selectorHeader}${pickerCard}${renderRomanceComparativeFullHTML(local.sinDados)}`;
+    }
 
-  /* ==========================================================================
-     SUB-ABA 2: RADAR DE ENCONTROS & PROMESSA NATAL
-     ========================================================================== */
-  function renderRadarIndividualHTML() {
-    const d = local.indDados;
-    if (!d) return `<section class="card col-12"><p class="muted">Sem dados individuais calculados.</p></section>`;
-    const pn = d.promessaNatal;
-    const c7 = pn.casa7;
-    const ct = d.camadasTempo;
-    const mesSel = d.radar12Meses[local.selectedMonthIdx] || d.radar12Meses[0];
-    const topGatilhos = (mesSel?.gatilhos || []).slice(0, 3);
-    const extraGatilhos = (mesSel?.gatilhos || []).slice(3);
+    /* ==========================================================================
+       SUB-ABA 2: RADAR DE ENCONTROS & PROMESSA NATAL
+       ========================================================================== */
+    function renderRadarIndividualHTML() {
+        const d = local.indDados;
+        if (!d) return `<section class="card col-12"><p class="muted">Sem dados individuais calculados.</p></section>`;
+        const pn = d.promessaNatal;
+        const c7 = pn.casa7;
+        const ct = d.camadasTempo;
+        const mesSel = d.radar12Meses[local.selectedMonthIdx] || d.radar12Meses[0];
+        const topGatilhos = (mesSel?.gatilhos || []).slice(0, 3);
+        const extraGatilhos = (mesSel?.gatilhos || []).slice(3);
 
-=======
-
-  function renderRadarIndividualHTML() {
-    const d = local.indDados;
-    if (!d)
-      return `<section class="card col-12"><p class="muted">Sem dados individuais calculados.</p></section>`;
-    const pn = d.promessaNatal;
-    const c7 = pn.casa7;
-    const ct = d.camadasTempo;
-    const mesSel = d.radar12Meses[local.selectedMonthIdx] || d.radar12Meses[0];
-    const topGatilhos = (mesSel?.gatilhos || []).slice(0, 3);
-    const extraGatilhos = (mesSel?.gatilhos || []).slice(3);
-
->>>>>>> ac36f1f2fa9684a0f2fba57338c3e870fba73466
-    return `
+        return `
       <section class="card col-12">
         <div class="card-header">
           <div>
@@ -1230,18 +1032,14 @@ window.RelacionamentosUI = (() => {
           <table class="data-table">
             <thead><tr><th>Lote</th><th>Posição &amp; Casa</th><th>Dispositor (Regra de Ouro)</th><th>Fórmula</th><th>Significado</th></tr></thead>
             <tbody>
-              ${pn.lotes
-                .map(
-                  (l) => `
+              ${pn.lotes.map((l) => `
                 <tr>
                   <td><strong>${l.nome}</strong></td>
                   <td style="white-space:nowrap;">${l.formatado} (C.${l.house})</td>
                   <td><strong>${l.dispositor}</strong> (C.${l.dispositorCasa})<div class="muted" style="font-size:0.72rem;">${l.dispositorDignidade}</div></td>
                   <td style="font-size:0.76rem;">${l.formula}</td>
                   <td style="font-size:0.8rem;">${l.foco}</td>
-                </tr>`,
-                )
-                .join("")}
+                </tr>`).join("")}
             </tbody>
           </table>
         </div>
@@ -1254,30 +1052,8 @@ window.RelacionamentosUI = (() => {
           </div>
           <div class="qe-card" style="background:var(--bg-elevated);">
             <h4>Antiscia, Contra-Antiscia &amp; Estrelas Fixas</h4>
-<<<<<<< HEAD
             ${pn.tecnicasOcultas.antiscia.length ? pn.tecnicasOcultas.antiscia.slice(0, 3).map((a) => `<p style="font-size:0.81rem; margin-top:3px;">• ${a.texto}</p>`).join("") : `<p class="muted" style="font-size:0.81rem;">Sem contatos partil de Antiscia aos pontos afetivos.</p>`}
             ${pn.tecnicasOcultas.estrelasFixas.length ? pn.tecnicasOcultas.estrelasFixas.slice(0, 3).map((s) => `<p style="font-size:0.81rem; margin-top:4px;">★ <strong>${s.estrela}</strong> ☌ ${s.ponto} (${s.orb}°): ${s.natureza}</p>`).join("") : ""}
-=======
-            ${
-              pn.tecnicasOcultas.antiscia.length
-                ? pn.tecnicasOcultas.antiscia
-                    .slice(0, 3)
-                    .map((a) => `<p style="font-size:0.8rem;">• ${a.texto}</p>`)
-                    .join("")
-                : `<p class="muted" style="font-size:0.8rem;">Sem contatos partil de Antiscia aos pontos afetivos.</p>`
-            }
-            ${
-              pn.tecnicasOcultas.estrelasFixas.length
-                ? pn.tecnicasOcultas.estrelasFixas
-                    .slice(0, 3)
-                    .map(
-                      (s) =>
-                        `<p style="font-size:0.8rem; margin-top:3px;">★ <strong>${s.estrela}</strong> ☌ ${s.ponto} (${s.orb}°): ${s.natureza}</p>`,
-                    )
-                    .join("")
-                : ""
-            }
->>>>>>> ac36f1f2fa9684a0f2fba57338c3e870fba73466
           </div>
         </div>
       </section>
@@ -1293,31 +1069,14 @@ window.RelacionamentosUI = (() => {
 
         <div class="guide-note module-intro-box">
           <p><strong>Firdaria:</strong> ${ct.firdaria.nota}</p>
-          ${
-            ct.direcoesAfetivas.length
-              ? `<p style="margin-top:5px;"><strong>Direções Primárias (Naibod · próximos anos):</strong> ${ct.direcoesAfetivas
-                  .slice(0, 4)
-                  .map(
-                    (dr) =>
-                      `${dr.significador} → ${dr.promissor} (${dr.sentido}, ~${dr.anoAprox} / ${dr.idade}a)`,
-                  )
-                  .join(" · ")}</p>`
-              : ""
-          }
+          ${ct.direcoesAfetivas.length ? `<p style="margin-top:5px;"><strong>Direções Primárias (Naibod · próximos anos):</strong> ${ct.direcoesAfetivas.slice(0, 4).map((dr) => `${dr.significador} → ${dr.promissor} (${dr.sentido}, ~${dr.anoAprox} / ${dr.idade}a)`).join(" · ")}</p>` : ""}
           ${ct.revolucaoSolarNota.length ? `<p style="margin-top:5px;"><strong>Revolução Solar:</strong> ${ct.revolucaoSolarNota.join(" ")}</p>` : ""}
         </div>
 
         ${buildRadarSVG(d.radar12Meses, local.selectedMonthIdx)}
 
-<<<<<<< HEAD
         ${mesSel ? `
         <div class="guide-note" style="margin-top:14px; padding:14px; background:var(--bg-elevated); border-radius:10px; color:var(--text-primary); border-left-color:${mesSel.indiceGeral >= 65 ? "var(--success)" : mesSel.indiceGeral >= 40 ? "var(--accent)" : "var(--border-strong)"};">
-=======
-        ${
-          mesSel
-            ? `
-        <div class="guide-note" style="margin-top:14px; padding:12px; color:var(--text-primary); border-left-color:${mesSel.indiceGeral >= 65 ? "var(--success)" : mesSel.indiceGeral >= 40 ? "var(--accent)" : "var(--border-strong)"};">
->>>>>>> ac36f1f2fa9684a0f2fba57338c3e870fba73466
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
             <strong>${mesSel.rotuloCompleto} · Profecção Mensal Casa ${mesSel.profMensalCasa} (Reg. ${mesSel.regMensal}${mesSel.periodoMensalBR ? ` · ${mesSel.periodoMensalBR}` : ""})</strong>
             <div>
@@ -1328,7 +1087,6 @@ window.RelacionamentosUI = (() => {
           ${mesSel.tagJanela ? `<p style="font-size:0.83rem; margin:0 0 6px;">${mesSel.tagJanela}</p>` : ""}
           ${mesSel.motivosProf.length ? `<div style="font-size:0.8rem; color:var(--accent-strong); margin-bottom:6px;">★ ${mesSel.motivosProf.join(" · ")}</div>` : ""}
           <div style="margin-top:6px;">
-<<<<<<< HEAD
             ${topGatilhos.length ? topGatilhos.map((g) => `
               <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:0.81rem; margin-top:4px; padding-top:4px; border-top:1px dashed var(--border);">
                 <span><strong>${g.dataBR}</strong> — ${g.transito}${g.isSenhorAno ? " (Senhor do Ano)" : ""} <strong>${g.aspecto}</strong> ${g.alvo}</span>
@@ -1339,106 +1097,50 @@ window.RelacionamentosUI = (() => {
                 <summary style="cursor:pointer; font-size:0.78rem; color:var(--accent-strong); font-weight:600;">+ Ver mais ${extraGatilhos.length} ${extraGatilhos.length === 1 ? "data exata" : "datas exatas"}</summary>
                 ${extraGatilhos.map((g) => `
                   <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:0.8rem; margin-top:4px; padding-top:4px; border-top:1px dashed var(--border);">
-=======
-            ${
-              topGatilhos.length
-                ? topGatilhos
-                    .map(
-                      (g) => `
-              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:0.8rem; margin-top:4px; padding-top:4px; border-top:1px dashed var(--border);">
-                <span><strong>${g.dataBR}</strong> — ${g.transito}${g.isSenhorAno ? " (Senhor do Ano)" : ""} <strong>${g.aspecto}</strong> ${g.alvo}</span>
-                <span class="pill ${g.cat === "casamento" ? "pill-ok" : ""}">${g.orb}°</span>
-              </div>`,
-                    )
-                    .join("")
-                : `<p class="muted" style="margin-top:4px; font-size:0.8rem;">Sem cruzamentos exatos (≤ 1°) neste mês.</p>`
-            }
-            ${
-              extraGatilhos.length
-                ? `
-              <details style="margin-top:6px;">
-                <summary style="cursor:pointer; font-size:0.77rem; color:var(--accent-strong); font-weight:600;">+ Ver mais ${extraGatilhos.length} ${extraGatilhos.length === 1 ? "data exata" : "datas exatas"}</summary>
-                ${extraGatilhos
-                  .map(
-                    (g) => `
-                  <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:0.79rem; margin-top:4px; padding-top:4px; border-top:1px dashed var(--border);">
->>>>>>> ac36f1f2fa9684a0f2fba57338c3e870fba73466
                     <span><strong>${g.dataBR}</strong> — ${g.transito}${g.isSenhorAno ? " (Senhor do Ano)" : ""} <strong>${g.aspecto}</strong> ${g.alvo}</span>
                     <span class="pill ${g.cat === "casamento" ? "pill-ok" : ""}">${g.orb}°</span>
-                  </div>`,
-                  )
-                  .join("")}
-              </details>`
-                : ""
-            }
+                  </div>`).join("")}
+              </details>` : ""}
           </div>
-        </div>`
-            : ""
-        }
+        </div>` : ""}
 
         <h3 class="qe-heading" style="margin-top:16px;">Panorama Compacto dos 12 Meses</h3>
-<<<<<<< HEAD
         <div class="qe-grid-3">
           ${d.radar12Meses.map((m, i) => {
-      const topD = (m.gatilhos || []).slice(0, 3);
-      const extD = (m.gatilhos || []).slice(3);
-      return `
+            const topD = (m.gatilhos || []).slice(0, 3);
+            const extD = (m.gatilhos || []).slice(3);
+            return `
               <div class="guide-note" data-rel-month="${i}" style="margin:0; padding:12px; cursor:pointer; background:var(--bg-elevated); border-radius:10px; color:var(--text-primary); border-left-color:${m.indiceGeral >= 65 ? "var(--success)" : m.indiceGeral >= 40 ? "var(--accent)" : "var(--border-strong)"}; ${i === local.selectedMonthIdx ? "outline:1.5px solid var(--accent);" : ""}">
-=======
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:10px;">
-          ${d.radar12Meses
-            .map((m, i) => {
-              const topD = (m.gatilhos || []).slice(0, 3);
-              const extD = (m.gatilhos || []).slice(3);
-              return `
-              <div class="guide-note" data-rel-month="${i}" style="margin:0; padding:10px 12px; cursor:pointer; color:var(--text-primary); border-left-color:${m.indiceGeral >= 65 ? "var(--success)" : m.indiceGeral >= 40 ? "var(--accent)" : "var(--border-strong)"}; ${i === local.selectedMonthIdx ? "background:var(--accent-soft);" : ""}">
->>>>>>> ac36f1f2fa9684a0f2fba57338c3e870fba73466
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
                   <strong>${m.rotuloCompleto}</strong>
                   <span class="pill ${m.indiceGeral >= 65 ? "pill-ok" : ""}">${m.indiceGeral}%</span>
                 </div>
                 <div class="muted" style="font-size:0.75rem; margin-bottom:4px;">C.${m.profMensalCasa} (${m.regMensal}${m.periodoMensalBR ? ` · ${m.periodoMensalBR}` : ""}) · Eros ${m.scoreEros}% · Casam. ${m.scoreCasamento}%</div>
                 ${topD.length ? topD.map((g) => `<div style="font-size:0.78rem; margin-top:3px; padding-top:3px; border-top:1px dashed var(--border);"><strong>${g.dataBR}:</strong> ${g.transito} ${g.aspecto} ${g.alvo}</div>`).join("") : `<div class="muted" style="font-size:0.77rem;">Sem gatilhos exatos (≤ 1°).</div>`}
-                ${
-                  extD.length
-                    ? `
+                ${extD.length ? `
                   <details style="margin-top:5px;">
                     <summary style="cursor:pointer; font-size:0.75rem; color:var(--accent-strong); font-weight:600;">+ Ver mais ${extD.length} ${extD.length === 1 ? "data" : "datas"}</summary>
                     ${extD.map((g) => `<div style="font-size:0.77rem; margin-top:3px; padding-top:3px; border-top:1px dashed var(--border);"><strong>${g.dataBR}:</strong> ${g.transito} ${g.aspecto} ${g.alvo}</div>`).join("")}
-                  </details>`
-                    : ""
-                }
+                  </details>` : ""}
               </div>`;
-<<<<<<< HEAD
-    }).join("")}
-=======
-            })
-            .join("")}
->>>>>>> ac36f1f2fa9684a0f2fba57338c3e870fba73466
+        }).join("")}
         </div>
       </section>`;
-  }
-
-<<<<<<< HEAD
-  /* ==========================================================================
-     SUB-ABA 3: COMPARAR DOIS MAPAS (SINASTRIA & SINCRONIA)
-     ========================================================================== */
-  function renderSinastriaHTML() {
-    const outros = local.mapas.filter((m) => m.id !== local.mapaId);
-    if (!outros.length) {
-      return `<section class="card col-12"><p class="muted">Cadastre pelo menos mais um mapa natal para usar o Comparador de Sinastria e Sincronia de Encontros.</p></section>`;
-=======
-  function renderSinastriaHTML() {
-    const outros = local.mapas.filter((m) => m.id !== local.mapaId);
-    if (!outros.length) {
-      return `<section class="card col-12"><p class="muted">Registe pelo menos mais um mapa natal para usar o Comparador de Sinastria e Sincronia de Encontros.</p></section>`;
->>>>>>> ac36f1f2fa9684a0f2fba57338c3e870fba73466
     }
 
-    const d = local.sinDados;
-    const resEst = d?.ressonanciaEstrutural;
+    /* ==========================================================================
+       SUB-ABA 3: COMPARAR DOIS MAPAS (SINASTRIA & SINCRONIA)
+       ========================================================================== */
+    function renderSinastriaHTML() {
+        const outros = local.mapas.filter((m) => m.id !== local.mapaId);
+        if (!outros.length) {
+            return `<section class="card col-12"><p class="muted">Cadastre pelo menos mais um mapa natal para usar o Comparador de Sinastria e Sincronia de Encontros.</p></section>`;
+        }
 
-    return `
+        const d = local.sinDados;
+        const resEst = d?.ressonanciaEstrutural;
+
+        return `
       <section class="card col-12">
         <div class="form-grid" style="align-items:end; grid-template-columns:repeat(3, minmax(0,1fr));">
           <div class="field">
@@ -1457,9 +1159,7 @@ window.RelacionamentosUI = (() => {
         </div>
       </section>
 
-      ${
-        d
-          ? `
+      ${d ? `
         <section class="card col-12">
           <div class="card-header">
             <div>
@@ -1469,7 +1169,6 @@ window.RelacionamentosUI = (() => {
             <span class="pill pill-ok" style="font-size:0.95rem;">${d.termometro.score}% · ${d.termometro.classificacao}</span>
           </div>
 
-<<<<<<< HEAD
           ${d.sinteseSinastriaUnificada ? `
             <div class="interp-item" style="margin-bottom:14px;">
               <strong>Síntese Integrada da Sinastria &amp; Convergência</strong>
@@ -1477,11 +1176,6 @@ window.RelacionamentosUI = (() => {
             </div>` : ""}
 
           ${d.introducaoSinastria ? `
-=======
-          ${
-            d.introducaoSinastria
-              ? `
->>>>>>> ac36f1f2fa9684a0f2fba57338c3e870fba73466
             <div class="qe-grid-2" style="margin-bottom:12px;">
               <div class="guide-note" style="color:var(--text-primary); margin:0; background:var(--bg-elevated); padding:12px; border-radius:10px;">
                 <strong>Método Clássico &amp; Referências (Al-Muwāfaqa):</strong> ${d.introducaoSinastria.metodo}
@@ -1490,9 +1184,7 @@ window.RelacionamentosUI = (() => {
                 <strong>Leitura Estrutural do Par:</strong> ${d.introducaoSinastria.resumoPar}
                 <div class="muted" style="font-size:0.78rem; margin-top:4px;">${d.introducaoSinastria.criterioRessonancia}</div>
               </div>
-            </div>`
-              : ""
-          }
+            </div>` : ""}
 
           <div style="height:12px; background:var(--bg-elevated); border-radius:99px; overflow:hidden; border:1px solid var(--border); margin-bottom:12px;">
             <div style="width:${d.termometro.score}%; height:100%; background:${d.termometro.score >= 70 ? "var(--success)" : d.termometro.score >= 50 ? "var(--accent)" : "var(--danger)"};"></div>
@@ -1504,7 +1196,6 @@ window.RelacionamentosUI = (() => {
             ${d.sincroniaRevolucaoSolar.length ? `<div style="margin-top:6px;"><strong>Revoluções Solares:</strong> ${d.sincroniaRevolucaoSolar.join(" ")}</div>` : ""}
           </div>
 
-<<<<<<< HEAD
           ${d.distribuicoesSync || d.deceniosSync || (d.estrelasCompartilhadas && d.estrelasCompartilhadas.length) ? `
             <div class="qe-grid-3" style="margin-bottom:14px;">
               ${d.distribuicoesSync ? `
@@ -1518,48 +1209,10 @@ window.RelacionamentosUI = (() => {
               <div class="guide-note" style="color:var(--text-primary); margin:0; background:var(--bg-elevated); padding:12px; border-radius:10px;">
                 <strong>Estrelas Fixas Compartilhadas (≤ 1°):</strong>
                 ${(d.estrelasCompartilhadas || []).length
-            ? d.estrelasCompartilhadas.map((st) => `<div style="font-size:0.8rem; margin-top:3px;">★ <strong>${st.estrela}</strong> (${st.natureza}): ${d.mapaA.nome} [${st.emA}] × ${d.mapaB.nome} [${st.emB}]</div>`).join("")
-            : `<span class="muted"> Nenhuma estrela fixa compartilhada em conjunção partil (≤ 1°) entre os pontos pessoais.</span>`}
-=======
-          ${
-            d.distribuicoesSync ||
-            d.deceniosSync ||
-            (d.estrelasCompartilhadas && d.estrelasCompartilhadas.length)
-              ? `
-            <div class="qe-grid-3" style="margin-bottom:12px;">
-              ${
-                d.distribuicoesSync
-                  ? `
-                <div class="guide-note" style="color:var(--text-primary); margin:0; border-left-color:${d.distribuicoesSync.mesmoDivisor || d.distribuicoesSync.ambosBeneficos ? "var(--success)" : "var(--accent)"};">
-                  <strong>Distribuições / Divisores (Termos Egípcios):</strong> ${d.distribuicoesSync.nota}
-                </div>`
-                  : ""
-              }
-              ${
-                d.deceniosSync
-                  ? `
-                <div class="guide-note" style="color:var(--text-primary); margin:0; border-left-color:${d.deceniosSync.destaque ? "var(--success)" : "var(--accent)"};">
-                  <strong>Decênios (Aphesis · Vettius Valens):</strong> ${d.deceniosSync.nota}
-                </div>`
-                  : ""
-              }
-              <div class="guide-note" style="color:var(--text-primary); margin:0;">
-                <strong>Estrelas Fixas Compartilhadas (≤ 1°):</strong>
-                ${
-                  (d.estrelasCompartilhadas || []).length
-                    ? d.estrelasCompartilhadas
-                        .map(
-                          (st) =>
-                            `<div style="font-size:0.8rem; margin-top:3px;">★ <strong>${st.estrela}</strong> (${st.natureza}): ${d.mapaA.nome} [${st.emA}] × ${d.mapaB.nome} [${st.emB}]</div>`,
-                        )
-                        .join("")
-                    : `<span class="muted"> Nenhuma estrela fixa compartilhada em conjunção partil (≤ 1°) entre os pontos pessoais.</span>`
-                }
->>>>>>> ac36f1f2fa9684a0f2fba57338c3e870fba73466
+                        ? d.estrelasCompartilhadas.map((st) => `<div style="font-size:0.8rem; margin-top:3px;">★ <strong>${st.estrela}</strong> (${st.natureza}): ${d.mapaA.nome} [${st.emA}] × ${d.mapaB.nome} [${st.emB}]</div>`).join("")
+                        : `<span class="muted"> Nenhuma estrela fixa compartilhada em conjunção partil (≤ 1°) entre os pontos pessoais.</span>`}
               </div>
-            </div>`
-              : ""
-          }
+            </div>` : ""}
 
           <div class="interp-list" style="margin-bottom:16px;">
             ${d.termometro.testemunhos.length ? d.termometro.testemunhos.map((t) => `
@@ -1577,22 +1230,14 @@ window.RelacionamentosUI = (() => {
             <table class="data-table">
               <thead><tr><th>Tipo de Ressonância</th><th>${d.mapaA.nome}</th><th>${d.mapaB.nome}</th><th>Orbe</th><th>Efeito em Trânsitos</th></tr></thead>
               <tbody>
-                ${
-                  (resEst?.conexoesSimultaneas || []).length
-                    ? resEst.conexoesSimultaneas
-                        .map(
-                          (r) => `
+                ${(resEst?.conexoesSimultaneas || []).length ? resEst.conexoesSimultaneas.map((r) => `
                   <tr>
                     <td><span class="pill ${r.prioridade === 1 ? "pill-ok" : ""}">${r.tipoConexao}</span></td>
                     <td style="font-size:0.8rem;"><strong>${r.pontoA}</strong></td>
                     <td style="font-size:0.8rem;"><strong>${r.pontoB}</strong></td>
                     <td>${r.orb}°</td>
                     <td style="font-size:0.78rem;">${r.significado}</td>
-                  </tr>`,
-                        )
-                        .join("")
-                    : `<tr><td colspan="5" class="muted">Sem ressonâncias exatas de grau ou lotes no mesmo signo.</td></tr>`
-                }
+                  </tr>`).join("") : `<tr><td colspan="5" class="muted">Sem ressonâncias exatas de grau ou lotes no mesmo signo.</td></tr>`}
               </tbody>
             </table>
           </div>
@@ -1604,55 +1249,28 @@ window.RelacionamentosUI = (() => {
               <table class="data-table">
                 <thead><tr><th>Método</th><th>Ponto Derivado</th><th>Ponto Natal Alvo</th><th>Orbe</th></tr></thead>
                 <tbody>
-                  ${
-                    (d.sobreposicoesOcultas || []).length
-                      ? d.sobreposicoesOcultas
-                          .map(
-                            (ov) => `
+                  ${(d.sobreposicoesOcultas || []).length ? d.sobreposicoesOcultas.map((ov) => `
                     <tr>
                       <td><span class="pill ${ov.orb <= 0.35 ? "pill-ok" : ""}">${ov.metodo}</span></td>
                       <td style="font-size:0.79rem;"><strong>${ov.origem}</strong></td>
                       <td style="font-size:0.79rem;"><strong>${ov.alvo}</strong></td>
                       <td>${ov.orb}°</td>
-                    </tr>`,
-                          )
-                          .join("")
-                      : `<tr><td colspan="4" class="muted">Nenhuma sobreposição oculta abaixo de 1°.</td></tr>`
-                  }
+                    </tr>`).join("") : `<tr><td colspan="4" class="muted">Nenhuma sobreposição oculta abaixo de 1°.</td></tr>`}
                 </tbody>
               </table>
             </div>
           </div>
 
           ${(() => {
-<<<<<<< HEAD
-          const anoAtual = new Date().getFullYear();
-          const listaHist = (d.contatosHistoricos || []).filter((item) => {
-            if (local.histTipoFiltro !== "todos" && item.tipo !== local.histTipoFiltro) return false;
-            if (local.histJanelaFiltro === "passado") return item.ano < anoAtual;
-            if (local.histJanelaFiltro === "proximo") return item.ano >= anoAtual - 2 && item.ano <= anoAtual + 4;
-            if (local.histJanelaFiltro === "futuro") return item.ano > anoAtual;
-            return true;
-          });
-          return `
-=======
-            const anoAtual = new Date().getFullYear();
-            const listaHist = (d.contatosHistoricos || []).filter((item) => {
-              if (
-                local.histTipoFiltro !== "todos" &&
-                item.tipo !== local.histTipoFiltro
-              )
-                return false;
-              if (local.histJanelaFiltro === "passado")
-                return item.ano < anoAtual;
-              if (local.histJanelaFiltro === "proximo")
-                return item.ano >= anoAtual - 2 && item.ano <= anoAtual + 4;
-              if (local.histJanelaFiltro === "futuro")
-                return item.ano > anoAtual;
-              return true;
-            });
-            return `
->>>>>>> ac36f1f2fa9684a0f2fba57338c3e870fba73466
+                    const anoAtual = new Date().getFullYear();
+                    const listaHist = (d.contatosHistoricos || []).filter((item) => {
+                        if (local.histTipoFiltro !== "todos" && item.tipo !== local.histTipoFiltro) return false;
+                        if (local.histJanelaFiltro === "passado") return item.ano < anoAtual;
+                        if (local.histJanelaFiltro === "proximo") return item.ano >= anoAtual - 2 && item.ano <= anoAtual + 4;
+                        if (local.histJanelaFiltro === "futuro") return item.ano > anoAtual;
+                        return true;
+                    });
+                    return `
               <div style="margin-top:16px; padding-top:14px; border-top:1px solid var(--border);">
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
                   <div>
@@ -1661,24 +1279,11 @@ window.RelacionamentosUI = (() => {
                   </div>
                   <div style="display:flex; gap:5px; flex-wrap:wrap;">
                     ${[
-<<<<<<< HEAD
-              ["passado", "Passado"],
-              ["proximo", `Atual (${anoAtual - 2}–${anoAtual + 4})`],
-              ["futuro", "Futuro"],
-              ["todos", "Vida Inteira"]
-            ].map(([k, lbl]) => `<button type="button" class="btn btn-sm ${local.histJanelaFiltro === k ? "btn-primary" : "btn-ghost"}" data-sin-hwin="${k}">${lbl}</button>`).join("")}
-=======
-                      ["passado", "Passado"],
-                      ["proximo", `Atual (${anoAtual - 2}–${anoAtual + 4})`],
-                      ["futuro", "Futuro"],
-                      ["todos", "Vida Inteira"],
-                    ]
-                      .map(
-                        ([k, lbl]) =>
-                          `<button type="button" class="btn btn-sm ${local.histJanelaFiltro === k ? "btn-primary" : "btn-ghost"}" data-sin-hwin="${k}">${lbl}</button>`,
-                      )
-                      .join("")}
->>>>>>> ac36f1f2fa9684a0f2fba57338c3e870fba73466
+                            ["passado", "Passado"],
+                            ["proximo", `Atual (${anoAtual - 2}–${anoAtual + 4})`],
+                            ["futuro", "Futuro"],
+                            ["todos", "Vida Inteira"]
+                        ].map(([k, lbl]) => `<button type="button" class="btn btn-sm ${local.histJanelaFiltro === k ? "btn-primary" : "btn-ghost"}" data-sin-hwin="${k}">${lbl}</button>`).join("")}
                   </div>
                 </div>
 
@@ -1691,36 +1296,18 @@ window.RelacionamentosUI = (() => {
 
                 <div style="display:flex; gap:5px; flex-wrap:wrap; margin-bottom:10px;">
                   ${[
-<<<<<<< HEAD
-              ["todos", "Todos os Contatos"],
-              ["encontro_identico", "Pontos Idênticos (A × B)"],
-              ["direcao_cruzada", "Direções Primárias Cruzadas"],
-              ["profeccao_coincidente", "Profecções Coincidentes"]
-            ].map(([k, lbl]) => `<button type="button" class="btn btn-sm ${local.histTipoFiltro === k ? "btn-primary" : "btn-ghost"}" data-sin-htipo="${k}">${lbl}</button>`).join("")}
-=======
-                    ["todos", "Todos os Contatos"],
-                    ["encontro_identico", "Pontos Idênticos (A × B)"],
-                    ["direcao_cruzada", "Direções Primárias Cruzadas"],
-                    ["profeccao_coincidente", "Profecções Coincidentes"],
-                  ]
-                    .map(
-                      ([k, lbl]) =>
-                        `<button type="button" class="btn btn-sm ${local.histTipoFiltro === k ? "btn-primary" : "btn-ghost"}" data-sin-htipo="${k}">${lbl}</button>`,
-                    )
-                    .join("")}
->>>>>>> ac36f1f2fa9684a0f2fba57338c3e870fba73466
+                            ["todos", "Todos os Contatos"],
+                            ["encontro_identico", "Pontos Idênticos (A × B)"],
+                            ["direcao_cruzada", "Direções Primárias Cruzadas"],
+                            ["profeccao_coincidente", "Profecções Coincidentes"]
+                        ].map(([k, lbl]) => `<button type="button" class="btn btn-sm ${local.histTipoFiltro === k ? "btn-primary" : "btn-ghost"}" data-sin-htipo="${k}">${lbl}</button>`).join("")}
                 </div>
 
                 <div class="table-wrap card-scroll" style="max-height:360px;">
                   <table class="data-table">
                     <thead><tr><th>Mês &amp; Período (Dias)</th><th>Mecanismo &amp; Idades</th><th>Contato &amp; Significado</th></tr></thead>
                     <tbody>
-                      ${
-                        listaHist.length
-                          ? listaHist
-                              .slice(0, 40)
-                              .map(
-                                (ev) => `
+                      ${listaHist.length ? listaHist.slice(0, 40).map((ev) => `
                         <tr style="${Math.abs(ev.ano - anoAtual) <= 1 ? "background:var(--accent-soft);" : ""}">
                           <td style="min-width:175px;">
                             <strong>${ev.mesAno || ev.ano}</strong>
@@ -1735,20 +1322,12 @@ window.RelacionamentosUI = (() => {
                             <div class="muted" style="font-size:0.75rem; margin-top:2px;">${ev.detalhe}</div>
                             ${ev.significado ? `<div style="font-size:0.78rem; margin-top:4px; color:var(--text-primary);"><em>Significado:</em> ${ev.significado}</div>` : ""}
                           </td>
-                        </tr>`,
-                              )
-                              .join("")
-                          : `<tr><td colspan="3" class="muted">Nenhum contato histórico encontrado para este filtro.</td></tr>`
-                      }
+                        </tr>`).join("") : `<tr><td colspan="3" class="muted">Nenhum contato histórico encontrado para este filtro.</td></tr>`}
                     </tbody>
                   </table>
                 </div>
               </div>`;
-<<<<<<< HEAD
-        })()}
-=======
-          })()}
->>>>>>> ac36f1f2fa9684a0f2fba57338c3e870fba73466
+                })()}
         </section>
 
         <section class="card col-12">
@@ -1759,50 +1338,23 @@ window.RelacionamentosUI = (() => {
             </div>
           </div>
 
-<<<<<<< HEAD
           ${d.ingressoAries ? `
             <div class="guide-note" style="color:var(--text-primary); margin-bottom:12px; background:var(--bg-elevated); padding:12px; border-radius:10px; border-left-color:${(d.ingressoAries.ativacoes || []).length ? "var(--success)" : "var(--accent)"};">
               <strong>Revolução do Ano do Mundo — Ingresso de Áries ${d.ingressoAries.ano} (Taḥwīl Sinī al-ʿĀlam):</strong>
               ${d.ingressoAries.dataBR} às ${d.ingressoAries.horaBR} · ASC <strong>${d.ingressoAries.ascFormatado}</strong> · DSC <strong>${d.ingressoAries.dscFormatado}</strong> · MC <strong>${d.ingressoAries.mcFormatado}</strong>.
               ${(d.ingressoAries.ativacoes || []).length
-            ? `<div style="margin-top:4px; color:var(--accent-strong);">★ <strong>Ativações no Casal:</strong> ${d.ingressoAries.ativacoes.join(" · ")}</div>`
-            : `<div class="muted" style="font-size:0.78rem; margin-top:3px;">Sem conjunção estreita (≤ 3°) dos ângulos do Ingresso de Áries aos ângulos ou lotes do casal neste ano.</div>`}
+                    ? `<div style="margin-top:4px; color:var(--accent-strong);">★ <strong>Ativações no Casal:</strong> ${d.ingressoAries.ativacoes.join(" · ")}</div>`
+                    : `<div class="muted" style="font-size:0.78rem; margin-top:3px;">Sem conjunção estreita (≤ 3°) dos ângulos do Ingresso de Áries aos ângulos ou lotes do casal neste ano.</div>`}
             </div>` : ""}
 
           ${d.notaGatilhoDiario ? `<p class="muted" style="font-size:0.82rem; margin-bottom:10px;">${d.notaGatilhoDiario}</p>` : ""}
           <div class="qe-grid-3">
             ${d.calendarioConvergencia.map((m) => {
-              const topDatas = (m.datasExatas || []).slice(0, 3);
-              const extraDatas = (m.datasExatas || []).slice(3);
-              return `
+                    const topDatas = (m.datasExatas || []).slice(0, 3);
+                    const extraDatas = (m.datasExatas || []).slice(3);
+                    return `
               <div class="guide-note" style="margin:0; padding:12px; background:var(--bg-elevated); border-radius:10px; color:var(--text-primary); border-left-color:${m.syncScore >= 70 ? "var(--success)" : m.syncScore >= 45 ? "var(--accent)" : "var(--border-strong)"};">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px; flex-wrap:wrap;">
-=======
-          ${
-            d.ingressoAries
-              ? `
-            <div class="guide-note" style="color:var(--text-primary); margin-bottom:12px; border-left-color:${(d.ingressoAries.ativacoes || []).length ? "var(--success)" : "var(--accent)"};">
-              <strong>Revolução do Ano do Mundo — Ingresso de Áries ${d.ingressoAries.ano} (Taḥwīl Sinī al-ʿĀlam):</strong>
-              ${d.ingressoAries.dataBR} às ${d.ingressoAries.horaBR} · ASC <strong>${d.ingressoAries.ascFormatado}</strong> · DSC <strong>${d.ingressoAries.dscFormatado}</strong> · MC <strong>${d.ingressoAries.mcFormatado}</strong>.
-              ${
-                (d.ingressoAries.ativacoes || []).length
-                  ? `<div style="margin-top:4px; color:var(--accent-strong);">★ <strong>Ativações no Casal:</strong> ${d.ingressoAries.ativacoes.join(" · ")}</div>`
-                  : `<div class="muted" style="font-size:0.78rem; margin-top:3px;">Sem conjunção estreita (≤ 3°) dos ângulos do Ingresso de Áries aos ângulos ou lotes do casal neste ano.</div>`
-              }
-            </div>`
-              : ""
-          }
-
-          ${d.notaGatilhoDiario ? `<p class="muted" style="font-size:0.82rem; margin-bottom:10px;">${d.notaGatilhoDiario}</p>` : ""}
-          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:12px;">
-            ${d.calendarioConvergencia
-              .map((m) => {
-                const topDatas = (m.datasExatas || []).slice(0, 3);
-                const extraDatas = (m.datasExatas || []).slice(3);
-                return `
-              <div class="guide-note" style="margin:0; padding:12px; color:var(--text-primary); border-left-color:${m.syncScore >= 70 ? "var(--success)" : m.syncScore >= 45 ? "var(--accent)" : "var(--border-strong)"};">
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
->>>>>>> ac36f1f2fa9684a0f2fba57338c3e870fba73466
                   <strong>${m.rotuloCompleto}</strong>
                   <span class="pill ${m.syncScore >= 70 ? "pill-ok" : ""}">${m.syncScore}% · ${m.statusTiming}</span>
                 </div>
@@ -1812,65 +1364,22 @@ window.RelacionamentosUI = (() => {
                   ${m.revLunarA ? `<div><strong>Rev. Lunar ${d.mapaA.nome}:</strong> ${m.revLunarA}</div>` : ""}
                   ${m.revLunarB ? `<div><strong>Rev. Lunar ${d.mapaB.nome}:</strong> ${m.revLunarB}</div>` : ""}
                 </div>
-<<<<<<< HEAD
                 ${(m.eventosEmComum || []).slice(0, 3).map((ev) => `<div style="font-size:0.78rem; color:var(--accent-strong); margin-bottom:3px;">★ ${ev}</div>`).join("")}
                 ${topDatas.length ? topDatas.map((dt) => `
                   <div style="font-size:0.79rem; margin-top:4px; padding-top:4px; border-top:1px dashed var(--border);">
-=======
-                ${(m.eventosEmComum || [])
-                  .slice(0, 3)
-                  .map(
-                    (ev) =>
-                      `<div style="font-size:0.79rem; color:var(--accent-strong); margin-bottom:3px;">★ ${ev}</div>`,
-                  )
-                  .join("")}
-                ${
-                  topDatas.length
-                    ? topDatas
-                        .map(
-                          (dt) => `
-                  <div style="font-size:0.8rem; margin-top:4px; padding-top:4px; border-top:1px dashed var(--border);">
->>>>>>> ac36f1f2fa9684a0f2fba57338c3e870fba73466
                     <strong>${dt.dataBR} [${dt.tipo}]:</strong> ${dt.texto}
-                  </div>`,
-                        )
-                        .join("")
-                    : `<p class="muted" style="font-size:0.78rem; margin-top:4px;">Sem gatilhos diários simultâneos (≤ 1°) neste mês.</p>`
-                }
-                ${
-                  extraDatas.length
-                    ? `
+                  </div>`).join("") : `<p class="muted" style="font-size:0.78rem; margin-top:4px;">Sem gatilhos diários simultâneos (≤ 1°) neste mês.</p>`}
+                ${extraDatas.length ? `
                   <details style="margin-top:6px;">
                     <summary style="cursor:pointer; font-size:0.77rem; color:var(--accent-strong); font-weight:600;">+ Ver mais ${extraDatas.length} ${extraDatas.length === 1 ? "data exata" : "datas exatas"}</summary>
-<<<<<<< HEAD
                     ${extraDatas.map((dt) => `
                       <div style="font-size:0.78rem; margin-top:4px; padding-top:4px; border-top:1px dashed var(--border);">
                         <strong>${dt.dataBR} [${dt.tipo}]:</strong> ${dt.texto}
                       </div>`).join("")}
                   </details>` : ""}
                 ${(m.profeccoesDiarias || []).length ? (() => {
-                  const destaques = m.profeccoesDiarias.filter((p) => p.destaque);
-                  return `
-=======
-                    ${extraDatas
-                      .map(
-                        (dt) => `
-                      <div style="font-size:0.79rem; margin-top:4px; padding-top:4px; border-top:1px dashed var(--border);">
-                        <strong>${dt.dataBR} [${dt.tipo}]:</strong> ${dt.texto}
-                      </div>`,
-                      )
-                      .join("")}
-                  </details>`
-                    : ""
-                }
-                ${
-                  (m.profeccoesDiarias || []).length
-                    ? (() => {
-                        const destaques = m.profeccoesDiarias.filter(
-                          (p) => p.destaque,
-                        );
-                        return `
->>>>>>> ac36f1f2fa9684a0f2fba57338c3e870fba73466
+                            const destaques = m.profeccoesDiarias.filter((p) => p.destaque);
+                            return `
                     <details style="margin-top:6px;">
                       <summary style="cursor:pointer; font-size:0.77rem; color:var(--accent-strong); font-weight:600;">
                         ⏱ Profecções Diárias (60h) — ${destaques.length} ${destaques.length === 1 ? "janela de destaque" : "janelas de destaque"}
@@ -1886,43 +1395,28 @@ window.RelacionamentosUI = (() => {
                             </tr>
                           </thead>
                           <tbody>
-                            ${m.profeccoesDiarias
-                              .map(
-                                (p) => `
+                            ${m.profeccoesDiarias.map((p) => `
                               <tr style="${p.destaque ? "background:var(--accent-soft);" : ""}">
                                 <td style="white-space:nowrap;"><strong>${p.intervalo}</strong></td>
                                 <td>${p.a}</td>
                                 <td>${p.b}</td>
                                 <td>${p.sinergia}</td>
-                              </tr>`,
-                              )
-                              .join("")}
+                              </tr>`).join("")}
                           </tbody>
                         </table>
                       </div>
                     </details>`;
-<<<<<<< HEAD
-                })() : ""}
+                        })() : ""}
               </div>`;
-            }).join("")}
-=======
-                      })()
-                    : ""
-                }
-              </div>`;
-              })
-              .join("")}
->>>>>>> ac36f1f2fa9684a0f2fba57338c3e870fba73466
+                }).join("")}
           </div>
-        </section>`
-          : `<section class="card col-12"><p class="muted">Selecione o segundo mapa acima e clique em <strong>Calcular Sinastria &amp; Sincronia</strong>.</p></section>`
-      }
+        </section>` : `<section class="card col-12"><p class="muted">Selecione o segundo mapa acima e clique em <strong>Calcular Sinastria &amp; Sincronia</strong>.</p></section>`}
     `;
-  }
+    }
 
-  function draw() {
-    if (!local.container) return;
-    local.container.innerHTML = `
+    function draw() {
+        if (!local.container) return;
+        local.container.innerHTML = `
       <div id="relacionamentos-root" style="display:contents;">
         ${window.GuiasAbasUI?.buildGuideHTML("relacionamentos") || ""}
         <section class="card col-12" style="padding:14px 20px;">
@@ -1940,158 +1434,105 @@ window.RelacionamentosUI = (() => {
           </div>
         </section>
 
-<<<<<<< HEAD
         ${local.loading
-        ? `<section class="card col-12"><p class="muted">Calculando Direções no Tempo, Lotes, Liberação Zodiacal de Eros, Revolução Solar e sincronias...</p></section>`
-        : (local.subMode === "direcoes_romance"
-          ? renderDirecoesRomanceHTML()
-          : local.subMode === "radar"
-            ? renderRadarIndividualHTML()
-            : renderSinastriaHTML())}
-=======
-        ${
-          local.loading
-            ? `<section class="card col-12"><p class="muted">A calcular histórico biográfico, lotes, profecções e sincronias temporais...</p></section>`
-            : local.subMode === "historico"
-              ? renderHistoricoHTML()
-              : local.subMode === "radar"
-                ? renderRadarIndividualHTML()
-                : renderSinastriaHTML()
-        }
->>>>>>> ac36f1f2fa9684a0f2fba57338c3e870fba73466
+                ? `<section class="card col-12"><p class="muted">Calculando Direções no Tempo, Lotes, Liberação Zodiacal de Eros, Revolução Solar e sincronias...</p></section>`
+                : (local.subMode === "direcoes_romance"
+                    ? renderDirecoesRomanceHTML()
+                    : local.subMode === "radar"
+                        ? renderRadarIndividualHTML()
+                        : renderSinastriaHTML())}
       </div>`;
-  }
+    }
 
-  function bindOnce() {
-    if (local.bound) return;
-    local.bound = true;
+    function bindOnce() {
+        if (local.bound) return;
+        local.bound = true;
 
-    document.addEventListener("change", (e) => {
-      if (!e.target.closest("#relacionamentos-root")) return;
-<<<<<<< HEAD
-      if (e.target.id === "rel-select-other") {
-        local.otherId = e.target.value;
-      } else if (e.target.id === "rel-data-ref") {
-        local.dataRef = e.target.value;
-      }
-=======
-      if (e.target.id === "rel-select-other") local.otherId = e.target.value;
-      else if (e.target.id === "rel-data-ref") local.dataRef = e.target.value;
->>>>>>> ac36f1f2fa9684a0f2fba57338c3e870fba73466
-    });
+        document.addEventListener("change", (e) => {
+            if (!e.target.closest("#relacionamentos-root")) return;
+            if (e.target.id === "rel-select-other") {
+                local.otherId = e.target.value;
+            } else if (e.target.id === "rel-data-ref") {
+                local.dataRef = e.target.value;
+            }
+        });
 
-    document.addEventListener("click", (e) => {
-      if (!e.target.closest("#relacionamentos-root")) return;
-      if (e.target.closest("details") || e.target.closest("summary")) return;
+        document.addEventListener("click", (e) => {
+            if (!e.target.closest("#relacionamentos-root")) return;
+            if (e.target.closest("details") || e.target.closest("summary")) return;
 
-      const modeBtn = e.target.closest("[data-rel-mode]");
-      if (modeBtn) {
-        local.subMode = modeBtn.dataset.relMode;
-<<<<<<< HEAD
-        if (local.subMode === "sinastria" && !local.sinDados && local.otherId) carregarSinastria();
-=======
-        if (local.subMode === "sinastria" && !local.sinDados && local.otherId)
-          carregarSinastria();
->>>>>>> ac36f1f2fa9684a0f2fba57338c3e870fba73466
-        else draw();
-        return;
-      }
+            const modeBtn = e.target.closest("[data-rel-mode]");
+            if (modeBtn) {
+                local.subMode = modeBtn.dataset.relMode;
+                if (local.subMode === "sinastria" && !local.sinDados && local.otherId) carregarSinastria();
+                else draw();
+                return;
+            }
 
-<<<<<<< HEAD
-      const scopeBtn = e.target.closest("[data-rom-scope]");
-      if (scopeBtn) {
-        local.romanceScope = scopeBtn.dataset.romScope;
-        if (local.romanceScope === "comparar" && !local.sinDados && local.otherId) carregarSinastria();
-        else draw();
-=======
-      const bioBtn = e.target.closest("[data-bio-filter]");
-      if (bioBtn) {
-        local.bioFilter = bioBtn.dataset.bioFilter;
-        draw();
-        return;
-      }
+            const scopeBtn = e.target.closest("[data-rom-scope]");
+            if (scopeBtn) {
+                local.romanceScope = scopeBtn.dataset.romScope;
+                if (local.romanceScope === "comparar" && !local.sinDados && local.otherId) carregarSinastria();
+                else draw();
+                return;
+            }
 
-      const ageEl = e.target.closest("[data-rel-age]");
-      if (ageEl) {
-        local.selectedAge = Number(ageEl.dataset.relAge);
-        draw();
->>>>>>> ac36f1f2fa9684a0f2fba57338c3e870fba73466
-        return;
-      }
+            const hWinBtn = e.target.closest("[data-sin-hwin]");
+            if (hWinBtn) {
+                local.histJanelaFiltro = hWinBtn.dataset.sinHwin;
+                draw();
+                return;
+            }
 
-      const hWinBtn = e.target.closest("[data-sin-hwin]");
-      if (hWinBtn) {
-        local.histJanelaFiltro = hWinBtn.dataset.sinHwin;
-        draw();
-        return;
-      }
+            const hTipoBtn = e.target.closest("[data-sin-htipo]");
+            if (hTipoBtn) {
+                local.histTipoFiltro = hTipoBtn.dataset.sinHtipo;
+                draw();
+                return;
+            }
 
-      const hTipoBtn = e.target.closest("[data-sin-htipo]");
-      if (hTipoBtn) {
-        local.histTipoFiltro = hTipoBtn.dataset.sinHtipo;
-        draw();
-        return;
-      }
+            if (e.target.id === "btn-rel-atualizar-data") {
+                if (local.subMode === "sinastria" || (local.subMode === "direcoes_romance" && local.romanceScope === "comparar")) {
+                    carregarIndividual();
+                    carregarSinastria();
+                } else {
+                    carregarIndividual();
+                }
+                return;
+            }
 
-      if (e.target.id === "btn-rel-atualizar-data") {
-<<<<<<< HEAD
-        if (local.subMode === "sinastria" || (local.subMode === "direcoes_romance" && local.romanceScope === "comparar")) {
-          carregarIndividual();
-          carregarSinastria();
-        } else {
-          carregarIndividual();
+            if (e.target.id === "btn-rel-calc-sinastria") {
+                carregarSinastria();
+                return;
+            }
+
+            const mBar = e.target.closest("[data-rel-month]");
+            if (mBar) {
+                local.selectedMonthIdx = Number(mBar.dataset.relMonth);
+                draw();
+            }
+        });
+    }
+
+    function render(container, mapa, mapas = []) {
+        bindOnce();
+        local.container = container;
+        local.mapas = mapas;
+        const trocou = local.mapaId !== mapa.id;
+        local.mapaId = mapa.id;
+        local.mapa = mapa;
+        const outros = mapas.filter((m) => m.id !== mapa.id);
+        if (!local.otherId || local.otherId === mapa.id || !outros.some((m) => m.id === local.otherId)) {
+            local.otherId = outros[0]?.id || null;
         }
-=======
-        if (local.subMode === "sinastria") carregarSinastria();
-        else carregarIndividual();
->>>>>>> ac36f1f2fa9684a0f2fba57338c3e870fba73466
-        return;
-      }
-
-      if (e.target.id === "btn-rel-calc-sinastria") {
-        carregarSinastria();
-        return;
-      }
-
-      const mBar = e.target.closest("[data-rel-month]");
-      if (mBar) {
-        local.selectedMonthIdx = Number(mBar.dataset.relMonth);
-        draw();
-      }
-    });
-  }
-
-  function render(container, mapa, mapas = []) {
-    bindOnce();
-    local.container = container;
-    local.mapas = mapas;
-    const trocou = local.mapaId !== mapa.id;
-    local.mapaId = mapa.id;
-    local.mapa = mapa;
-    const outros = mapas.filter((m) => m.id !== mapa.id);
-<<<<<<< HEAD
-    if (!local.otherId || local.otherId === mapa.id || !outros.some((m) => m.id === local.otherId)) {
-=======
-    if (
-      !local.otherId ||
-      local.otherId === mapa.id ||
-      !outros.some((m) => m.id === local.otherId)
-    ) {
->>>>>>> ac36f1f2fa9684a0f2fba57338c3e870fba73466
-      local.otherId = outros[0]?.id || null;
+        if (trocou || !local.indDados) {
+            local.indDados = null;
+            local.sinDados = null;
+            carregarIndividual();
+        } else {
+            draw();
+        }
     }
-    if (trocou || !local.indDados) {
-      local.indDados = null;
-      local.sinDados = null;
-      carregarIndividual();
-    } else {
-      draw();
-    }
-  }
 
-  return { render };
-<<<<<<< HEAD
+    return { render };
 })();
-=======
-})();
->>>>>>> ac36f1f2fa9684a0f2fba57338c3e870fba73466

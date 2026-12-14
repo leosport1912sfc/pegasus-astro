@@ -313,29 +313,12 @@ h3 {
     align-items: start;
 }
 
-.col-4 {
-    grid-column: span 4;
-}
-
-.col-5 {
-    grid-column: span 5;
-}
-
-.col-6 {
-    grid-column: span 6;
-}
-
-.col-7 {
-    grid-column: span 7;
-}
-
-.col-8 {
-    grid-column: span 8;
-}
-
-.col-12 {
-    grid-column: span 12;
-}
+.col-4 { grid-column: span 4; }
+.col-5 { grid-column: span 5; }
+.col-6 { grid-column: span 6; }
+.col-7 { grid-column: span 7; }
+.col-8 { grid-column: span 8; }
+.col-12 { grid-column: span 12; }
 
 .card {
     background: var(--bg-card);
@@ -911,15 +894,8 @@ h3 {
     box-shadow: 0 20px 45px rgba(0, 0, 0, 0.45);
 }
 
-.modal-sm {
-    max-width: 440px;
-}
-
-.modal-lg {
-    max-width: 820px;
-    max-height: 88vh;
-    overflow-y: auto;
-}
+.modal-sm { max-width: 440px; }
+.modal-lg { max-width: 820px; max-height: 88vh; overflow-y: auto; }
 
 .modal-header {
     display: flex;
@@ -1000,13 +976,8 @@ h3 {
     background: transparent;
 }
 
-.triad-box {
-    margin-top: 14px;
-}
-
-.triad-item {
-    margin-top: 12px;
-}
+.triad-box { margin-top: 14px; }
+.triad-item { margin-top: 12px; }
 
 .triad-item h4 {
     font-family: var(--cms-font-heading);
@@ -1148,9 +1119,7 @@ h3 {
     border: 1px dashed var(--accent);
 }
 
-.editor-banner.hidden {
-    display: none !important;
-}
+.editor-banner.hidden { display: none !important; }
 
 .editor-banner-row {
     display: flex;
@@ -1185,11 +1154,7 @@ h3 {
     font-size: 0.78rem;
 }
 
-.editor-tool-group {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-}
+.editor-tool-group { display: flex; align-items: center; gap: 4px; }
 
 .editor-control {
     display: inline-flex;
@@ -1232,13 +1197,10 @@ body.cms-editing img {
     transition: filter 0.15s ease;
 }
 
-body.cms-editing img:hover {
-    filter: brightness(1.1);
-}
+body.cms-editing img:hover { filter: brightness(1.1); }
 
 /* Tablet intermediário (769px–1080px) */
 @media (max-width: 1080px) and (min-width: 769px) {
-
     .qe-grid-3,
     .form-grid-4,
     .form-grid-3 {
@@ -1256,10 +1218,7 @@ body.cms-editing img:hover {
    RESPONSIVIDADE MOBILE — FOCO EM LEITURA & ZERO ESPAÇO VAZIO (PÉGASUS)
    ========================================================================== */
 @media (max-width: 768px) {
-
-    *,
-    *::before,
-    *::after {
+    *, *::before, *::after {
         box-sizing: border-box;
     }
 
@@ -1277,7 +1236,7 @@ body.cms-editing img:hover {
         -webkit-text-size-adjust: 100%;
     }
 
-    .app-wrapper>*,
+    .app-wrapper > *,
     main,
     #main-content,
     .doc-sheet,
@@ -1358,9 +1317,7 @@ body.cms-editing img:hover {
         -webkit-mask-image: linear-gradient(to right, #000 90%, transparent 100%);
     }
 
-    #top-tabs::-webkit-scrollbar {
-        display: none;
-    }
+    #top-tabs::-webkit-scrollbar { display: none; }
 
     #top-tabs .tab-btn {
         flex: 0 0 auto !important;
@@ -1482,9 +1439,7 @@ body.cms-editing img:hover {
         padding-bottom: 2px !important;
     }
 
-    .subtabs::-webkit-scrollbar {
-        display: none;
-    }
+    .subtabs::-webkit-scrollbar { display: none; }
 
     .subtabs .btn {
         flex: 0 0 auto !important;
@@ -1523,274 +1478,6 @@ body.cms-editing img:hover {
         line-height: 1.4 !important;
     }
 
-=======
-.pdf-astro-title {
-  font-family: "Playfair Display", "Segoe UI Symbol", "DejaVu Sans", serif;
-}
-
-/* ==========================================================================
-   RESPONSIVIDADE MOBILE FLUIDA & ELEGANTE (PÉGASUS)
-   ========================================================================== */
-@media (max-width: 768px) {
-    html {
-        font-size: 15px;
-        -webkit-text-size-adjust: 100%;
-    }
-
-    body {
-        overflow-x: hidden;
-    }
-
-    /* 1. Cabeçalho mais compacto e proporcional */
-    header,
-    .topbar,
-    .app-header {
-        padding: 12px 14px 10px !important;
-        gap: 10px !important;
-    }
-
-    .brand,
-    .header-brand {
-        gap: 10px !important;
-        align-items: center !important;
-    }
-
-    .brand img,
-    .header-brand img {
-        width: 40px !important;
-        height: 40px !important;
-        border-radius: 10px !important;
-    }
-
-    .brand h1,
-    .header-brand h1 {
-        font-size: 1.35rem !important;
-        line-height: 1.15 !important;
-    }
-
-    /* 2. Caixa do seletor de mapa + botões (+ Novo / Editar / Excluir) em grade simétrica */
-    .map-selector-bar,
-    .header-map-controls,
-    .map-controls {
-        display: grid !important;
-        grid-template-columns: repeat(3, 1fr) !important;
-        gap: 8px !important;
-        padding: 10px !important;
-        border-radius: 12px !important;
-        width: 100% !important;
-    }
-
-    #select-mapa-ativo {
-        grid-column: 1 / -1 !important;
-        width: 100% !important;
-        min-height: 42px !important;
-        font-size: 0.92rem !important;
-        padding: 8px 12px !important;
-    }
-
-    #btn-novo-mapa,
-    #btn-editar-mapa,
-    #btn-excluir-mapa {
-        width: 100% !important;
-        justify-content: center !important;
-        text-align: center !important;
-        padding: 9px 8px !important;
-        font-size: 0.82rem !important;
-        min-height: 38px !important;
-    }
-
-    /* 3. Ações globais (Modo Editor / Tema Escuro / Exportar PDF) em 3 colunas iguais */
-    .header-actions,
-    .topbar-actions,
-    .global-actions {
-        display: grid !important;
-        grid-template-columns: repeat(3, 1fr) !important;
-        gap: 8px !important;
-        width: 100% !important;
-    }
-
-    #btn-toggle-editor,
-    #btn-toggle-theme,
-    #btn-abrir-pdf {
-        width: 100% !important;
-        justify-content: center !important;
-        text-align: center !important;
-        padding: 9px 6px !important;
-        font-size: 0.78rem !important;
-        white-space: nowrap !important;
-        min-height: 38px !important;
-    }
-
-    /* 4. Navegação de Abas com rolagem tátil fluida e fade lateral */
-    #top-tabs {
-        display: flex !important;
-        flex-wrap: nowrap !important;
-        overflow-x: auto !important;
-        -webkit-overflow-scrolling: touch;
-        scrollbar-width: none;
-        gap: 8px !important;
-        padding: 4px 2px 6px !important;
-        margin: 0 -4px !important;
-        mask-image: linear-gradient(to right, #000 88%, transparent 100%);
-        -webkit-mask-image: linear-gradient(to right, #000 88%, transparent 100%);
-    }
-
-    #top-tabs::-webkit-scrollbar {
-        display: none;
-    }
-
-    #top-tabs .tab-btn {
-        flex: 0 0 auto !important;
-        white-space: nowrap !important;
-        padding: 9px 14px !important;
-        font-size: 0.84rem !important;
-        border-radius: 999px !important;
-    }
-
-    #active-map-meta {
-        font-size: 0.78rem !important;
-        line-height: 1.45 !important;
-        padding-top: 2px !important;
-    }
-
-    /* 5. Área principal e cards com aproveitamento real da largura */
-    main,
-    #main-content,
-    .main-grid {
-        padding: 12px 10px 28px !important;
-        gap: 12px !important;
-        display: flex !important;
-        flex-direction: column !important;
-    }
-
-    .col-5,
-    .col-6,
-    .col-7,
-    .col-12 {
-        width: 100% !important;
-        grid-column: 1 / -1 !important;
-    }
-
-    .card,
-    .doc-section {
-        padding: 16px 14px !important;
-        border-radius: 14px !important;
-        margin-bottom: 0 !important;
-    }
-
-    .doc-sheet {
-        gap: 12px !important;
-        width: 100% !important;
-    }
-
-    .card-header {
-        flex-direction: column !important;
-        align-items: flex-start !important;
-        gap: 8px !important;
-        margin-bottom: 12px !important;
-    }
-
-    .serif-title {
-        font-size: 1.22rem !important;
-        line-height: 1.28 !important;
-    }
-
-    .qe-heading {
-        font-size: 1.02rem !important;
-        line-height: 1.3 !important;
-    }
-
-    /* 6. Leitura confortável (evita texto justificado com "rios" no celular) */
-    p,
-    .guide-note,
-    .interp-item p,
-    .doc-section p {
-        text-align: left !important;
-        line-height: 1.62 !important;
-        font-size: 0.92rem !important;
-    }
-
-    .guide-note {
-        padding: 12px 13px !important;
-    }
-
-    /* 7. Grades internas sempre em 1 coluna limpa (sem espremer) */
-    .qe-grid-2,
-    .qe-grid-3,
-    .visao-twin-grid,
-    .angles-grid,
-    .form-grid,
-    .life-areas-grid,
-    .canopy-deck-grid,
-    .toc-grid {
-        grid-template-columns: 1fr !important;
-        gap: 10px !important;
-    }
-
-    .subtabs {
-        display: flex !important;
-        flex-wrap: nowrap !important;
-        overflow-x: auto !important;
-        -webkit-overflow-scrolling: touch;
-        scrollbar-width: none;
-        width: 100% !important;
-        gap: 6px !important;
-        padding-bottom: 4px !important;
-    }
-
-    .subtabs::-webkit-scrollbar {
-        display: none;
-    }
-
-    .subtabs .btn {
-        flex: 0 0 auto !important;
-        white-space: nowrap !important;
-    }
-
-    /* Botões de Sumário / Filtros no topo do Mapa Natal */
-    #btn-toggle-toc,
-    #btn-ir-filtros {
-        width: 100% !important;
-        justify-content: center !important;
-        padding: 10px 12px !important;
-    }
-
-    /* 8. Mídia das Mansões e Banners */
-    .mansion-media {
-        flex-direction: column !important;
-        align-items: flex-start !important;
-        gap: 10px !important;
-    }
-
-    .mansion-img,
-    .chapter-banner {
-        width: 100% !important;
-        max-width: 100% !important;
-        height: auto !important;
-        border-radius: 10px !important;
-    }
-
-    /* 9. Tabelas com rolagem horizontal suave sem quebrar a página */
-    .table-wrap {
-        width: 100% !important;
-        overflow-x: auto !important;
-        -webkit-overflow-scrolling: touch;
-        border-radius: 10px !important;
-    }
-
-    .data-table {
-        min-width: 520px;
-        font-size: 0.82rem !important;
-    }
-
-    .data-table th,
-    .data-table td {
-        padding: 8px 9px !important;
-        line-height: 1.4 !important;
-    }
-
-    /* 10. Linhas de aspectos e testemunhos */
->>>>>>> ac36f1f2fa9684a0f2fba57338c3e870fba73466
     .aspect-row {
         flex-direction: column !important;
         align-items: flex-start !important;
@@ -1798,15 +1485,10 @@ body.cms-editing img:hover {
         padding: 10px 0 !important;
     }
 
-<<<<<<< HEAD
-=======
-    /* 11. Inputs e selects confortáveis ao toque (evita zoom automático no iOS) */
->>>>>>> ac36f1f2fa9684a0f2fba57338c3e870fba73466
     input,
     select,
     textarea {
         font-size: 16px !important;
-<<<<<<< HEAD
         min-height: 40px;
         max-width: 100% !important;
     }
