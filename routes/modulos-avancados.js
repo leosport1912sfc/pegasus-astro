@@ -21,6 +21,7 @@ const {
     searchTopElectionsExtra,
     validatePlanetaryTalismanMoment,
     searchMansionTalismanWindows,
+    getMansoesCatalogAndNow,
     getTalismanRitualSheet
 } = require("../engine/eleicoes-talismas-extra");
 const { buildCeuHojeExtra } = require("../engine/ceu-hoje-extra");
@@ -69,7 +70,7 @@ module.exports = function createModulosAvancadosRouter(db, computeFullChart) {
         }
     });
 
-    /* PREVISÕES EXTRA & BOLETIM PDF (SUPORTA GET E POST COM MAPA DO LOCALSTORAGE) */
+    /* PREVISÕES EXTRA & BOLETIM PDF */
     router.get("/:id/previsoes-extra", (req, res) => {
         try {
             const mapa = db.buscarPorId(req.params.id);
@@ -157,7 +158,7 @@ module.exports = function createModulosAvancadosRouter(db, computeFullChart) {
         }
     });
 
-    /* ELEIÇÕES & TALISMÃS EXTRA (SAHL IBN BISHR & PICATRIX) */
+    /* ELEIÇÕES & TALISMÃS EXTRA (SAHL IBN BISHR, PICATRIX & 28 MANSÕES LUNARES) */
     router.post("/:id/eleicoes-extra/auditar", (req, res) => {
         try {
             const mapa = db.buscarPorId(req.params.id);
@@ -197,12 +198,30 @@ module.exports = function createModulosAvancadosRouter(db, computeFullChart) {
         }
     });
 
+    router.get("/:id/talismas-extra/mansoes/catalogo", (req, res) => {
+        try {
+            const mapa = db.buscarPorId(req.params.id);
+            if (!mapa) return res.status(404).json({ erro: "Mapa não encontrado." });
+            const c = computeFullChart(mapa, new Date());
+            res.json(getMansoesCatalogAndNow(mapa, c));
+        } catch (err) {
+            res.status(500).json({ erro: "Falha ao carregar catálogo das 28 Mansões Lunares.", detalhe: err.message });
+        }
+    });
+
     router.post("/:id/talismas-extra/mansao", (req, res) => {
         try {
             const mapa = db.buscarPorId(req.params.id);
             if (!mapa) return res.status(404).json({ erro: "Mapa não encontrado." });
-            const { mansaoNum, dias } = req.body || {};
-            res.json(searchMansionTalismanWindows(mapa, mansaoNum || 6, dias || 28));
+            const c = computeFullChart(mapa, new Date());
+            const { mansaoNum, dias, faseLua, angulo, ordenarPor } = req.body || {};
+            res.json(searchMansionTalismanWindows(mapa, {
+                mansaoNum: mansaoNum || 6,
+                dias: dias || 28,
+                faseLua: faseLua || "qualquer",
+                angulo: angulo || "qualquer",
+                ordenarPor: ordenarPor || "proximo"
+            }, 28, c));
         } catch (err) {
             res.status(500).json({ erro: "Falha ao buscar janelas de Mansão Lunar.", detalhe: err.message });
         }

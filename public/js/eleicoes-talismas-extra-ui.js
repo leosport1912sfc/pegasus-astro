@@ -4,22 +4,46 @@ window.EleicoesTalismasExtraUI = (() => {
     return `${dateObj.getFullYear()}-${pad(dateObj.getMonth() + 1)}-${pad(dateObj.getDate())}T${pad(dateObj.getHours())}:${pad(dateObj.getMinutes())}`;
   }
 
+  const CATEGORIAS_MANSOES = [
+    ["todas", "Todas (28)"],
+    ["amor", "Amor & União"],
+    ["prosperidade", "Prosperidade & Comércio"],
+    ["protecao", "Proteção & Saúde"],
+    ["autoridade", "Autoridade & Estudos"],
+    ["viagens", "Viagens & Caminhos"],
+    ["corte", "Corte & Defesa"]
+  ];
+
   const local = {
     auditRes: null,
     topRes: null,
     talValRes: null,
-    talMansaoRes: null,
     ficha: null,
+    // Estado Eleições Extra
     elxObjetivo: "negocios",
     elxDataHora: getLocalDateTimeInputValue(),
     elxDias: 15,
     elxCruzarNatal: true,
+    // Estado Validador Planetário
     planetaFicha: "Vênus",
     talDataHora: getLocalDateTimeInputValue(),
-    talMansaoNum: 6,
+    // Estado Sub-aba 28 Mansões Lunares
+    mansoesCatalogCacheId: null,
+    mansoesCatalogo: null,
+    mansoesImagens: {},
+    mansoesHost: null,
+    mansoesMapaId: null,
+    mansaoCatFiltro: "todas",
+    mansaoBuscaNum: 6,
+    mansaoBuscaDias: 28,
+    mansaoBuscaFase: "qualquer",
+    mansaoBuscaAngulo: "qualquer",
+    mansaoBuscaOrdem: "proximo",
+    mansaoResultados: null,
     loadingElx: false,
     loadingTal: false,
-    loadingMansao: false,
+    loadingMansaoCat: false,
+    loadingMansaoBusca: false,
     bound: false
   };
 
@@ -42,6 +66,55 @@ window.EleicoesTalismasExtraUI = (() => {
     return host;
   }
 
+  function getMansionImgHTML(num, nome = "") {
+    const url = local.mansoesImagens?.[Number(num)];
+    return url
+      ? `<img src="${url}" alt="Mansão #${num} ${nome}" class="mansion-img" onerror="this.style.display='none'" />`
+      : "";
+  }
+
+  function exportMansionICS(ev) {
+    if (!ev?.dataIso) return;
+    const fmt = (d) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
+    const esc = (s = "") => String(s).replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+    const dtStart = new Date(ev.dataIso);
+    const dtEnd = new Date(dtStart.getTime() + 60 * 60000);
+    const desc = [
+      `Pontuação: ${ev.score}% (${ev.statusLabel})`,
+      `Lua: ${ev.posicaoLua} (${ev.faseLua})`,
+      `Hora Planetária: ${ev.horaRegente}`,
+      `Anjo: ${ev.anjo}`,
+      `Incenso: ${ev.incenso}`,
+      `Imagem (Picatrix): ${ev.imagemPicatrix}`,
+      ev.ponteNatal || ""
+    ].filter(Boolean).join(" | ");
+
+    const ics = [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "PRODID:-//Pegasus Astrologia Arabe//Mansao Lunar//PT-BR",
+      "BEGIN:VEVENT",
+      `UID:pegasus-mansao-${Date.now()}@pegasus.local`,
+      `DTSTAMP:${fmt(new Date())}`,
+      `DTSTART:${fmt(dtStart)}`,
+      `DTEND:${fmt(dtEnd)}`,
+      `SUMMARY:${esc(`[Pégasus · ${ev.score}%] Talismã Mansão ${ev.mansao}`)}`,
+      `DESCRIPTION:${esc(desc)}`,
+      "END:VEVENT",
+      "END:VCALENDAR"
+    ].join("\r\n");
+
+    const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `talisma-mansao-${ev.mansaoNum}-${ev.dataIso.slice(0, 10)}.ics`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
   function syncElxInputsFromDOM() {
     const objEl = document.getElementById("elx-objetivo");
     const dtEl = document.getElementById("elx-datahora");
@@ -56,12 +129,26 @@ window.EleicoesTalismasExtraUI = (() => {
   function syncTalInputsFromDOM() {
     const planEl = document.getElementById("talx-planeta");
     const dtEl = document.getElementById("talx-datahora");
-    const manEl = document.getElementById("talx-mansao");
     if (planEl) local.planetaFicha = planEl.value;
     if (dtEl && dtEl.value) local.talDataHora = dtEl.value;
-    if (manEl) local.talMansaoNum = Number(manEl.value) || 6;
   }
 
+  function syncMansaoInputsFromDOM() {
+    const numEl = document.getElementById("tm-mansao-num");
+    const diasEl = document.getElementById("tm-mansao-dias");
+    const faseEl = document.getElementById("tm-mansao-fase");
+    const angEl = document.getElementById("tm-mansao-angulo");
+    const ordEl = document.getElementById("tm-mansao-ordem");
+    if (numEl) local.mansaoBuscaNum = Number(numEl.value) || 6;
+    if (diasEl) local.mansaoBuscaDias = Number(diasEl.value) || 28;
+    if (faseEl) local.mansaoBuscaFase = faseEl.value;
+    if (angEl) local.mansaoBuscaAngulo = angEl.value;
+    if (ordEl) local.mansaoBuscaOrdem = ordEl.value;
+  }
+
+  /* ==========================================================================
+     ABA ELEIÇÕES EXTRA: AUDITOR SEMÁFORO & BUSCADOR TOP 10
+     ========================================================================== */
   function renderEleicoesExtra() {
     const { tab, mapaId } = getCtx();
     if (tab !== "eleicoes" || !mapaId) return;
@@ -173,6 +260,9 @@ window.EleicoesTalismasExtraUI = (() => {
       </div>`;
   }
 
+  /* ==========================================================================
+     ABA TALISMÃS (PLANETÁRIOS / ESTRELAS): VALIDADOR RÍGIDO DO PICATRIX
+     ========================================================================== */
   async function carregarFicha(mapaId, planeta) {
     local.planetaFicha = planeta;
     try {
@@ -187,6 +277,9 @@ window.EleicoesTalismasExtraUI = (() => {
   function renderTalismasExtra() {
     const { tab, mapaId } = getCtx();
     if (tab !== "talismas" || !mapaId) return;
+    // Não renderiza o validador planetário quando a sub-aba ativa é a das 28 Mansões Lunares
+    if (document.getElementById("tal-mansoes-tab-host")) return;
+
     const host = ensureHost("tal-extra-host");
     if (!host) return;
 
@@ -201,14 +294,12 @@ window.EleicoesTalismasExtraUI = (() => {
         </div>
       </div>` : "";
 
-    const mansoesLista = f?.mansoes || Array.from({ length: 28 }, (_, i) => ({ numero: i + 1, nome: `Mansão ${i + 1}`, sad: "" }));
-
     host.innerHTML = `
       <div id="tal-extra-root" style="display:contents;">
-        <section class="card col-6">
+        <section class="card col-12">
           <div class="card-header">
             <div>
-              <span class="kicker">GHĀYAT AL-ḤAKĪM (PICATRIX) · AUDITORIA RÍGIDA</span>
+              <span class="kicker">GHĀYAT AL-ḤAKĪM (PICATRIX) · AUDITORIA RÍGIDA PLANETÁRIA</span>
               <h2 class="serif-title">Validar Momento Talismânico &amp; Ficha al-Munāsabāt</h2>
             </div>
           </div>
@@ -218,86 +309,343 @@ window.EleicoesTalismasExtraUI = (() => {
             Verifica se um horário candidato atende às exigências estritas para consagração planetária (dignidade essencial, angularidade, movimento direto, ausência de combustão e apoio lunar) e exibe as correspondências materiais (<strong>al-Munāsabāt</strong>) e o Quadrado Mágico do planeta.
           </div>
 
-          <div class="form-grid" style="margin-bottom:12px; align-items:end;">
-            <div class="field">
-              <label for="talx-planeta">Planeta Clássico</label>
-              <select id="talx-planeta">
-                ${["Sol", "Lua", "Mercúrio", "Vênus", "Marte", "Júpiter", "Saturno"].map((p) => `<option value="${p}" ${p === local.planetaFicha ? "selected" : ""}>${p}</option>`).join("")}
-              </select>
-            </div>
-            <div class="field">
-              <label for="talx-datahora">Data/Hora Candidata</label>
-              <input type="datetime-local" id="talx-datahora" value="${local.talDataHora}" />
-            </div>
-            <div class="field field-full">
-              <button type="button" class="btn btn-primary" id="btn-talx-validar">⚖ Validar Pelas Regras Rígidas do Picatrix</button>
-            </div>
-          </div>
-
-          ${local.loadingTal ? `<p class="muted">Validando momento talismânico...</p>` : ""}
-
-          ${tv ? `
-            <div class="interp-item" style="border-left:3.5px solid ${tv.aprovadoTalisma ? "var(--success)" : "var(--danger)"}; margin-bottom:12px;">
-              <strong>${tv.planeta} · ${tv.posicao} — ${tv.aprovadoTalisma ? "✓ APROVADO PARA TALISMÃ" : "✕ NÃO APROVADO"} (${tv.scoreTalismanico}%)</strong>
-              <p class="muted" style="font-size:0.79rem; margin-top:2px;">Hora Planetária: ${tv.horaPlanetaria}</p>
-              ${tv.pontosFortes.map((x) => `<div style="font-size:0.8rem; color:var(--success); margin-top:4px;">✓ ${x}</div>`).join("")}
-              ${tv.impedimentosFatais.map((x) => `<div style="font-size:0.8rem; color:var(--danger); margin-top:4px;">✕ ${x}</div>`).join("")}
-            </div>` : ""}
-
-          ${f ? `
-            <div class="guide-note module-intro-box" style="margin:0 !important;">
-              <strong>Correspondências (${f.planeta} · ${f.correspondencias.arabe} · Anjo ${f.correspondencias.anjo})</strong>
-              <p style="font-size:0.82rem; margin-top:5px; color:var(--text-primary);"><strong>Dia:</strong> ${f.correspondencias.dia} · <strong>Metal:</strong> ${f.correspondencias.metal} · <strong>Pedra:</strong> ${f.correspondencias.pedra}</p>
-              <p style="font-size:0.82rem; margin-top:3px; color:var(--text-primary);"><strong>Cor:</strong> ${f.correspondencias.cor} · <strong>Incenso:</strong> ${f.correspondencias.incenso}</p>
-              ${kameaHtml}
-            </div>` : `<p class="muted">Carregando correspondências...</p>`}
-        </section>
-
-        <section class="card col-6">
-          <div class="card-header">
+          <div class="qe-grid-2" style="align-items:start;">
             <div>
-              <span class="kicker">MODO 2 · MANĀZIL AL-QAMAR</span>
-              <h2 class="serif-title">Talismãs das 28 Mansões Lunares</h2>
+              <div class="form-grid" style="margin-bottom:12px; align-items:end;">
+                <div class="field">
+                  <label for="talx-planeta">Planeta Clássico</label>
+                  <select id="talx-planeta">
+                    ${["Sol", "Lua", "Mercúrio", "Vênus", "Marte", "Júpiter", "Saturno"].map((p) => `<option value="${p}" ${p === local.planetaFicha ? "selected" : ""}>${p}</option>`).join("")}
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="talx-datahora">Data/Hora Candidata</label>
+                  <input type="datetime-local" id="talx-datahora" value="${local.talDataHora}" />
+                </div>
+                <div class="field field-full">
+                  <button type="button" class="btn btn-primary" id="btn-talx-validar">⚖ Validar Pelas Regras Rígidas do Picatrix</button>
+                </div>
+              </div>
+
+              ${local.loadingTal ? `<p class="muted">Validando momento talismânico...</p>` : ""}
+
+              ${tv ? `
+                <div class="interp-item" style="border-left:3.5px solid ${tv.aprovadoTalisma ? "var(--success)" : "var(--danger)"}; margin-bottom:0;">
+                  <strong>${tv.planeta} · ${tv.posicao} — ${tv.aprovadoTalisma ? "✓ APROVADO PARA TALISMÃ" : "✕ NÃO APROVADO"} (${tv.scoreTalismanico}%)</strong>
+                  <p class="muted" style="font-size:0.79rem; margin-top:2px;">Hora Planetária: ${tv.horaPlanetaria}</p>
+                  ${tv.pontosFortes.map((x) => `<div style="font-size:0.8rem; color:var(--success); margin-top:4px;">✓ ${x}</div>`).join("")}
+                  ${tv.impedimentosFatais.map((x) => `<div style="font-size:0.8rem; color:var(--danger); margin-top:4px;">✕ ${x}</div>`).join("")}
+                </div>` : `<p class="muted" style="font-size:0.82rem;">Escolha um planeta e uma data/hora candidata para auditar se cumpre os critérios do Picatrix.</p>`}
+            </div>
+
+            <div>
+              ${f ? `
+                <div class="guide-note module-intro-box" style="margin:0 !important;">
+                  <strong>Correspondências (${f.planeta} · ${f.correspondencias.arabe} · Anjo ${f.correspondencias.anjo})</strong>
+                  <p style="font-size:0.82rem; margin-top:5px; color:var(--text-primary);"><strong>Dia:</strong> ${f.correspondencias.dia} · <strong>Metal:</strong> ${f.correspondencias.metal} · <strong>Pedra:</strong> ${f.correspondencias.pedra}</p>
+                  <p style="font-size:0.82rem; margin-top:3px; color:var(--text-primary);"><strong>Cor:</strong> ${f.correspondencias.cor} · <strong>Incenso:</strong> ${f.correspondencias.incenso}</p>
+                  ${kameaHtml}
+                </div>` : `<p class="muted">Carregando correspondências...</p>`}
             </div>
           </div>
-
-          <div class="guide-note module-intro-box">
-            <strong>As 28 Mansões Lunares (Picatrix · Livro I):</strong>
-            Cada Mansão governa uma faixa de 12°51' do zodíaco com propósitos específicos (<em>Saʿd</em>). O buscador localiza os próximos momentos limpos (próximos 28 dias) em que a Lua percorre a Mansão escolhida sem aflições severas de Marte ou Saturno.
-          </div>
-
-          <div class="form-grid" style="margin-bottom:12px;">
-            <div class="field field-full">
-              <label for="talx-mansao">Escolha a Mansão Lunar (Propósito Saʿd)</label>
-              <select id="talx-mansao">
-                ${mansoesLista.map((m) => `<option value="${m.numero}" ${Number(m.numero) === Number(local.talMansaoNum) ? "selected" : ""}>#${m.numero} ${m.nome}${m.sad ? ` — ${m.sad}` : ""}</option>`).join("")}
-              </select>
-            </div>
-            <div class="field field-full">
-              <button type="button" class="btn btn-primary" id="btn-talx-mansao">🌙 Buscar Próximas Janelas desta Mansão (28 dias)</button>
-            </div>
-          </div>
-
-          ${local.loadingMansao ? `<p class="muted">Varrendo trânsitos lunares dos próximos 28 dias...</p>` : ""}
-
-          ${Array.isArray(local.talMansaoRes) ? `
-            <div class="table-wrap card-scroll" style="max-height:330px;">
-              <table class="data-table">
-                <thead><tr><th>Data/Hora</th><th>Posição da Lua</th><th>Hora Planetária</th></tr></thead>
-                <tbody>
-                  ${local.talMansaoRes.length ? local.talMansaoRes.map((j) => `
-                    <tr>
-                      <td style="white-space:nowrap;"><strong>${j.dataLocal}</strong></td>
-                      <td style="font-size:0.81rem;">${j.posicaoLua}</td>
-                      <td style="font-size:0.79rem;">${j.horaRegente}</td>
-                    </tr>`).join("") : `<tr><td colspan="3" class="muted">Nenhuma janela limpa (angular/sucedente sem Marte/Saturno) nos próximos 28 dias.</td></tr>`}
-                </tbody>
-              </table>
-            </div>` : `<p class="muted" style="font-size:0.82rem;">Selecione uma das 28 Mansões Lunares acima e clique em buscar para encontrar o instante limpo em que a Lua transita por ela.</p>`}
         </section>
       </div>`;
   }
 
+  /* ==========================================================================
+     NOVA SUB-ABA DEDICADA: TALISMÃS DAS 28 MANSÕES LUNARES (MANĀZIL AL-QAMAR)
+     ========================================================================== */
+  async function carregarCatalogoMansoes(mapaId) {
+    if (local.mansoesCatalogCacheId === mapaId && local.mansoesCatalogo) {
+      drawMansoesTab();
+      return;
+    }
+    local.loadingMansaoCat = true;
+    drawMansoesTab();
+    try {
+      const res = await fetch(`/api/mapas/${encodeURIComponent(mapaId)}/talismas-extra/mansoes/catalogo`);
+      if (res.ok) {
+        local.mansoesCatalogo = await res.json();
+        local.mansoesCatalogCacheId = mapaId;
+      }
+    } catch (_) {
+      local.mansoesCatalogo = null;
+    }
+    local.loadingMansaoCat = false;
+    drawMansoesTab();
+  }
+
+  async function executarBuscaMansao(mapaId) {
+    syncMansaoInputsFromDOM();
+    local.loadingMansaoBusca = true;
+    drawMansoesTab();
+    try {
+      const res = await fetch(`/api/mapas/${encodeURIComponent(mapaId)}/talismas-extra/mansao`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mansaoNum: local.mansaoBuscaNum,
+          dias: local.mansaoBuscaDias,
+          faseLua: local.mansaoBuscaFase,
+          angulo: local.mansaoBuscaAngulo,
+          ordenarPor: local.mansaoBuscaOrdem
+        })
+      });
+      local.mansaoResultados = res.ok ? await res.json() : [];
+    } catch (_) {
+      local.mansaoResultados = [];
+    }
+    local.loadingMansaoBusca = false;
+    drawMansoesTab();
+  }
+
+  function drawMansoesTab() {
+    const host = local.mansoesHost;
+    if (!host || !document.body.contains(host)) return;
+
+    if (local.loadingMansaoCat && !local.mansoesCatalogo) {
+      host.innerHTML = `<section class="card col-12"><p class="muted">Carregando catálogo completo das 28 Mansões Lunares e posição atual da Lua...</p></section>`;
+      return;
+    }
+
+    const cat = local.mansoesCatalogo;
+    const mansoes = cat?.mansoes || [];
+    const agora = cat?.agora || null;
+    const mansaoSel = mansoes.find((m) => Number(m.numero) === Number(local.mansaoBuscaNum)) || mansoes[5] || null;
+    const mansoesFiltradas = local.mansaoCatFiltro === "todas"
+      ? mansoes
+      : mansoes.filter((m) => m.categoria === local.mansaoCatFiltro);
+
+    const pillNat = (nat) => {
+      if (nat === "Saʿd") return `<span class="pill pill-ok">Saʿd (Benéfica)</span>`;
+      if (nat === "Naḥs") return `<span class="pill pill-warn">Naḥs (Severa)</span>`;
+      return `<span class="pill">Mista</span>`;
+    };
+
+    host.innerHTML = `
+      <div id="tal-mansoes-root" style="display:contents;">
+        <!-- 1. GUIA DIDÁTICO COMPLETO DAS 28 MANSÕES LUNARES -->
+        <section class="card col-12">
+          <div class="card-header">
+            <div>
+              <span class="kicker">MANĀZIL AL-QAMAR · GHĀYAT AL-ḤAKĪM (PICATRIX, LIVROS I &amp; IV)</span>
+              <h2 class="serif-title">Doutrina e Uso Prático dos Talismãs das 28 Mansões Lunares</h2>
+            </div>
+          </div>
+          <div class="guide-note module-intro-box">
+            <strong>Por que as 28 Mansões Lunares são tão utilizadas na tradição árabe?</strong>
+            Enquanto talismãs planetários e estelares exigem condições raras (planeta em domicílio/exaltação no ASC/MC), a Lua percorre todas as <strong>28 Mansões (12°51'26" cada)</strong> uma vez por mês (≈ 27,3 dias). Isso oferece oportunidades frequentes e extremamente especializadas para objetivos cotidianos concretos — amor, proteção do lar, comércio, estudos, viagens e cura.
+          </div>
+          <div class="qe-grid-3">
+            <div class="qe-card" style="background:var(--bg-elevated);">
+              <h4>1. Critérios de Eleição da Mansão</h4>
+              <p>A Lua deve estar <strong>dentro da faixa tropical da Mansão</strong>, livre de combustão (&gt; 12° do Sol), livre de curso vazio e sem conjunção, quadratura ou oposição de Marte ou Saturno. Posições angulares (Casa 1 ou 10) ou sucedentes (11, 5) dão força máxima ao talismã.</p>
+            </div>
+            <div class="qe-card" style="background:var(--bg-elevated);">
+              <h4>2. Fase Lunar &amp; Intenção</h4>
+              <p>Para <strong>atrair, unir, prosperar ou proteger</strong> (mansões <em>Saʿd</em> como #6 al-Hanʿa, #17 al-Iklīl ou #24 Saʿd al-Suʿūd), prefira <strong>Lua Crescente</strong>. Para <strong>cortar, afastar ou curar</strong> (como #4, #22 ou #23), a <strong>Lua Minguante</strong> potencializa a limpeza.</p>
+            </div>
+            <div class="qe-card" style="background:var(--bg-elevated);">
+              <h4>3. Preparo &amp; Consagração (Picatrix)</h4>
+              <p>Prepare previamente o suporte (prata, cobre, cera branca ou pergaminho limpo), a figura tradicional indicada para a Mansão e o incenso (sufumigação). No horário eleito, grave ou trace o selo e o nome do anjo da Mansão, passe pela fumaça do incenso e declare o propósito com clareza.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. MANSÃO NO CÉU AGORA -->
+        ${agora ? `
+        <section class="card col-12">
+          <div class="card-header">
+            <div>
+              <span class="kicker">CÉU AGORA · ${agora.agoraLocal} · RESTAM ~${agora.horasRestantes}H NESTA MANSÃO</span>
+              <h2 class="serif-title">Mansão Lunar Atual: #${agora.mansao.numero} ${agora.mansao.nome} (${agora.mansao.traducao})</h2>
+            </div>
+            <div>
+              ${pillNat(agora.mansao.natureza)}
+              <span class="pill ${agora.avaliacao.aptoTalisma ? "pill-ok" : ""}">${agora.avaliacao.score}% · ${agora.avaliacao.statusLabel}</span>
+            </div>
+          </div>
+          <div class="mansion-media" style="margin-top:0;">
+            ${getMansionImgHTML(agora.mansao.numero, agora.mansao.nome)}
+            <div style="flex:1; min-width:0;">
+              <p style="font-size:0.86rem; color:var(--text-primary);">
+                <strong>Lua:</strong> ${agora.avaliacao.posicaoLua} (${agora.avaliacao.faseLua}) ·
+                <strong>Faixa:</strong> ${agora.mansao.faixaTropical} ·
+                <strong>Anjo:</strong> ${agora.mansao.anjo} ·
+                <strong>Hora:</strong> ${agora.avaliacao.horaRegente}
+              </p>
+              <p style="font-size:0.85rem; margin-top:5px; color:var(--text-primary);"><strong>Favorece (Saʿd):</strong> ${agora.mansao.sad}</p>
+              <p class="muted" style="font-size:0.82rem; margin-top:3px;"><strong>Imagem (Picatrix):</strong> ${agora.mansao.imagemPicatrix} · <strong>Incenso:</strong> ${agora.mansao.incenso}</p>
+              ${agora.avaliacao.ponteNatal ? `<p style="font-size:0.82rem; margin-top:4px; color:var(--accent-strong);"><strong>No seu mapa:</strong> ${agora.avaliacao.ponteNatal}</p>` : ""}
+              <div style="margin-top:8px; display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+                <button type="button" class="btn btn-sm btn-ghost" data-tm-pick="${agora.mansao.numero}">🔍 Buscar próximas janelas da #${agora.mansao.numero} ${agora.mansao.nome}</button>
+                <span class="muted" style="font-size:0.78rem;">Próxima Mansão: <strong>#${agora.proximaMansao.numero} ${agora.proximaMansao.nome}</strong> (${agora.proximaMansao.traducao})</span>
+              </div>
+            </div>
+          </div>
+        </section>` : ""}
+
+        <!-- 3. BUSCADOR COMPLETO DE JANELAS POR MANSÃO -->
+        <section class="card col-12" id="tm-buscador-section">
+          <div class="card-header">
+            <div>
+              <span class="kicker">ELEIÇÃO POR MANSÃO LUNAR · VARREDURA DE 28 A 90 DIAS</span>
+              <h2 class="serif-title">Buscador de Janelas Talismânicas por Mansão</h2>
+            </div>
+          </div>
+
+          <div class="form-grid form-grid-4" style="margin-bottom:14px; align-items:end;">
+            <div class="field field-full">
+              <label for="tm-mansao-num">Escolha a Mansão Lunar (1 a 28)</label>
+              <select id="tm-mansao-num">
+                ${mansoes.map((m) => `<option value="${m.numero}" ${Number(m.numero) === Number(local.mansaoBuscaNum) ? "selected" : ""}>#${m.numero} ${m.nome} (${m.traducao}) [${m.natureza}] — ${m.sad}</option>`).join("")}
+              </select>
+            </div>
+            <div class="field">
+              <label for="tm-mansao-dias">Intervalo de Busca</label>
+              <select id="tm-mansao-dias">
+                ${[28, 60, 90].map((d) => `<option value="${d}" ${Number(local.mansaoBuscaDias) === d ? "selected" : ""}>Próximos ${d} dias</option>`).join("")}
+              </select>
+            </div>
+            <div class="field">
+              <label for="tm-mansao-fase">Fase da Lua</label>
+              <select id="tm-mansao-fase">
+                <option value="qualquer" ${local.mansaoBuscaFase === "qualquer" ? "selected" : ""}>Qualquer fase</option>
+                <option value="crescente" ${local.mansaoBuscaFase === "crescente" ? "selected" : ""}>Crescente (atrair / construir)</option>
+                <option value="minguante" ${local.mansaoBuscaFase === "minguante" ? "selected" : ""}>Minguante (cortar / limpar)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="tm-mansao-angulo">Posição / Ângulo da Lua</label>
+              <select id="tm-mansao-angulo">
+                <option value="qualquer" ${local.mansaoBuscaAngulo === "qualquer" ? "selected" : ""}>Boas Casas (1, 10, 11, 5, 7, 4)</option>
+                <option value="angular" ${local.mansaoBuscaAngulo === "angular" ? "selected" : ""}>Somente Angular (1, 10, 7, 4)</option>
+                <option value="asc" ${local.mansaoBuscaAngulo === "asc" ? "selected" : ""}>Lua no Ascendente (Casa 1)</option>
+                <option value="mc" ${local.mansaoBuscaAngulo === "mc" ? "selected" : ""}>Lua no Meio do Céu (Casa 10)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="tm-mansao-ordem">Ordenar por</label>
+              <select id="tm-mansao-ordem">
+                <option value="proximo" ${local.mansaoBuscaOrdem === "proximo" ? "selected" : ""}>Mais próximo</option>
+                <option value="qualidade" ${local.mansaoBuscaOrdem === "qualidade" ? "selected" : ""}>Melhor pontuação</option>
+              </select>
+            </div>
+            <div class="field field-full">
+              <button type="button" class="btn btn-primary" id="btn-tm-buscar">🌙 Buscar Janelas da Mansão Selecionada</button>
+            </div>
+          </div>
+
+          ${mansaoSel ? `
+            <div class="interp-item" style="margin-bottom:14px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
+                <strong>Ficha Ritual — Mansão #${mansaoSel.numero} ${mansaoSel.nome} (${mansaoSel.traducao})</strong>
+                <div>${pillNat(mansaoSel.natureza)} <span class="pill">Faixa: ${mansaoSel.faixaTropical}</span> <span class="pill">Fase ideal: ${mansaoSel.faseRecomendada}</span></div>
+              </div>
+              <div class="mansion-media" style="margin-top:4px;">
+                ${getMansionImgHTML(mansaoSel.numero, mansaoSel.nome)}
+                <div style="font-size:0.83rem; line-height:1.55;">
+                  <p style="color:var(--text-primary); margin:0;"><strong>Anjo Regente:</strong> ${mansaoSel.anjo} · <strong>Incenso / Sufumigação:</strong> ${mansaoSel.incenso} · <strong>Suporte / Material:</strong> ${mansaoSel.material}</p>
+                  <p style="color:var(--text-primary); margin-top:4px;"><strong>Imagem Tradicional (Picatrix):</strong> ${mansaoSel.imagemPicatrix}</p>
+                  <p style="color:var(--text-primary); margin-top:4px;"><strong>Uso Prático:</strong> ${mansaoSel.usoPratico}</p>
+                  <p style="margin-top:4px;"><strong style="color:var(--success);">Favorece (Saʿd):</strong> ${mansaoSel.sad} · <strong style="color:var(--danger);">Evitar (Naḥs):</strong> ${mansaoSel.nahs}</p>
+                </div>
+              </div>
+            </div>` : ""}
+
+          ${local.loadingMansaoBusca ? `<p class="muted">Calculando trânsitos lunares, dignidades, horas planetárias e ponte natal...</p>` : ""}
+
+          ${Array.isArray(local.mansaoResultados) ? `
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:6px;">
+              <span class="pill pill-ok">${local.mansaoResultados.length} ${local.mansaoResultados.length === 1 ? "janela qualificada encontrada" : "janelas qualificadas encontradas"}</span>
+              <span class="muted" style="font-size:0.78rem;">Cada cartão inclui critérios de pontuação, ponte com o Mapa Natal e exportação para Agenda (.ics)</span>
+            </div>
+            ${local.mansaoResultados.length ? `
+              <div class="election-results-grid">
+                ${local.mansaoResultados.map((ev, idx) => `
+                  <div class="election-card" style="cursor:default;">
+                    <div>
+                      <div class="election-card-top">
+                        <div class="score-circle">${ev.score}%</div>
+                        <div style="flex:1; min-width:0;">
+                          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
+                            <strong>${ev.dataLocal} · ${ev.mansao}</strong>
+                            <span class="pill ${ev.aptoTalisma ? "pill-ok" : ""}">${ev.statusLabel}</span>
+                          </div>
+                          <div class="muted" style="font-size:0.8rem; margin-top:3px;">
+                            Lua ${ev.posicaoLua} (${ev.faseLua}) · ASC ${ev.ascFormatado} · Hora ${ev.horaRegente}
+                          </div>
+                        </div>
+                      </div>
+                      <div class="election-checks" style="margin-top:10px;">
+                        ${(ev.fatores || []).map((ft) => `<div style="color:var(--success);">✓ ${ft}</div>`).join("")}
+                        ${(ev.alertas || []).map((al) => `<div style="color:var(--danger);">⚠ ${al}</div>`).join("")}
+                      </div>
+                      ${ev.ponteNatal ? `<div class="election-bridge"><strong>No seu mapa:</strong> ${ev.ponteNatal}</div>` : ""}
+                    </div>
+                    <div style="margin-top:10px; padding-top:8px; border-top:1px dashed var(--border); display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+                      <span class="muted" style="font-size:0.75rem;">Anjo: <strong>${ev.anjo}</strong> · Incenso: ${ev.incenso}</span>
+                      <button type="button" class="btn btn-sm btn-ghost" data-tm-ics-idx="${idx}">📥 Agenda (.ics)</button>
+                    </div>
+                  </div>`).join("")}
+              </div>` : `<div class="guide-note" style="margin:0;">Nenhuma janela atendeu a todos os filtros neste intervalo. Tente ampliar o período para 60 ou 90 dias ou deixar a Fase/Ângulo em "Qualquer".</div>`}
+          ` : `<p class="muted" style="font-size:0.84rem;">Selecione uma Mansão acima (ou clique em qualquer uma no catálogo abaixo) e aperte em <strong>Buscar Janelas da Mansão Selecionada</strong>.</p>`}
+        </section>
+
+        <!-- 4. CATÁLOGO INTERATIVO DAS 28 MANSÕES LUNARES -->
+        <section class="card col-12">
+          <div class="card-header">
+            <div>
+              <span class="kicker">ENCICLOPÉDIA PRÁTICA · TODAS AS 28 MANSÕES (12°51' CADA)</span>
+              <h2 class="serif-title">Catálogo Completo das 28 Mansões Lunares (${mansoesFiltradas.length})</h2>
+            </div>
+            <div class="subtabs">
+              ${CATEGORIAS_MANSOES.map(([key, lbl]) => `
+                <button type="button" class="btn btn-sm ${local.mansaoCatFiltro === key ? "btn-primary" : "btn-ghost"}" data-tm-cat="${key}">${lbl}</button>
+              `).join("")}
+            </div>
+          </div>
+
+          <div class="qe-grid-2">
+            ${mansoesFiltradas.map((m) => `
+              <div class="qe-card" style="background:var(--bg-elevated); border-left:3.5px solid ${m.natureza === "Saʿd" ? "var(--success)" : m.natureza === "Naḥs" ? "var(--danger)" : "var(--accent)"};">
+                <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; flex-wrap:wrap;">
+                  <div>
+                    <span class="kicker">MANSÃO #${m.numero} · ${m.faixaTropical}</span>
+                    <h4 style="margin:2px 0 0; font-size:0.96rem; color:var(--text-primary);">${m.nome} — ${m.traducao}</h4>
+                  </div>
+                  ${pillNat(m.natureza)}
+                </div>
+                <div class="mansion-media" style="margin-top:8px;">
+                  ${getMansionImgHTML(m.numero, m.nome)}
+                  <div style="font-size:0.81rem; line-height:1.5;">
+                    <p style="color:var(--text-primary); margin:0;"><strong>Favorece (Saʿd):</strong> ${m.sad}</p>
+                    <p style="margin-top:3px;"><strong>Evitar (Naḥs):</strong> ${m.nahs}</p>
+                    <p style="margin-top:4px; color:var(--text-primary);"><strong>Anjo:</strong> ${m.anjo} · <strong>Incenso:</strong> ${m.incenso}</p>
+                    <p style="margin-top:3px;"><strong>Imagem (Picatrix):</strong> ${m.imagemPicatrix}</p>
+                    <p style="margin-top:3px;"><strong>Suporte:</strong> ${m.material} · <strong>Fase:</strong> ${m.faseRecomendada}</p>
+                  </div>
+                </div>
+                <div style="margin-top:10px; padding-top:8px; border-top:1px dashed var(--border); display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+                  <span class="muted" style="font-size:0.75rem;">${m.usoPratico}</span>
+                  <button type="button" class="btn btn-sm btn-primary" data-tm-pick="${m.numero}">🌙 Buscar Janelas</button>
+                </div>
+              </div>`).join("")}
+          </div>
+        </section>
+      </div>`;
+  }
+
+  function renderMansoesTab(hostEl, mapaId, imagensMansoes = {}) {
+    local.mansoesHost = hostEl;
+    local.mansoesMapaId = mapaId;
+    local.mansoesImagens = imagensMansoes || {};
+    carregarCatalogoMansoes(mapaId);
+  }
+
+  /* ==========================================================================
+     EVENTOS GLOBAIS
+     ========================================================================== */
   function init() {
     if (local.bound) return;
     local.bound = true;
@@ -308,12 +656,17 @@ window.EleicoesTalismasExtraUI = (() => {
       else if (e.target.id === "elx-dias") local.elxDias = Number(e.target.value) || 15;
       else if (e.target.id === "elx-cruzar-natal") local.elxCruzarNatal = Boolean(e.target.checked);
       else if (e.target.id === "talx-datahora") local.talDataHora = e.target.value;
-      else if (e.target.id === "talx-mansao") local.talMansaoNum = Number(e.target.value) || 6;
       else if (e.target.id === "talx-planeta") {
         syncTalInputsFromDOM();
         const { mapaId } = getCtx();
         if (mapaId) carregarFicha(mapaId, e.target.value);
-      }
+      } else if (e.target.id === "tm-mansao-num") {
+        local.mansaoBuscaNum = Number(e.target.value) || 6;
+        drawMansoesTab();
+      } else if (e.target.id === "tm-mansao-dias") local.mansaoBuscaDias = Number(e.target.value) || 28;
+      else if (e.target.id === "tm-mansao-fase") local.mansaoBuscaFase = e.target.value;
+      else if (e.target.id === "tm-mansao-angulo") local.mansaoBuscaAngulo = e.target.value;
+      else if (e.target.id === "tm-mansao-ordem") local.mansaoBuscaOrdem = e.target.value;
     });
 
     document.addEventListener("input", (e) => {
@@ -324,6 +677,37 @@ window.EleicoesTalismasExtraUI = (() => {
     document.addEventListener("click", async (e) => {
       const { mapaId } = getCtx();
       if (!mapaId) return;
+
+      // Filtro de categoria do catálogo de Mansões
+      const catBtn = e.target.closest("[data-tm-cat]");
+      if (catBtn) {
+        local.mansaoCatFiltro = catBtn.dataset.tmCat;
+        drawMansoesTab();
+        return;
+      }
+
+      // Selecionar mansão direto do catálogo ou do card "Céu Agora" e já buscar
+      const pickBtn = e.target.closest("[data-tm-pick]");
+      if (pickBtn) {
+        local.mansaoBuscaNum = Number(pickBtn.dataset.tmPick) || 6;
+        const sec = document.getElementById("tm-buscador-section");
+        if (sec) sec.scrollIntoView({ behavior: "smooth", block: "start" });
+        await executarBuscaMansao(local.mansoesMapaId || mapaId);
+        return;
+      }
+
+      // Exportar .ics de um cartão de Mansão
+      const icsBtn = e.target.closest("[data-tm-ics-idx]");
+      if (icsBtn && Array.isArray(local.mansaoResultados)) {
+        const ev = local.mansaoResultados[Number(icsBtn.dataset.tmIcsIdx)];
+        if (ev) exportMansionICS(ev);
+        return;
+      }
+
+      if (e.target.id === "btn-tm-buscar") {
+        await executarBuscaMansao(local.mansoesMapaId || mapaId);
+        return;
+      }
 
       if (e.target.id === "btn-elx-auditar") {
         syncElxInputsFromDOM();
@@ -380,24 +764,6 @@ window.EleicoesTalismasExtraUI = (() => {
         local.talValRes = res.ok ? await res.json() : null;
         local.loadingTal = false;
         renderTalismasExtra();
-        return;
-      }
-
-      if (e.target.id === "btn-talx-mansao") {
-        syncTalInputsFromDOM();
-        local.loadingMansao = true;
-        renderTalismasExtra();
-        const res = await fetch(`/api/mapas/${encodeURIComponent(mapaId)}/talismas-extra/mansao`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            mansaoNum: local.talMansaoNum,
-            dias: 28
-          })
-        });
-        local.talMansaoRes = res.ok ? await res.json() : [];
-        local.loadingMansao = false;
-        renderTalismasExtra();
       }
     });
 
@@ -407,7 +773,7 @@ window.EleicoesTalismasExtraUI = (() => {
       const { tab, mapaId } = getCtx();
       if (tab === "eleicoes" && mapaId && !document.getElementById("el-extra-host")) {
         renderEleicoesExtra();
-      } else if (tab === "talismas" && mapaId && !document.getElementById("tal-extra-host")) {
+      } else if (tab === "talismas" && mapaId && !document.getElementById("tal-mansoes-tab-host") && !document.getElementById("tal-extra-host")) {
         if (!local.ficha) carregarFicha(mapaId, local.planetaFicha);
         else renderTalismasExtra();
       }
@@ -416,5 +782,5 @@ window.EleicoesTalismasExtraUI = (() => {
   }
 
   window.addEventListener("DOMContentLoaded", init);
-  return { renderEleicoesExtra, renderTalismasExtra };
+  return { renderEleicoesExtra, renderTalismasExtra, renderMansoesTab };
 })();
