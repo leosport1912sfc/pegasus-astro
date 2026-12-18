@@ -1,11 +1,22 @@
 window.EleicoesTalismasExtraUI = (() => {
+  function getLocalDateTimeInputValue(dateObj = new Date()) {
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${dateObj.getFullYear()}-${pad(dateObj.getMonth() + 1)}-${pad(dateObj.getDate())}T${pad(dateObj.getHours())}:${pad(dateObj.getMinutes())}`;
+  }
+
   const local = {
     auditRes: null,
     topRes: null,
     talValRes: null,
     talMansaoRes: null,
     ficha: null,
+    elxObjetivo: "negocios",
+    elxDataHora: getLocalDateTimeInputValue(),
+    elxDias: 15,
+    elxCruzarNatal: true,
     planetaFicha: "Vênus",
+    talDataHora: getLocalDateTimeInputValue(),
+    talMansaoNum: 6,
     loadingElx: false,
     loadingTal: false,
     loadingMansao: false,
@@ -31,14 +42,41 @@ window.EleicoesTalismasExtraUI = (() => {
     return host;
   }
 
+  function syncElxInputsFromDOM() {
+    const objEl = document.getElementById("elx-objetivo");
+    const dtEl = document.getElementById("elx-datahora");
+    const diasEl = document.getElementById("elx-dias");
+    const natalEl = document.getElementById("elx-cruzar-natal");
+    if (objEl) local.elxObjetivo = objEl.value;
+    if (dtEl && dtEl.value) local.elxDataHora = dtEl.value;
+    if (diasEl) local.elxDias = Number(diasEl.value) || 15;
+    if (natalEl) local.elxCruzarNatal = Boolean(natalEl.checked);
+  }
+
+  function syncTalInputsFromDOM() {
+    const planEl = document.getElementById("talx-planeta");
+    const dtEl = document.getElementById("talx-datahora");
+    const manEl = document.getElementById("talx-mansao");
+    if (planEl) local.planetaFicha = planEl.value;
+    if (dtEl && dtEl.value) local.talDataHora = dtEl.value;
+    if (manEl) local.talMansaoNum = Number(manEl.value) || 6;
+  }
+
   function renderEleicoesExtra() {
     const { tab, mapaId } = getCtx();
     if (tab !== "eleicoes" || !mapaId) return;
     const host = ensureHost("el-extra-host");
     if (!host) return;
 
-    const nowLocal = new Date().toISOString().slice(0, 16);
     const a = local.auditRes;
+    const objetivos = [
+      ["comunicacao", "Comunicação, Mensagem & Escritos (Casa 3 · Mercúrio)"],
+      ["amor", "Amor, Encontro & Casamento (Casa 7 · Vênus)"],
+      ["negocios", "Negócios, Finanças & Contratos (Casa 2 · Júpiter)"],
+      ["carreira", "Carreira, Autoridade & Aprovação (Casa 10 · Sol)"],
+      ["viagem", "Viagens & Mudanças (Casa 9 · Mercúrio)"],
+      ["saude", "Saúde, Cirurgia & Encerramentos (Casa 6 · Marte)"]
+    ];
 
     host.innerHTML = `
       <div id="el-extra-root" style="display:contents;">
@@ -59,29 +97,22 @@ window.EleicoesTalismasExtraUI = (() => {
             <div class="field">
               <label for="elx-objetivo">Objetivo da Eleição</label>
               <select id="elx-objetivo">
-                <option value="comunicacao">Comunicação, Mensagem &amp; Escritos (Casa 3 · Mercúrio)</option>
-                <option value="amor">Amor, Encontro &amp; Casamento (Casa 7 · Vênus)</option>
-                <option value="negocios" selected>Negócios, Finanças &amp; Contratos (Casa 2 · Júpiter)</option>
-                <option value="carreira">Carreira, Autoridade &amp; Aprovação (Casa 10 · Sol)</option>
-                <option value="viagem">Viagens &amp; Mudanças (Casa 9 · Mercúrio)</option>
-                <option value="saude">Saúde, Cirurgia &amp; Encerramentos (Casa 6 · Marte)</option>
+                ${objetivos.map(([val, lbl]) => `<option value="${val}" ${val === local.elxObjetivo ? "selected" : ""}>${lbl}</option>`).join("")}
               </select>
             </div>
             <div class="field">
               <label for="elx-datahora">Data/Hora para Auditar</label>
-              <input type="datetime-local" id="elx-datahora" value="${nowLocal}" />
+              <input type="datetime-local" id="elx-datahora" value="${local.elxDataHora}" />
             </div>
             <div class="field">
               <label for="elx-dias">Intervalo da Busca Top 10</label>
               <select id="elx-dias">
-                <option value="7">Próximos 7 dias</option>
-                <option value="15" selected>Próximos 15 dias</option>
-                <option value="30">Próximos 30 dias</option>
+                ${[7, 15, 30].map((d) => `<option value="${d}" ${Number(local.elxDias) === d ? "selected" : ""}>Próximos ${d} dias</option>`).join("")}
               </select>
             </div>
             <div class="field">
               <label style="display:flex; align-items:center; gap:6px; cursor:pointer; min-height:38px;">
-                <input type="checkbox" id="elx-cruzar-natal" checked />
+                <input type="checkbox" id="elx-cruzar-natal" ${local.elxCruzarNatal ? "checked" : ""} />
                 Sincronizar com o Mapa Natal ativo
               </label>
             </div>
@@ -159,7 +190,6 @@ window.EleicoesTalismasExtraUI = (() => {
     const host = ensureHost("tal-extra-host");
     if (!host) return;
 
-    const nowLocal = new Date().toISOString().slice(0, 16);
     const f = local.ficha;
     const tv = local.talValRes;
 
@@ -170,6 +200,8 @@ window.EleicoesTalismasExtraUI = (() => {
           ${f.kamea.matriz.flat().map((n) => `<div class="kamea-cell">${n}</div>`).join("")}
         </div>
       </div>` : "";
+
+    const mansoesLista = f?.mansoes || Array.from({ length: 28 }, (_, i) => ({ numero: i + 1, nome: `Mansão ${i + 1}`, sad: "" }));
 
     host.innerHTML = `
       <div id="tal-extra-root" style="display:contents;">
@@ -195,7 +227,7 @@ window.EleicoesTalismasExtraUI = (() => {
             </div>
             <div class="field">
               <label for="talx-datahora">Data/Hora Candidata</label>
-              <input type="datetime-local" id="talx-datahora" value="${nowLocal}" />
+              <input type="datetime-local" id="talx-datahora" value="${local.talDataHora}" />
             </div>
             <div class="field field-full">
               <button type="button" class="btn btn-primary" id="btn-talx-validar">⚖ Validar Pelas Regras Rígidas do Picatrix</button>
@@ -238,7 +270,7 @@ window.EleicoesTalismasExtraUI = (() => {
             <div class="field field-full">
               <label for="talx-mansao">Escolha a Mansão Lunar (Propósito Saʿd)</label>
               <select id="talx-mansao">
-                ${(f?.mansoes || Array.from({ length: 28 }, (_, i) => ({ numero: i + 1, nome: `Mansão ${i + 1}`, sad: "" }))).map((m) => `<option value="${m.numero}" ${m.numero === 6 ? "selected" : ""}>#${m.numero} ${m.nome}${m.sad ? ` — ${m.sad}` : ""}</option>`).join("")}
+                ${mansoesLista.map((m) => `<option value="${m.numero}" ${Number(m.numero) === Number(local.talMansaoNum) ? "selected" : ""}>#${m.numero} ${m.nome}${m.sad ? ` — ${m.sad}` : ""}</option>`).join("")}
               </select>
             </div>
             <div class="field field-full">
@@ -271,10 +303,22 @@ window.EleicoesTalismasExtraUI = (() => {
     local.bound = true;
 
     document.addEventListener("change", (e) => {
-      if (e.target.id === "talx-planeta") {
+      if (e.target.id === "elx-objetivo") local.elxObjetivo = e.target.value;
+      else if (e.target.id === "elx-datahora") local.elxDataHora = e.target.value;
+      else if (e.target.id === "elx-dias") local.elxDias = Number(e.target.value) || 15;
+      else if (e.target.id === "elx-cruzar-natal") local.elxCruzarNatal = Boolean(e.target.checked);
+      else if (e.target.id === "talx-datahora") local.talDataHora = e.target.value;
+      else if (e.target.id === "talx-mansao") local.talMansaoNum = Number(e.target.value) || 6;
+      else if (e.target.id === "talx-planeta") {
+        syncTalInputsFromDOM();
         const { mapaId } = getCtx();
         if (mapaId) carregarFicha(mapaId, e.target.value);
       }
+    });
+
+    document.addEventListener("input", (e) => {
+      if (e.target.id === "elx-datahora") local.elxDataHora = e.target.value;
+      else if (e.target.id === "talx-datahora") local.talDataHora = e.target.value;
     });
 
     document.addEventListener("click", async (e) => {
@@ -282,61 +326,78 @@ window.EleicoesTalismasExtraUI = (() => {
       if (!mapaId) return;
 
       if (e.target.id === "btn-elx-auditar") {
-        local.loadingElx = true; renderEleicoesExtra();
+        syncElxInputsFromDOM();
+        const dtIso = new Date(local.elxDataHora).toISOString();
+        local.loadingElx = true;
+        renderEleicoesExtra();
         const res = await fetch(`/api/mapas/${encodeURIComponent(mapaId)}/eleicoes-extra/auditar`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            objetivo: document.getElementById("elx-objetivo")?.value,
-            dataHora: new Date(document.getElementById("elx-datahora")?.value).toISOString(),
-            cruzarNatal: Boolean(document.getElementById("elx-cruzar-natal")?.checked)
+            objetivo: local.elxObjetivo,
+            dataHora: dtIso,
+            cruzarNatal: local.elxCruzarNatal
           })
         });
         local.auditRes = res.ok ? await res.json() : null;
-        local.loadingElx = false; renderEleicoesExtra();
+        local.loadingElx = false;
+        renderEleicoesExtra();
         return;
       }
 
       if (e.target.id === "btn-elx-buscar") {
-        local.loadingElx = true; renderEleicoesExtra();
+        syncElxInputsFromDOM();
+        local.loadingElx = true;
+        renderEleicoesExtra();
         const res = await fetch(`/api/mapas/${encodeURIComponent(mapaId)}/eleicoes-extra/buscar`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            objetivo: document.getElementById("elx-objetivo")?.value,
-            dias: Number(document.getElementById("elx-dias")?.value) || 15,
-            cruzarNatal: Boolean(document.getElementById("elx-cruzar-natal")?.checked)
+            objetivo: local.elxObjetivo,
+            dias: local.elxDias,
+            cruzarNatal: local.elxCruzarNatal
           })
         });
         local.topRes = res.ok ? await res.json() : [];
-        local.loadingElx = false; renderEleicoesExtra();
+        local.loadingElx = false;
+        renderEleicoesExtra();
         return;
       }
 
       if (e.target.id === "btn-talx-validar") {
-        local.loadingTal = true; renderTalismasExtra();
+        syncTalInputsFromDOM();
+        const dtIso = new Date(local.talDataHora).toISOString();
+        local.loadingTal = true;
+        renderTalismasExtra();
         const res = await fetch(`/api/mapas/${encodeURIComponent(mapaId)}/talismas-extra/validar`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            planeta: document.getElementById("talx-planeta")?.value || "Vênus",
-            dataHora: new Date(document.getElementById("talx-datahora")?.value).toISOString()
+            planeta: local.planetaFicha || "Vênus",
+            dataHora: dtIso
           })
         });
         local.talValRes = res.ok ? await res.json() : null;
-        local.loadingTal = false; renderTalismasExtra();
+        local.loadingTal = false;
+        renderTalismasExtra();
         return;
       }
 
       if (e.target.id === "btn-talx-mansao") {
-        local.loadingMansao = true; renderTalismasExtra();
+        syncTalInputsFromDOM();
+        local.loadingMansao = true;
+        renderTalismasExtra();
         const res = await fetch(`/api/mapas/${encodeURIComponent(mapaId)}/talismas-extra/mansao`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ mansaoNum: Number(document.getElementById("talx-mansao")?.value) || 6, dias: 28 })
+          body: JSON.stringify({
+            mansaoNum: local.talMansaoNum,
+            dias: 28
+          })
         });
         local.talMansaoRes = res.ok ? await res.json() : [];
-        local.loadingMansao = false; renderTalismasExtra();
+        local.loadingMansao = false;
+        renderTalismasExtra();
       }
     });
 
