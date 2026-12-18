@@ -20,6 +20,7 @@ const {
     auditElectionMoment,
     searchTopElectionsExtra,
     validatePlanetaryTalismanMoment,
+    validateMansionTalismanMoment,
     searchMansionTalismanWindows,
     getMansoesCatalogAndNow,
     getTalismanRitualSheet
@@ -206,6 +207,20 @@ module.exports = function createModulosAvancadosRouter(db, computeFullChart) {
             res.json(getMansoesCatalogAndNow(mapa, c));
         } catch (err) {
             res.status(500).json({ erro: "Falha ao carregar catálogo das 28 Mansões Lunares.", detalhe: err.message });
+        }
+    });
+
+    router.post("/:id/talismas-extra/mansao/validar", (req, res) => {
+        try {
+            const mapa = db.buscarPorId(req.params.id);
+            if (!mapa) return res.status(404).json({ erro: "Mapa não encontrado." });
+            const { dataHora, mansaoNum } = req.body || {};
+            const dt = dataHora ? new Date(dataHora) : new Date();
+            const safeDt = Number.isNaN(dt.getTime()) ? new Date() : dt;
+            const c = computeFullChart(mapa, safeDt);
+            res.json(validateMansionTalismanMoment(safeDt, mapa, c, mansaoNum || "auto"));
+        } catch (err) {
+            res.status(500).json({ erro: "Falha ao validar horário para Mansão Lunar.", detalhe: err.message });
         }
     });
 

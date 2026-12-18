@@ -40,10 +40,15 @@ window.EleicoesTalismasExtraUI = (() => {
     mansaoBuscaAngulo: "qualquer",
     mansaoBuscaOrdem: "proximo",
     mansaoResultados: null,
+    // Estado Validador Manual de Data/Hora (Mansões Lunares)
+    mansaoValDataHora: getLocalDateTimeInputValue(),
+    mansaoValNum: "auto",
+    mansaoValRes: null,
     loadingElx: false,
     loadingTal: false,
     loadingMansaoCat: false,
     loadingMansaoBusca: false,
+    loadingMansaoVal: false,
     bound: false
   };
 
@@ -144,6 +149,13 @@ window.EleicoesTalismasExtraUI = (() => {
     if (faseEl) local.mansaoBuscaFase = faseEl.value;
     if (angEl) local.mansaoBuscaAngulo = angEl.value;
     if (ordEl) local.mansaoBuscaOrdem = ordEl.value;
+  }
+
+  function syncMansaoValInputsFromDOM() {
+    const dtEl = document.getElementById("tm-val-datahora");
+    const numEl = document.getElementById("tm-val-num");
+    if (dtEl && dtEl.value) local.mansaoValDataHora = dtEl.value;
+    if (numEl) local.mansaoValNum = numEl.value;
   }
 
   /* ==========================================================================
@@ -277,7 +289,6 @@ window.EleicoesTalismasExtraUI = (() => {
   function renderTalismasExtra() {
     const { tab, mapaId } = getCtx();
     if (tab !== "talismas" || !mapaId) return;
-    // Não renderiza o validador planetário quando a sub-aba ativa é a das 28 Mansões Lunares
     if (document.getElementById("tal-mansoes-tab-host")) return;
 
     const host = ensureHost("tal-extra-host");
@@ -399,6 +410,29 @@ window.EleicoesTalismasExtraUI = (() => {
     drawMansoesTab();
   }
 
+  async function executarValidacaoMansao(mapaId) {
+    syncMansaoValInputsFromDOM();
+    const dtObj = new Date(local.mansaoValDataHora);
+    const dtIso = Number.isNaN(dtObj.getTime()) ? new Date().toISOString() : dtObj.toISOString();
+    local.loadingMansaoVal = true;
+    drawMansoesTab();
+    try {
+      const res = await fetch(`/api/mapas/${encodeURIComponent(mapaId)}/talismas-extra/mansao/validar`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          dataHora: dtIso,
+          mansaoNum: local.mansaoValNum || "auto"
+        })
+      });
+      local.mansaoValRes = res.ok ? await res.json() : null;
+    } catch (_) {
+      local.mansaoValRes = null;
+    }
+    local.loadingMansaoVal = false;
+    drawMansoesTab();
+  }
+
   function drawMansoesTab() {
     const host = local.mansoesHost;
     if (!host || !document.body.contains(host)) return;
@@ -411,6 +445,7 @@ window.EleicoesTalismasExtraUI = (() => {
     const cat = local.mansoesCatalogo;
     const mansoes = cat?.mansoes || [];
     const agora = cat?.agora || null;
+    const valRes = local.mansaoValRes;
     const mansaoSel = mansoes.find((m) => Number(m.numero) === Number(local.mansaoBuscaNum)) || mansoes[5] || null;
     const mansoesFiltradas = local.mansaoCatFiltro === "todas"
       ? mansoes
@@ -485,7 +520,83 @@ window.EleicoesTalismasExtraUI = (() => {
           </div>
         </section>` : ""}
 
-        <!-- 3. BUSCADOR COMPLETO DE JANELAS POR MANSÃO -->
+        <!-- 3. VALIDADOR MANUAL DE DATA E HORÁRIO PARA MANSÃO LUNAR -->
+        <section class="card col-12" id="tm-validador-section">
+          <div class="card-header">
+            <div>
+              <span class="kicker">DIAGNÓSTICO PONTUAL · AUDITORIA DE HORÁRIO ESCOLHIDO MANUALMENTE</span>
+              <h2 class="serif-title">Validar Data e Horário para Talismã de Mansão Lunar</h2>
+            </div>
+          </div>
+
+          <div class="guide-note module-intro-box">
+            <strong>Já tem uma data e hora em mente?</strong>
+            Informe o horário desejado abaixo para verificar automaticamente em qual das 28 Mansões a Lua se encontra e se o instante está qualificado para talismã (ou selecione uma Mansão específica para conferir se o horário bate com ela).
+          </div>
+
+          <div class="form-grid form-grid-3" style="margin-bottom:14px; align-items:end;">
+            <div class="field">
+              <label for="tm-val-datahora">Data e Hora Candidata</label>
+              <input type="datetime-local" id="tm-val-datahora" value="${local.mansaoValDataHora}" />
+            </div>
+            <div class="field">
+              <label for="tm-val-num">Mansão Desejada (opcional)</label>
+              <select id="tm-val-num">
+                <option value="auto" ${local.mansaoValNum === "auto" ? "selected" : ""}>Detectar automaticamente pela data/hora</option>
+                ${mansoes.map((m) => `<option value="${m.numero}" ${String(m.numero) === String(local.mansaoValNum) ? "selected" : ""}>#${m.numero} ${m.nome} (${m.traducao}) [${m.natureza}]</option>`).join("")}
+              </select>
+            </div>
+            <div class="field">
+              <button type="button" class="btn btn-primary" id="btn-tm-validar">⚖ Verificar Data e Horário</button>
+            </div>
+          </div>
+
+          ${local.loadingMansaoVal ? `<p class="muted">Auditando posição lunar, Mansão, aspectos e critérios do Picatrix...</p>` : ""}
+
+          ${valRes ? `
+            <div class="interp-item" style="border-left:4px solid ${valRes.aptoTalisma ? "var(--success)" : valRes.score >= 55 && valRes.coincideMansao ? "var(--accent)" : "var(--danger)"}; margin-bottom:0;">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:8px;">
+                <div style="display:flex; align-items:center; gap:12px;">
+                  <div class="score-circle">${valRes.score}%</div>
+                  <div>
+                    <strong style="font-size:0.98rem;">${valRes.dataLocal} · Mansão ${valRes.mansao} (${valRes.traducao})</strong>
+                    <div class="muted" style="font-size:0.8rem; margin-top:2px;">
+                      Lua ${valRes.posicaoLua} (${valRes.faseLua}) · ASC ${valRes.ascFormatado} · MC ${valRes.mcFormatado} · Hora ${valRes.horaRegente}
+                    </div>
+                  </div>
+                </div>
+                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                  ${pillNat(valRes.natureza)}
+                  <span class="pill ${valRes.aptoTalisma ? "pill-ok" : "pill-warn"}">${valRes.statusLabel}</span>
+                  <button type="button" class="btn btn-sm btn-ghost" id="btn-tm-val-ics">📥 Agenda (.ics)</button>
+                </div>
+              </div>
+
+              <div class="qe-grid-2" style="margin-top:8px;">
+                <div class="qe-card" style="background:var(--bg-card); border-color:var(--success);">
+                  <h4 style="color:var(--success);">✓ Critérios Atendidos (${(valRes.fatores || []).length})</h4>
+                  ${(valRes.fatores || []).map((ft) => `<p style="font-size:0.8rem; margin-top:4px; color:var(--text-primary);">• ${ft}</p>`).join("") || `<p class="muted" style="font-size:0.79rem;">Nenhum critério forte atendido.</p>`}
+                </div>
+                <div class="qe-card" style="background:var(--bg-card); border-color:${(valRes.alertas || []).length ? "var(--danger)" : "var(--border)"};">
+                  <h4 style="color:${(valRes.alertas || []).length ? "var(--danger)" : "var(--text-primary)"};">⚠ Alertas &amp; Impedimentos (${(valRes.alertas || []).length})</h4>
+                  ${(valRes.alertas || []).map((al) => `<p style="font-size:0.8rem; margin-top:4px; color:var(--text-primary);">• ${al}</p>`).join("") || `<p style="font-size:0.8rem; margin-top:4px; color:var(--success);">Sem impedimentos clássicos neste horário.</p>`}
+                </div>
+              </div>
+
+              ${valRes.ponteNatal ? `<p style="font-size:0.83rem; margin-top:10px; color:var(--accent-strong);"><strong>Relação com seu Mapa Natal:</strong> ${valRes.ponteNatal}</p>` : ""}
+
+              <div class="mansion-media" style="margin-top:10px; padding-top:10px; border-top:1px dashed var(--border);">
+                ${getMansionImgHTML(valRes.mansaoNum, valRes.mansao)}
+                <div style="font-size:0.82rem; line-height:1.52;">
+                  <p style="margin:0; color:var(--text-primary);"><strong>Anjo:</strong> ${valRes.anjo} · <strong>Faixa:</strong> ${valRes.faixaTropical} · <strong>Incenso:</strong> ${valRes.incenso} · <strong>Material:</strong> ${valRes.material}</p>
+                  <p style="margin-top:4px; color:var(--text-primary);"><strong>Imagem (Picatrix):</strong> ${valRes.imagemPicatrix}</p>
+                  <p style="margin-top:4px;"><strong style="color:var(--success);">Favorece (Saʿd):</strong> ${valRes.proposito} · <strong style="color:var(--danger);">Evitar (Naḥs):</strong> ${valRes.nahs}</p>
+                </div>
+              </div>
+            </div>` : ""}
+        </section>
+
+        <!-- 4. BUSCADOR COMPLETO DE JANELAS POR MANSÃO -->
         <section class="card col-12" id="tm-buscador-section">
           <div class="card-header">
             <div>
@@ -592,7 +703,7 @@ window.EleicoesTalismasExtraUI = (() => {
           ` : `<p class="muted" style="font-size:0.84rem;">Selecione uma Mansão acima (ou clique em qualquer uma no catálogo abaixo) e aperte em <strong>Buscar Janelas da Mansão Selecionada</strong>.</p>`}
         </section>
 
-        <!-- 4. CATÁLOGO INTERATIVO DAS 28 MANSÕES LUNARES -->
+        <!-- 5. CATÁLOGO INTERATIVO DAS 28 MANSÕES LUNARES -->
         <section class="card col-12">
           <div class="card-header">
             <div>
@@ -667,18 +778,20 @@ window.EleicoesTalismasExtraUI = (() => {
       else if (e.target.id === "tm-mansao-fase") local.mansaoBuscaFase = e.target.value;
       else if (e.target.id === "tm-mansao-angulo") local.mansaoBuscaAngulo = e.target.value;
       else if (e.target.id === "tm-mansao-ordem") local.mansaoBuscaOrdem = e.target.value;
+      else if (e.target.id === "tm-val-datahora") local.mansaoValDataHora = e.target.value;
+      else if (e.target.id === "tm-val-num") local.mansaoValNum = e.target.value;
     });
 
     document.addEventListener("input", (e) => {
       if (e.target.id === "elx-datahora") local.elxDataHora = e.target.value;
       else if (e.target.id === "talx-datahora") local.talDataHora = e.target.value;
+      else if (e.target.id === "tm-val-datahora") local.mansaoValDataHora = e.target.value;
     });
 
     document.addEventListener("click", async (e) => {
       const { mapaId } = getCtx();
       if (!mapaId) return;
 
-      // Filtro de categoria do catálogo de Mansões
       const catBtn = e.target.closest("[data-tm-cat]");
       if (catBtn) {
         local.mansaoCatFiltro = catBtn.dataset.tmCat;
@@ -686,7 +799,6 @@ window.EleicoesTalismasExtraUI = (() => {
         return;
       }
 
-      // Selecionar mansão direto do catálogo ou do card "Céu Agora" e já buscar
       const pickBtn = e.target.closest("[data-tm-pick]");
       if (pickBtn) {
         local.mansaoBuscaNum = Number(pickBtn.dataset.tmPick) || 6;
@@ -696,11 +808,20 @@ window.EleicoesTalismasExtraUI = (() => {
         return;
       }
 
-      // Exportar .ics de um cartão de Mansão
       const icsBtn = e.target.closest("[data-tm-ics-idx]");
       if (icsBtn && Array.isArray(local.mansaoResultados)) {
         const ev = local.mansaoResultados[Number(icsBtn.dataset.tmIcsIdx)];
         if (ev) exportMansionICS(ev);
+        return;
+      }
+
+      if (e.target.id === "btn-tm-val-ics" && local.mansaoValRes) {
+        exportMansionICS(local.mansaoValRes);
+        return;
+      }
+
+      if (e.target.id === "btn-tm-validar") {
+        await executarValidacaoMansao(local.mansoesMapaId || mapaId);
         return;
       }
 

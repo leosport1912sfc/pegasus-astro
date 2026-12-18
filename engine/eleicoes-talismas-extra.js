@@ -252,7 +252,7 @@ const LUNAR_MANSIONS_RAW = [
         sad: "Recuperação da saúde, cura de doenças, libertação de entraves e fuga de perigos.",
         nahs: "Casamento e contratações de longo prazo.",
         imagemPicatrix: "Um homem com asas nos pés usando elmo sobre a cabeça.",
-        incenso: "Mercúrio vegetal / lavanda e olíbano.",
+        incenso: "Lavanda e olíbano.",
         material: "Ferro polido ou prata.",
         usoPratico: "Tradicionalmente usada para acelerar recuperação física, sair de impasses difíceis e romper amarras."
     },
@@ -272,7 +272,7 @@ const LUNAR_MANSIONS_RAW = [
         sad: "Máxima fortuna em casamento, negócios, multiplicação de bens, vitória e honras públicas.",
         nahs: "Ações mesquinhas ou desonestas.",
         imagemPicatrix: "Uma mulher amamentando seu filho (símbolo de multiplicação e abundância).",
-        incenso: "Açafrão, olíbano e benjoim (ou chifre/âmbar conforme a tradição clássica).",
+        incenso: "Açafrão, olíbano e benjoim.",
         material: "Prata, ouro ou papel gravado guardado junto às finanças.",
         usoPratico: "Considerada a mais auspiciosa das 28 mansões para prosperidade, multiplicação de recursos, harmonia conjugal e êxito amplo."
     },
@@ -329,8 +329,6 @@ const LUNAR_MANSIONS_FULL = LUNAR_MANSIONS_RAW.map((m) => {
     };
 });
 
-const MANSIONS_SAD = LUNAR_MANSIONS_FULL.map((m) => [m.numero, m.nome, m.sad]);
-
 function getHouseSI(ascLon, lon) {
     return ((Math.floor(norm360(lon) / 30) - Math.floor(norm360(ascLon) / 30) + 12) % 12) + 1;
 }
@@ -365,7 +363,6 @@ function evaluateElectionMoon(raw, objetivoCfg) {
     const verdes = [], amarelos = [], vermelhos = [];
     let score = 50;
 
-    // 1. Via Combusta (195° a 225° — exceção Spica ~203.85°)
     const inViaCombusta = luaLon >= 195 && luaLon <= 225;
     const nearSpica = angularDiff(luaLon, 203.85) <= 1.5;
     if (inViaCombusta && !nearSpica) {
@@ -376,7 +373,6 @@ function evaluateElectionMoon(raw, objetivoCfg) {
         verdes.push("Lua em conjunção protetora com Spica (~23°50' Libra), anulando a Via Combusta.");
     }
 
-    // 2. Fase e Combustão/Cazimi
     const elong = norm360(luaLon - solLon);
     const crescente = elong > 0 && elong < 180;
     const distSol = angularDiff(luaLon, solLon);
@@ -396,7 +392,6 @@ function evaluateElectionMoon(raw, objetivoCfg) {
         amarelos.push(`Lua ${crescente ? "Crescente" : "Minguante"} (o objetivo costuma preferir fase ${objetivoCfg?.faseIdeal || "crescente"}).`);
     }
 
-    // 3. Void of Course (próximo aspecto aplicativo antes de sair do signo)
     const grausRestantes = 30 - (luaLon % 30);
     const apps = [];
     for (const [pNome, pObj] of Object.entries(raw.planets)) {
@@ -695,7 +690,6 @@ function evaluateMansionWindow(dateUtc, mapa, calculoNatal, mansaoObj) {
     const alertas = [];
     let score = 45;
 
-    // 1. Casa / Angularidade da Lua
     if (casaLua === 1 || casaLua === 10) {
         score += 24;
         fatores.push(`Lua angular na Casa ${casaLua} (${casaLua === 1 ? "ascendendo" : "culminando"}) — máxima força talismânica (+24)`);
@@ -704,10 +698,9 @@ function evaluateMansionWindow(dateUtc, mapa, calculoNatal, mansaoObj) {
         fatores.push(`Lua bem posicionada na Casa ${casaLua} (+14)`);
     } else {
         score -= 12;
-        alertas.push(`Lua na Casa ${casaLua} (cadente/menos ativa)`);
+        alertas.push(`Lua na Casa ${casaLua} (cadente/menos ativa para consagração)`);
     }
 
-    // 2. Fase Lunar compatível com a Mansão
     const faseOk = (mansaoObj.faseRecomendada === "crescente" && luaInfo.fase === "Crescente")
         || (mansaoObj.faseRecomendada === "minguante" && luaInfo.fase === "Minguante");
     if (faseOk) {
@@ -717,10 +710,9 @@ function evaluateMansionWindow(dateUtc, mapa, calculoNatal, mansaoObj) {
         alertas.push(`Lua ${luaInfo.fase} (esta Mansão prefere fase ${mansaoObj.faseRecomendada})`);
     }
 
-    // 3. Livre de Combustão e Fora de Curso
     if (luaInfo.distSol <= 12.0 && luaInfo.distSol > 0.28) {
         score -= 22;
-        alertas.push(`Lua muito próxima do Sol (${luaInfo.distSol}°)`);
+        alertas.push(`Lua muito próxima do Sol / Combusta (${luaInfo.distSol}°)`);
     } else {
         score += 8;
         fatores.push(`Lua livre da combustão solar (${luaInfo.distSol}°) (+8)`);
@@ -743,7 +735,6 @@ function evaluateMansionWindow(dateUtc, mapa, calculoNatal, mansaoObj) {
         }
     }
 
-    // 4. Aspectos exatos de Marte/Saturno à Lua
     const tensoMal = [];
     for (const mN of ["Marte", "Saturno"]) {
         const d = angularDiff(luaLon, raw.planets[mN].lon);
@@ -758,14 +749,12 @@ function evaluateMansionWindow(dateUtc, mapa, calculoNatal, mansaoObj) {
         fatores.push("Livre de conjunção, quadratura ou oposição de Marte e Saturno (+10)");
     }
 
-    // 5. Hora Planetária benéfica / lunar
     const horaP = ph.currentHour.planeta;
     if (["Lua", "Vênus", "Júpiter"].includes(horaP)) {
         score += 8;
         fatores.push(`Hora Planetária favorável de ${horaP} (${ph.currentHour.inicio}–${ph.currentHour.fim}) (+8)`);
     }
 
-    // 6. Ponte com o Mapa Natal
     let ponteNatal = "";
     if (calculoNatal) {
         const casaNoNatal = getHouseSI(calculoNatal.angulos.asc.lon, luaLon);
@@ -781,7 +770,7 @@ function evaluateMansionWindow(dateUtc, mapa, calculoNatal, mansaoObj) {
 
     score = Math.max(0, Math.min(100, score));
     const aptoTalisma = score >= 70 && !luaInfo.voidOfCourse && tensoMal.length === 0 && luaInfo.distSol > 12.0;
-    const statusLabel = aptoTalisma ? "✓ Apto para Talismã" : score >= 55 ? "Bom para Eleição / Prece" : "Com Ressalvas";
+    const statusLabel = aptoTalisma ? "✓ Apto para Talismã" : score >= 55 ? "Bom para Eleição / Prece" : "Não Qualificado";
 
     return {
         dataIso: dateUtc.toISOString(),
@@ -792,9 +781,12 @@ function evaluateMansionWindow(dateUtc, mapa, calculoNatal, mansaoObj) {
         natureza: mansaoObj.natureza,
         anjo: mansaoObj.anjo,
         proposito: mansaoObj.sad,
+        nahs: mansaoObj.nahs,
+        faixaTropical: mansaoObj.faixaTropical,
         imagemPicatrix: mansaoObj.imagemPicatrix,
         incenso: mansaoObj.incenso,
         material: mansaoObj.material,
+        usoPratico: mansaoObj.usoPratico,
         posicaoLua: `${decomposeLon(luaLon).formatado} (Casa ${casaLua})`,
         casaLua,
         ascFormatado: decomposeLon(ascLon).formatado,
@@ -811,8 +803,49 @@ function evaluateMansionWindow(dateUtc, mapa, calculoNatal, mansaoObj) {
     };
 }
 
+/* Validação manual de uma data/horário escolhidos pelo usuário */
+function validateMansionTalismanMoment(dateUtc, mapa, calculoNatal = null, mansaoEsperada = null) {
+    const { raw } = getMomentChart(dateUtc, mapa);
+    const luaLon = raw.planets.Lua.lon;
+    const mIdx = Math.floor(luaLon / MANSION_SPAN);
+    const mansaoReal = LUNAR_MANSIONS_FULL[mIdx] || LUNAR_MANSIONS_FULL[0];
+    const aval = evaluateMansionWindow(dateUtc, mapa, calculoNatal, mansaoReal);
+
+    const numEsperado = mansaoEsperada && mansaoEsperada !== "auto"
+        ? Math.max(1, Math.min(28, Number(mansaoEsperada)))
+        : null;
+    const mansaoAlvoObj = numEsperado ? LUNAR_MANSIONS_FULL[numEsperado - 1] : null;
+    const coincideMansao = !numEsperado || numEsperado === mansaoReal.numero;
+
+    const alertas = [...(aval.alertas || [])];
+    let scoreFinal = aval.score;
+    let aptoFinal = aval.aptoTalisma;
+    let statusFinal = aval.statusLabel;
+
+    if (!coincideMansao && mansaoAlvoObj) {
+        alertas.unshift(
+            `Mansão divergente: neste horário a Lua ocupa a Mansão #${mansaoReal.numero} ${mansaoReal.nome} (${mansaoReal.faixaTropical}), e não a Mansão #${mansaoAlvoObj.numero} ${mansaoAlvoObj.nome} (${mansaoAlvoObj.faixaTropical}).`
+        );
+        aptoFinal = false;
+        scoreFinal = Math.min(35, scoreFinal);
+        statusFinal = "✕ Mansão Diferente da Escolhida";
+    } else if (!aptoFinal && scoreFinal < 55) {
+        statusFinal = "✕ Não Qualificado para Talismã";
+    }
+
+    return {
+        ...aval,
+        score: scoreFinal,
+        aptoTalisma: aptoFinal,
+        statusLabel: statusFinal,
+        alertas,
+        coincideMansao,
+        mansaoEsperada: mansaoAlvoObj ? `#${mansaoAlvoObj.numero} ${mansaoAlvoObj.nome}` : null
+    };
+}
+
 function getCurrentLunarMansionStatus(mapa, calculoNatal = null, refDate = new Date()) {
-    const { raw, ph, parts } = getMomentChart(refDate, mapa);
+    const { raw, parts } = getMomentChart(refDate, mapa);
     const luaLon = raw.planets.Lua.lon;
     const mIdx = Math.floor(luaLon / MANSION_SPAN);
     const mansao = LUNAR_MANSIONS_FULL[mIdx] || LUNAR_MANSIONS_FULL[0];
@@ -878,7 +911,6 @@ function searchMansionTalismanWindows(mapa, optsOrNum = 6, diasFallback = 28, ca
         candidatos.sort((a, b) => new Date(a.dataIso) - new Date(b.dataIso));
     }
 
-    // Deduplica janelas muito próximas (menos de 4h), preservando a melhor dentro do bloco
     const filtrados = [];
     for (const c of candidatos) {
         const ms = new Date(c.dataIso).getTime();
@@ -911,6 +943,7 @@ module.exports = {
     auditElectionMoment,
     searchTopElectionsExtra,
     validatePlanetaryTalismanMoment,
+    validateMansionTalismanMoment,
     searchMansionTalismanWindows,
     getCurrentLunarMansionStatus,
     getMansoesCatalogAndNow,

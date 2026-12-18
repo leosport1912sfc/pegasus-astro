@@ -2573,19 +2573,19 @@ function render() {
     window.PrevisoesAvancadasUI?.mount(document.getElementById("previsoes-avancadas-host"), mapa.id, State.dataPrevisoes);
 
     /* ----------------------------------------------------------------------
-       ABA 5: TALISMÃS (PLANETÁRIOS · ESTRELAS FIXAS · 28 MANSÕES LUNARES)
-       ---------------------------------------------------------------------- */
-    } else if (State.activeTab === "talismas") {
-        const agora = new Date();
-        const hojeDataStr = agora.toISOString().slice(0, 10);
-        const fimMesStr = addMonthsToDateStr(agora, 1);
-        if (!State.talismasSemana) {
-            carregarTalismasSemana().then(() => { if (State.activeTab === "talismas") render(); });
-        }
+      ABA 5: TALISMÃS (PLANETÁRIOS · ESTRELAS FIXAS · 28 MANSÕES LUNARES)
+      ---------------------------------------------------------------------- */
+  } else if (State.activeTab === "talismas") {
+    const agora = new Date();
+    const hojeDataStr = agora.toISOString().slice(0, 10);
+    const fimMesStr = addMonthsToDateStr(agora, 1);
+    if (!State.talismasSemana) {
+      carregarTalismasSemana().then(() => { if (State.activeTab === "talismas") render(); });
+    }
 
-        const semJanelas = State.talismasSemana?.janelas || [];
+    const semJanelas = State.talismasSemana?.janelas || [];
 
-        const talismasHeaderHtml = `
+    const talismasHeaderHtml = `
         ${window.GuiasAbasUI?.buildGuideHTML("talismas") || ""}
         ${getChapterBannerTag("talismas", "Talismãs") ? `<section class="card col-12" style="padding:14px;">${getChapterBannerTag("talismas", "Talismãs")}</section>` : ""}
 
@@ -2608,59 +2608,61 @@ function render() {
             </div>` : ""}
         </section>`;
 
-        if (State.talismasSubTab === "mansoes") {
-            elContent.innerHTML = `
-                ${talismasHeaderHtml}
-                <div id="tal-mansoes-tab-host" style="display:contents;"></div>`;
-            applyCmsEdits(mapa.id);
-            window.EleicoesTalismasExtraUI?.renderMansoesTab(
-                document.getElementById("tal-mansoes-tab-host"),
-                mapa.id,
-                State.imagens?.mansoes || {}
-            );
-        } else {
-            elContent.innerHTML = `
-            ${talismasHeaderHtml}
+    if (State.talismasSubTab === "mansoes") {
+      elContent.innerHTML = `
+        ${talismasHeaderHtml}
+        <div id="tal-mansoes-tab-host" style="display:contents;"></div>`;
+      applyCmsEdits(mapa.id);
+      window.EleicoesTalismasExtraUI?.renderMansoesTab(
+        document.getElementById("tal-mansoes-tab-host"),
+        mapa.id,
+        State.imagens?.mansoes || {}
+      );
+    } else {
+      elContent.innerHTML = `
+        ${talismasHeaderHtml}
 
-            <section class="card col-12">
-                <div class="card-header">
-                    <div><span class="kicker">PRÓXIMOS 7 DIAS</span><h2 class="serif-title">A Semana pela Frente (Janelas Talismânicas)</h2></div>
-                    <button type="button" class="btn btn-sm btn-ghost" id="btn-hoje-dia-semana">📅 O Dia e a Semana pela Frente</button>
-                </div>
-                ${State.talismasSemana === null
-                    ? `<p class="muted">Varrendo janelas talismânicas desta semana...</p>`
-                    : semJanelas.length
-                        ? `<div class="canopy-deck-grid">${semJanelas.map((j, idx) => `<button type="button" class="canopy-deck-card" data-semana-tal-idx="${idx}"><span class="kicker">${j.anguloTag} · ${j.score}%</span><strong>${j.alvo}</strong><div class="muted" style="font-size:0.75rem; margin-top:3px;">${fmtDataBR(j.dataIso)} · ${j.janelaHora}</div></button>`).join("")}</div>`
-                        : `<p class="muted">Nenhum momento rigoroso de talismã nos próximos 7 dias. Use o buscador abaixo para intervalos maiores.</p>`}
-            </section>
+        <section class="card col-12">
+            <div class="card-header">
+                <div><span class="kicker">PRÓXIMOS 7 DIAS</span><h2 class="serif-title">A Semana pela Frente (Janelas Talismânicas)</h2></div>
+                <button type="button" class="btn btn-sm btn-ghost" id="btn-hoje-dia-semana">📅 O Dia e a Semana pela Frente</button>
+            </div>
+            ${State.talismasSemana === null
+          ? `<p class="muted">Varrendo janelas talismânicas desta semana...</p>`
+          : semJanelas.length
+            ? `<div class="canopy-deck-grid">${semJanelas.map((j, idx) => `<button type="button" class="canopy-deck-card" data-semana-tal-idx="${idx}"><span class="kicker">${j.anguloTag} · ${j.score}%</span><strong>${j.alvo}</strong><div class="muted" style="font-size:0.75rem; margin-top:3px;">${fmtDataBR(j.dataIso)} · ${j.janelaHora}</div></button>`).join("")}</div>`
+            : `<p class="muted">Nenhum momento rigoroso de talismã nos próximos 7 dias. Use o buscador abaixo para intervalos maiores.</p>`}
+        </section>
 
-            <section class="card col-12">
-                <div class="card-header"><div><span class="kicker">${State.talismasSubTab === "planetarios" ? "ṬILASMĀT AL-KAWĀKIB · 7 PLANETAS CLÁSSICOS" : "15 ESTRELAS BEHENIANAS · PICATRIX"}</span><h2 class="serif-title">Filtros de Busca Talismânica</h2></div></div>
-                <div class="form-grid form-grid-4">
-                    <div class="field field-full">
-                        <label>${State.talismasSubTab === "planetarios" ? "Planetas" : "Estrelas Behenianas"}</label>
-                        <div class="checks-inline" id="tal-alvos-checks">
-                            ${(State.talismasSubTab === "planetarios" ? PLANETAS_LISTA : BEHENIANAS_LISTA).map((n) => `<label><input type="checkbox" value="${n}" checked /> ${n}</label>`).join("")}
-                        </div>
+        <section class="card col-12">
+            <div class="card-header"><div><span class="kicker">${State.talismasSubTab === "planetarios" ? "ṬILASMĀT AL-KAWĀKIB · 7 PLANETAS CLÁSSICOS" : "15 ESTRELAS BEHENIANAS · PICATRIX"}</span><h2 class="serif-title">Filtros de Busca Talismânica</h2></div></div>
+            <div class="form-grid form-grid-4">
+                <div class="field field-full">
+                    <label>${State.talismasSubTab === "planetarios" ? "Planetas" : "Estrelas Behenianas"}</label>
+                    <div class="checks-inline" id="tal-alvos-checks">
+                        ${(State.talismasSubTab === "planetarios" ? PLANETAS_LISTA : BEHENIANAS_LISTA).map((n) => `<label><input type="checkbox" value="${n}" checked /> ${n}</label>`).join("")}
                     </div>
-                    <div class="field"><label for="tal-fase">Fase da Lua</label><select id="tal-fase"><option value="qualquer">Qualquer</option><option value="crescente">Crescente</option><option value="minguante">Minguante</option></select></div>
-                    <div class="field"><label for="tal-mov">Movimento Lunar</label><select id="tal-mov"><option value="qualquer">Qualquer</option><option value="aplicando">Em aplicação</option><option value="separando">Separando</option></select></div>
-                    <div class="field"><label for="tal-angulo">Ângulo</label><select id="tal-angulo"><option value="qualquer">ASC ou MC</option><option value="asc">ASC</option><option value="mc">MC</option></select></div>
-                    <div class="field"><label for="tal-mansao">Mansão</label><select id="tal-mansao"><option value="qualquer">Qualquer</option>${Array.from({ length: 28 }, (_, i) => `<option value="${i + 1}">Mansão #${i + 1}</option>`).join("")}</select></div>
-                    <div class="field"><label for="tal-de">De</label><input type="date" id="tal-de" value="${hojeDataStr}" /></div>
-                    <div class="field"><label for="tal-ate">Até</label><input type="date" id="tal-ate" value="${fimMesStr}" /></div>
-                    <div class="field"><label for="tal-ordenar">Ordenar por</label><select id="tal-ordenar"><option value="proximo">Mais próximo</option><option value="qualidade">Melhor valorados</option></select></div>
-                    <div class="field" style="justify-content:flex-end;"><button type="button" class="btn btn-primary" id="btn-buscar-talismas">🔍 Buscar janelas talismânicas</button></div>
                 </div>
-            </section>
+                <div class="field"><label for="tal-fase">Fase da Lua</label><select id="tal-fase"><option value="qualquer">Qualquer</option><option value="crescente">Crescente</option><option value="minguante">Minguante</option></select></div>
+                <div class="field"><label for="tal-mov">Movimento Lunar</label><select id="tal-mov"><option value="qualquer">Qualquer</option><option value="aplicando">Em aplicação</option><option value="separando">Separando</option></select></div>
+                <div class="field"><label for="tal-angulo">Ângulo</label><select id="tal-angulo"><option value="qualquer">ASC ou MC</option><option value="asc">ASC</option><option value="mc">MC</option></select></div>
+                <div class="field"><label for="tal-mansao">Mansão</label><select id="tal-mansao"><option value="qualquer">Qualquer</option>${Array.from({ length: 28 }, (_, i) => `<option value="${i + 1}">Mansão #${i + 1}</option>`).join("")}</select></div>
+                <div class="field"><label for="tal-de">De</label><input type="date" id="tal-de" value="${hojeDataStr}" /></div>
+                <div class="field"><label for="tal-ate">Até</label><input type="date" id="tal-ate" value="${fimMesStr}" /></div>
+                <div class="field"><label for="tal-ordenar">Ordenar por</label><select id="tal-ordenar"><option value="proximo">Mais próximo</option><option value="qualidade">Melhor valorados</option></select></div>
+                <div class="field" style="justify-content:flex-end;"><button type="button" class="btn btn-primary" id="btn-buscar-talismas">🔍 Buscar janelas talismânicas</button></div>
+            </div>
+        </section>
 
-            <section class="card col-12">
-                <div class="card-header"><div><span class="kicker">RESULTADOS (CLIQUE PARA KAMEA, SIGILO &amp; RODA DUPLA)</span><h2 class="serif-title">Janelas Qualificadas</h2></div></div>
-                <div id="tal-resultados"><p class="muted">Selecione os filtros acima e clique em <strong>Buscar janelas talismânicas</strong>.</p></div>
-            </section>`;
-            applyCmsEdits(mapa.id);
-            window.GuiasAbasUI?.enhanceTalismas(elContent);
-        } else if (State.activeTab === "retificacao") {
+        <section class="card col-12">
+            <div class="card-header"><div><span class="kicker">RESULTADOS (CLIQUE PARA KAMEA, SIGILO &amp; RODA DUPLA)</span><h2 class="serif-title">Janelas Qualificadas</h2></div></div>
+            <div id="tal-resultados"><p class="muted">Selecione os filtros acima e clique em <strong>Buscar janelas talismânicas</strong>.</p></div>
+        </section>`;
+      applyCmsEdits(mapa.id);
+      window.GuiasAbasUI?.enhanceTalismas(elContent);
+    }
+
+  } else if (State.activeTab === "retificacao") {
     window.RetificacaoUI.render(elContent, mapa, {
       theme: State.theme,
       onMapaAtualizado: () => carregarMapas()
