@@ -284,7 +284,9 @@
 
         const nativeName = escapeXml(calculo.nomeMapa || "Mapa Natal");
         const sectText = `Seita: ${calculo.seita || "—"}`;
-        const almutenText = `Almuten: ${calculo.almuten.vencedor} (${calculo.almuten.pontos} pts)`;
+        const almutenText = calculo.almuten?.vencedor
+            ? `Almuten: ${calculo.almuten.vencedor} (${calculo.almuten.pontos} pts)`
+            : "Almuten: —";
         const fortSummary = fort ? `⊗ Fortuna: ${fmtDM(fort.lon)} ${fort.signo}` : "⊗ Fortuna: —";
         const spirSummary = spir ? `⊕ Espírito: ${fmtDM(spir.lon)} ${spir.signo}` : "⊕ Espírito: —";
         const anglesSummary = `ASC ${fmtDM(calculo.angulos.asc.lon)} ${SIGN_INFO[ascSignIndex].glyph} • MC ${fmtDM(calculo.angulos.mc.lon)} ${SIGN_INFO[calculo.angulos.mc.signIndex].glyph}`;

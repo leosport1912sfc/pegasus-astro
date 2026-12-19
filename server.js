@@ -322,6 +322,8 @@ app.delete("/api/mapas/:id", (req, res) => {
 
 app.use("/api/geo", require("./routes/geo")());
 
+app.use(require("./routes/complementos")(dbProxy, computeFullChart));
+
 /* ==========================================================================
    ROTAS ASTROLÓGICAS (NATAL, PREVISÕES, HOJE, ELEIÇÕES & TALISMÃS)
    ========================================================================== */
@@ -640,7 +642,29 @@ app.all("/relatorio/:id", (req, res) => {
   };
 
   const st = cmsSnapshot.styles || {};
-  const tocItems = [
+
+  // PDF Modular: lê ?sections=natal,casas,aspectos,relacionamentos,vitalidade,previsoes
+  const rawSections = String(req.query?.sections || req.body?.sections || "").trim();
+  const SECTION_MAP = {
+    natal: ["sec-intro", "sec-visao", "sec-cap1", "sec-cap2", "sec-cap3", "sec-cap4"],
+    casas: ["sec-cap5"],
+    aspectos: ["sec-cap6"],
+    relacionamentos: ["sec-cap7"],
+    vitalidade: ["sec-cap8", "sec-cap9"],
+    previsoes: ["sec-cap10", "sec-cap11"]
+  };
+  let allowedSecIds = null;
+  if (rawSections) {
+    const keys = rawSections.split(",").map((s) => s.trim().toLowerCase()).filter((k) => SECTION_MAP[k]);
+    if (keys.length) {
+      allowedSecIds = new Set(["sec-visao", "sec-cap12", "sec-bib"]);
+      for (const k of keys) {
+        for (const sid of SECTION_MAP[k]) allowedSecIds.add(sid);
+      }
+    }
+  }
+
+  const allTocItems = [
     { id: "sec-intro", key: "title_intro", titulo: "Introdução ao Mapa Natal por Pégasus" },
     { id: "sec-visao", key: "title_visao", titulo: "Mapa Natal: Visão do Céu no Nascimento" },
     { id: "sec-cap1", key: "title_cap1", titulo: "Capítulo 1: Pilares Estruturais e Escopo Geral do Mapa" },
@@ -657,6 +681,13 @@ app.all("/relatorio/:id", (req, res) => {
     { id: "sec-cap12", key: "title_cap12", titulo: "Capítulo 12: Conclusão e Reflexões Finais" },
     { id: "sec-bib", key: "title_bib", titulo: "Bibliografia Básica: Fontes e Referências de Estudo" }
   ];
+  const tocItems = allowedSecIds ? allTocItems.filter((item) => allowedSecIds.has(item.id)) : allTocItems;
+  const hiddenSecCss = allowedSecIds
+    ? allTocItems
+        .filter((item) => !allowedSecIds.has(item.id))
+        .map((item) => `#${item.id} { display: none !important; }`)
+        .join("\n    ")
+    : "";
 
   const html = `<!DOCTYPE html>
 <html lang="pt-BR" data-theme="${theme}">
@@ -964,6 +995,7 @@ app.all("/relatorio/:id", (req, res) => {
         background-image: ${starBgSvg} !important;
       }
     }
+    ${hiddenSecCss}
   </style>
 </head>
 <body>
@@ -1018,7 +1050,7 @@ app.all("/relatorio/:id", (req, res) => {
       </div>
       <div class="editorial-block" style="margin-bottom:8px;">
         <h3>Parâmetros Técnicos Utilizados</h3>
-        <p>Zodíaco Tropical · Coordenadas Geocêntricas · Regentes Tradicionais (7 planetas clássicos) · Casas de Signos Inteiros · Nodos Médios · Termos Egípcios · Triplicidades de Doroteu · Inversão de Partes por Seita · Estrelas Fixas com Precessão para ${String(mapa.dataNascimento).slice(0, 4)}.</p>
+        <p>Zodíaco Tropical · Coordenadas Geocêntricas · Regentes Tradicionais (7 planetas clássicos) · Casas de Signos Inteiros (regências) + Alcabitius Semi-Arco c/ Regra dos 5° (força acidental e direções) · Nodos Médios · Termos Egípcios · Triplicidades de Doroteu · Inversão de Partes por Seita · Estrelas Fixas com Precessão para ${String(mapa.dataNascimento).slice(0, 4)}.</p>
       </div>
       <div class="chart-box-pdf">${buildWholeSignDiagramSVG(cParaSvg, { theme })}</div>
 
@@ -1205,17 +1237,24 @@ app.all("/relatorio/:id", (req, res) => {
         <h3 class="sub-heading">Tabela de Dignidades e Condições Planetárias</h3>
         <div class="table-card">
           <table class="data-table">
-            <thead><tr><th style="width:13%;">Planeta</th><th style="width:18%;">Posição</th><th style="width:12%;">Casa</th><th style="width:27%;">Dignidades</th><th style="width:19%;">Condições</th><th style="width:11%;">Score</th></tr></thead>
+            <thead><tr><th style="width:12%;">Planeta</th><th style="width:17%;">Posição</th><th style="width:16%;">Casa (SI / Alc.)</th><th style="width:25%;">Dignidades</th><th style="width:19%;">Condições</th><th style="width:11%;">Score</th></tr></thead>
             <tbody>
-              ${listaPlanetas.map((p) => `
+              ${listaPlanetas.map((p) => {
+      const alcTag = p.houseAlcabitius && p.houseAlcabitius !== p.house
+        ? ` (C.${p.houseAlcabitius} Alc.${p.promovidaPor5Graus ? " 5°" : ""})`
+        : p.promovidaPor5Graus
+          ? " (Alc. 5°)"
+          : "";
+      return `
                 <tr>
                   <td><strong>${p.nome}</strong></td>
                   <td class="col-nowrap">${p.formatado}${p.retrograde ? " ℞" : ""}</td>
-                  <td class="col-nowrap">Casa ${p.house}${p.inJoy ? " ★" : ""}</td>
+                  <td>Casa ${p.house}${alcTag}${p.inJoy ? " ★" : ""}</td>
                   <td>${p.dignidades.join(", ")}</td>
                   <td>${p.solarCondition !== "Livre" ? p.solarCondition : p.pitted ? "Grau Poço" : "Normal"}</td>
                   <td><strong>${p.totalScore > 0 ? `+${p.totalScore}` : p.totalScore}</strong></td>
-                </tr>`).join("")}
+                </tr>`;
+    }).join("")}
             </tbody>
           </table>
         </div>

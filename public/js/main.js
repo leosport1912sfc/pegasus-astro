@@ -219,6 +219,7 @@ const State = {
   showToc: false,
   detailStack: []
 };
+window.State = State;
 
 const SEXO_LABEL = { masculino: "Masculino", feminino: "Feminino", nao_informado: "Não informado" };
 const ASP_GLYPH = { Conjunção: "☌", Semissextil: "⚺", Sextil: "∗", Quadratura: "□", Trígono: "△", Quincúncio: "⚻", Oposição: "☍" };
@@ -1448,7 +1449,7 @@ function render() {
                     <strong>${mapa.nome}</strong> · ${sexoTxt} · Nascido(a) em <strong>${fmtDataBR(mapa.dataNascimento)}</strong>${mapa.horaNascimento ? ` às <strong>${mapa.horaNascimento}</strong>` : ""} em <strong>${mapa.cidade}</strong> (UTC${mapa.fusoHorario}) · Carta de <strong>Seita ${c.seita}</strong>.
                 </div>
                 <div class="guide-note">
-                    <strong>Parâmetros Técnicos Utilizados:</strong> Zodíaco Tropical · Coordenadas Geocêntricas · Regentes Tradicionais (7 planetas clássicos) · Casas de Signos Inteiros · Nodos Médios · Orbes por Mediedades · Termos Egípcios · Triplicidades de Doroteu · Faces Caldeias · Inversão de Partes por Seita.
+                    <strong>Parâmetros Técnicos Utilizados:</strong> Zodíaco Tropical · Coordenadas Geocêntricas · Regentes Tradicionais (7 planetas clássicos) · Casas de Signos Inteiros (regências) + Alcabitius Semi-Arco c/ Regra dos 5° (força acidental e direções) · Nodos Médios · Orbes por Mediedades · Termos Egípcios · Triplicidades de Doroteu · Faces Caldeias · Inversão de Partes por Seita.
                 </div>
 
                 <div style="margin:14px 0;">${diagramaSvg}</div>
@@ -1619,8 +1620,15 @@ function render() {
                 ${buildDignityScaleHTML(listaPlanetas)}
                 <div class="table-wrap" style="margin-bottom:16px;">
                     <table class="data-table">
-                        <thead><tr><th>Planeta</th><th>Posição</th><th>Casa</th><th>Dignidades</th><th>Condições</th><th>Score</th><th>al-Wafq</th></tr></thead>
-                        <tbody>${listaPlanetas.map((p) => `<tr><td><strong>${p.nome}</strong></td><td>${p.formatado}${p.retrograde ? " ℞" : ""}</td><td>Casa ${p.house}${p.inJoy ? " ★" : ""}</td><td>${p.dignidades.join(", ")}</td><td>${p.solarCondition !== "Livre" ? p.solarCondition : p.pitted ? "Grau Poço" : "Normal"}</td><td><strong>${p.totalScore > 0 ? `+${p.totalScore}` : p.totalScore}</strong></td><td><button type="button" class="btn btn-sm btn-ghost" data-open-kamea="${p.nome}">◈ Kamea</button></td></tr>`).join("")}</tbody>
+                        <thead><tr><th>Planeta</th><th>Posição</th><th>Casa (SI / Alc.)</th><th>Dignidades</th><th>Condições</th><th>Score</th><th>al-Wafq</th></tr></thead>
+                        <tbody>${listaPlanetas.map((p) => {
+      const alcTag = p.houseAlcabitius && p.houseAlcabitius !== p.house
+        ? ` <span class="muted" style="font-size:0.74rem;">(C.${p.houseAlcabitius} Alc.${p.promovidaPor5Graus ? " 5°" : ""})</span>`
+        : p.promovidaPor5Graus
+          ? ` <span class="muted" style="font-size:0.74rem;">(Alc. 5°)</span>`
+          : "";
+      return `<tr><td><strong>${p.nome}</strong></td><td>${p.formatado}${p.retrograde ? " ℞" : ""}</td><td>Casa ${p.house}${alcTag}${p.inJoy ? " ★" : ""}</td><td>${p.dignidades.join(", ")}</td><td>${p.solarCondition !== "Livre" ? p.solarCondition : p.pitted ? "Grau Poço" : "Normal"}</td><td><strong>${p.totalScore > 0 ? `+${p.totalScore}` : p.totalScore}</strong></td><td><button type="button" class="btn btn-sm btn-ghost" data-open-kamea="${p.nome}">◈ Kamea</button></td></tr>`;
+    }).join("")}</tbody>
                     </table>
                 </div>
                 ${c.condicoesFigura ? `
@@ -2581,8 +2589,10 @@ function render() {
       }).join("")}
             </div>
         </section>
+        <div id="revolucao-lunar-host" style="display:contents;"></div>
         <div id="previsoes-avancadas-host" style="display:contents;"></div>`;
     applyCmsEdits(mapa.id);
+    window.RevolucaoLunarUI?.mount(document.getElementById("revolucao-lunar-host"), mapa.id, State.dataPrevisoes);
     window.PrevisoesAvancadasUI?.mount(document.getElementById("previsoes-avancadas-host"), mapa.id, State.dataPrevisoes);
 
     /* ----------------------------------------------------------------------
@@ -2684,6 +2694,9 @@ function render() {
     window.VitalidadeUI?.render(elContent, mapa);
   } else if (State.activeTab === "relacionamentos") {
     window.RelacionamentosUI?.render(elContent, mapa, State.mapas);
+  } else if (State.activeTab === "carreira") {
+    elContent.innerHTML = `<section class="card col-12" id="carreira-tab-host"></section>`;
+    window.CareerWealthUI?.render(document.getElementById("carreira-tab-host"), mapa);
   } else if (State.activeTab === "gerenciador") {
     window.GerenciadorMapasUI.render(elContent, {
       getMapas: () => State.mapas,

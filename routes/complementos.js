@@ -1,0 +1,151 @@
+const express = require("express");
+const { calculateChartPositions } = require("../engine/ephemeris");
+const { analyzeHoraryQuestion, TOPIC_HOUSES } = require("../engine/horary");
+const { calculateCareerAndWealth } = require("../engine/career-wealth");
+const { calculateLunarReturn } = require("../engine/lunar-return");
+
+const memoryEvents = new Map();
+
+function getEventsStore(db) {
+  if (db && typeof db.getEventos === "function" && typeof db.saveEventos === "function") {
+    return db;
+  }
+  return {
+    getEventos: (mapaId) => memoryEvents.get(String(mapaId)) || [],
+    saveEventos: (mapaId, list) => memoryEvents.set(String(mapaId), list)
+  };
+}
+
+module.exports = function createComplementosRouter(dbProxy, computeFullChart) {
+  const router = express.Router();
+
+  /* 1. Catálogo de Tópicos da Horária */
+  router.get("/api/horaria/topicos", (_req, res) => {
+    res.json(TOPIC_HOUSES);
+  });
+
+  /* 2. Cálculo de Astrologia Horária (al-Masāʾil) com Roda SVG */
+  router.post("/api/horaria", (req, res) => {
+    try {
+      const {
+        dataPergunta,
+        horaPergunta,
+        fusoHorario = "-03:00",
+        latitude = -19.9167,
+        longitude = -43.9345,
+        topico = "emprego_carreira",
+        perguntaTexto = ""
+      } = req.body || {};
+
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, "0");
+      const dataFinal = dataPergunta || `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+      const horaFinal = horaPergunta || `${pad(now.getHours())}:${pad(now.getMinutes())}:00`;
+
+      const mapaMomento = {
+        dataNascimento: dataFinal,
+        horaNascimento: horaFinal,
+        fusoHorario,
+        latitude: Number(latitude),
+        longitude: Number(longitude)
+      };
+
+      const rawChart = calculateChartPositions(mapaMomento);
+      const refDate = new Date(rawChart.dateUtc);
+      const resultado = analyzeHoraryQuestion(rawChart, mapaMomento, topico, refDate);
+
+      res.json({
+        ok: true,
+        perguntaTexto: String(perguntaTexto).trim(),
+        ...resultado
+      });
+    } catch (err) {
+      console.error("[POST /api/horaria]", err);
+      res.status(400).json({ ok: false, error: err.message || "Falha ao calcular carta horária." });
+    }
+  });
+
+  /* 3. Carreira & Riqueza (al-ʿAmal wa-l-Māl) */
+  router.get("/api/mapas/:id/carreira-riqueza", (req, res) => {
+    try {
+      const mapa = dbProxy.buscarPorId(req.params.id);
+      if (!mapa) return res.status(404).json({ ok: false, error: "Mapa não encontrado." });
+      const refDate = req.query.data ? new Date(`${req.query.data}T12:00:00Z`) : new Date();
+      const safeRef = Number.isNaN(refDate.getTime()) ? new Date() : refDate;
+      const calculo = computeFullChart(mapa, safeRef);
+      const dados = calculateCareerAndWealth(calculo, mapa, safeRef);
+      res.json({ ok: true, ...dados });
+    } catch (err) {
+      console.error("[GET /api/mapas/:id/carreira-riqueza]", err);
+      res.status(500).json({ ok: false, error: err.message || "Falha ao calcular Carreira & Riqueza." });
+    }
+  });
+
+  /* 4. Revolução Lunar Mensal (al-Taḥwīl al-Shahrī) */
+  router.get("/api/mapas/:id/revolucao-lunar", (req, res) => {
+    try {
+      const mapa = dbProxy.buscarPorId(req.params.id);
+      if (!mapa) return res.status(404).json({ ok: false, error: "Mapa não encontrado." });
+      const refDate = req.query.data ? new Date(`${req.query.data}T12:00:00Z`) : new Date();
+      const safeRef = Number.isNaN(refDate.getTime()) ? new Date() : refDate;
+      const calculo = computeFullChart(mapa, safeRef);
+      const dados = calculateLunarReturn(calculo, mapa, safeRef);
+      res.json({ ok: true, ...dados });
+    } catch (err) {
+      console.error("[GET /api/mapas/:id/revolucao-lunar]", err);
+      res.status(500).json({ ok: false, error: err.message || "Falha ao calcular Revolução Lunar." });
+    }
+  });
+
+  /* 5. Diário de Eventos Biográficos */
+  router.get("/api/mapas/:id/eventos", (req, res) => {
+    const store = getEventsStore(req.app.locals.db);
+    const eventos = store.getEventos(req.params.id);
+    res.json({ ok: true, eventos });
+  });
+
+  router.post("/api/mapas/:id/eventos", (req, res) => {
+    try {
+      const { data, titulo, categoria = "geral", notas = "" } = req.body || {};
+      if (!data || !titulo) {
+        return res.status(400).json({ ok: false, error: "Informe data e título do evento." });
+      }
+      const store = getEventsStore(req.app.locals.db);
+      const atual = [...store.getEventos(req.params.id)];
+      const novo = {
+        id: `ev_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        data: String(data).slice(0, 10),
+        titulo: String(titulo).trim(),
+        categoria: String(categoria).trim(),
+        notas: String(notas).trim()
+      };
+      atual.push(novo);
+      atual.sort((a, b) => a.data.localeCompare(b.data));
+      store.saveEventos(req.params.id, atual);
+      res.json({ ok: true, evento: novo, eventos: atual });
+    } catch (err) {
+      res.status(400).json({ ok: false, error: err.message });
+    }
+  });
+
+  router.delete("/api/mapas/:id/eventos/:evId", (req, res) => {
+    const store = getEventsStore(req.app.locals.db);
+    const filtrado = store.getEventos(req.params.id).filter((e) => e.id !== req.params.evId);
+    store.saveEventos(req.params.id, filtrado);
+    res.json({ ok: true, eventos: filtrado });
+  });
+
+  /* 6. Configuração de PDF Modular */
+  router.post("/api/pdf-modular/config", (req, res) => {
+    const allowed = ["natal", "casas", "aspectos", "previsoes", "relacionamentos", "vitalidade"];
+    const requested = Array.isArray(req.body?.sections) ? req.body.sections : allowed;
+    const sections = requested.filter((s) => allowed.includes(s));
+    res.json({
+      ok: true,
+      sections: sections.length ? sections : ["natal"],
+      queryParam: encodeURIComponent((sections.length ? sections : ["natal"]).join(","))
+    });
+  });
+
+  return router;
+};

@@ -1,6 +1,6 @@
 const Astronomy = require("astronomy-engine");
 const { norm360, getPlanetLon } = require("./ephemeris");
-const { SIGNS, decomposeLon, getDignityRulersAt } = require("./traditional");
+const { SIGNS, decomposeLon, getDignityRulersAt, calcAlcabitiusCusps, getHouseAlcabitius } = require("./traditional");
 const { angularDiff } = require("./today");
 const { DICIONARIOS_PEGASUS, getDictEntry } = require("./dicionarios-modulos");
 
@@ -157,20 +157,27 @@ function calcFirdariaByAge(idade, seita) {
 /* ==========================================================================
    BLOCO 1: CÁLCULO DO HYLEG (HILĀJ)
    ========================================================================== */
-function calcHyleg(calculo) {
+function calcHyleg(calculo, mapa = null) {
     const isDiurnal = (calculo.seita || "Diurna") === "Diurna";
     const ascSignIdx = calculo.angulos.asc.signIndex;
     const fortuna = calculo.partes?.[0] || decomposeLon(calculo.angulos.asc.lon);
     const san = calculo.sizigiaPrenatal || { type: "Lua Nova", lon: calculo.planetas.Lua.lon, formatado: calculo.planetas.Lua.formatado };
     const isLuaNova = String(san.type || "").toLowerCase().includes("nova") || String(san.type || "").toLowerCase().includes("conjun");
 
-    const houseOf = (lon) => ((Math.floor(norm360(lon) / 30) - ascSignIdx + 12) % 12) + 1;
+    const alcCusps = calcAlcabitiusCusps(calculo.angulos.asc.lon, calculo.angulos.mc.lon, mapa?.latitude || 0);
+    const houseSIOf = (lon) => ((Math.floor(norm360(lon) / 30) - ascSignIdx + 12) % 12) + 1;
+    const houseAlcOf = (lon) => getHouseAlcabitius(lon, alcCusps, true);
 
-    const candSol = { id: "Sol", dictKey: "Sol", nome: "Sol", lon: calculo.planetas.Sol.lon, formatado: calculo.planetas.Sol.formatado, house: calculo.planetas.Sol.house, isPlanet: true };
-    const candLua = { id: "Lua", dictKey: "Lua", nome: "Lua", lon: calculo.planetas.Lua.lon, formatado: calculo.planetas.Lua.formatado, house: calculo.planetas.Lua.house, isPlanet: true };
-    const candAsc = { id: "Ascendente", dictKey: "Ascendente", nome: "Ascendente", lon: calculo.angulos.asc.lon, formatado: calculo.angulos.asc.formatado, house: 1, isPlanet: false };
-    const candFort = { id: "Fortuna", dictKey: "Lote_Fortuna", nome: "Lote da Fortuna", lon: fortuna.lon, formatado: fortuna.formatado, house: houseOf(fortuna.lon), isPlanet: false };
-    const candSan = { id: "SAN", dictKey: "SAN", nome: `Lunação Pré-Natal (${san.type || "SAN"})`, lon: san.lon, formatado: san.formatado || decomposeLon(san.lon).formatado, house: houseOf(san.lon), isPlanet: false };
+    const solAlc = houseAlcOf(calculo.planetas.Sol.lon);
+    const luaAlc = houseAlcOf(calculo.planetas.Lua.lon);
+    const fortAlc = houseAlcOf(fortuna.lon);
+    const sanAlc = houseAlcOf(san.lon);
+
+    const candSol = { id: "Sol", dictKey: "Sol", nome: "Sol", lon: calculo.planetas.Sol.lon, formatado: calculo.planetas.Sol.formatado, house: calculo.planetas.Sol.houseAlcabitius || solAlc.casaEfetiva, houseSI: calculo.planetas.Sol.house, regra5g: solAlc.promovidaPor5Graus, isPlanet: true };
+    const candLua = { id: "Lua", dictKey: "Lua", nome: "Lua", lon: calculo.planetas.Lua.lon, formatado: calculo.planetas.Lua.formatado, house: calculo.planetas.Lua.houseAlcabitius || luaAlc.casaEfetiva, houseSI: calculo.planetas.Lua.house, regra5g: luaAlc.promovidaPor5Graus, isPlanet: true };
+    const candAsc = { id: "Ascendente", dictKey: "Ascendente", nome: "Ascendente", lon: calculo.angulos.asc.lon, formatado: calculo.angulos.asc.formatado, house: 1, houseSI: 1, regra5g: false, isPlanet: false };
+    const candFort = { id: "Fortuna", dictKey: "Lote_Fortuna", nome: "Lote da Fortuna", lon: fortuna.lon, formatado: fortuna.formatado, house: fortAlc.casaEfetiva, houseSI: houseSIOf(fortuna.lon), regra5g: fortAlc.promovidaPor5Graus, isPlanet: false };
+    const candSan = { id: "SAN", dictKey: "SAN", nome: `Lunação Pré-Natal (${san.type || "SAN"})`, lon: san.lon, formatado: san.formatado || decomposeLon(san.lon).formatado, house: sanAlc.casaEfetiva, houseSI: houseSIOf(san.lon), regra5g: sanAlc.promovidaPor5Graus, isPlanet: false };
 
     const ordem = isDiurnal
         ? (isLuaNova ? [candSol, candLua, candAsc, candFort, candSan] : [candSol, candLua, candFort, candAsc, candSan])
@@ -222,20 +229,22 @@ function calcHyleg(calculo) {
         const luaCombusta = cand.id === "Lua" && distLuaSol > (17 / 60) && distLuaSol <= 12.0;
         const aprovado = emCasaHilegiaca && !luaCombusta && testemunhos.length > 0;
 
+        const notaCasaAlc = `Casa ${cand.house} Alcabitius${cand.regra5g ? " [regra dos 5°]" : ""}${cand.houseSI && cand.houseSI !== cand.house ? ` (C.${cand.houseSI} SI)` : ""}`;
         auditoria.push({
             candidato: cand.nome,
             posicao: cand.formatado,
             casa: cand.house,
+            casaSI: cand.houseSI || cand.house,
             emCasaHilegiaca,
             testemunhos,
             aprovado,
             motivo: !emCasaHilegiaca
-                ? `Casa ${cand.house} não é hilegíaca (exige Casas 1, 10, 11, 7 ou 9).`
+                ? `${notaCasaAlc} não é hilegíaca (exige Casas 1, 10, 11, 7 ou 9 em Alcabitius).`
                 : luaCombusta
                     ? `Lua combusta (${distLuaSol.toFixed(1)}° do Sol) — na regra clássica de Bonatti e ʿUmar al-Ṭabarī, luminares combustos não podem ser eleitos Hyleg.`
                     : !testemunhos.length
-                        ? "Nenhum planeta com dignidade essencial neste grau forma aspecto ptolomaico."
-                        : `Validado por ${testemunhos[0].planeta} (${testemunhos[0].aspecto}, orbe ${testemunhos[0].orb}°) com ${testemunhos[0].dignidades.join(", ")}.`
+                        ? `Em ${notaCasaAlc}, mas nenhum planeta com dignidade essencial neste grau forma aspecto ptolomaico.`
+                        : `Em ${notaCasaAlc}; validado por ${testemunhos[0].planeta} (${testemunhos[0].aspecto}, orbe ${testemunhos[0].orb}°) com ${testemunhos[0].dignidades.join(", ")}.`
         });
 
         if (aprovado && !eleito) {
@@ -286,11 +295,13 @@ function calcAlcocoden(calculo, hylegRes) {
         }
         if (!asp) continue;
 
-        const angRank = ANGULAR_HOUSES.includes(p.house) ? 3 : CADENT_HOUSES.includes(p.house) ? 1 : 2;
+        const pHouseAlc = p.houseAlcabitius || p.house;
+        const angRank = ANGULAR_HOUSES.includes(pHouseAlc) ? 3 : CADENT_HOUSES.includes(pHouseAlc) ? 1 : 2;
         candidatos.push({
             planeta: p.nome,
             posicao: p.formatado,
-            house: p.house,
+            house: pHouseAlc,
+            houseSI: p.house,
             pts: dig.pts,
             dignidadesNoHyleg: dig.dignidades,
             aspecto: asp.nome,
@@ -310,31 +321,33 @@ function calcAlcocoden(calculo, hylegRes) {
     const alcP = vencedor.planetObj;
     const tab = ALCOCODEN_YEARS[alcP.nome];
 
-    const isAngular = ANGULAR_HOUSES.includes(alcP.house);
-    const isCadent = CADENT_HOUSES.includes(alcP.house);
+    const alcHouse = alcP.houseAlcabitius || alcP.house;
+    const tag5Alc = alcP.promovidaPor5Graus ? " [5°]" : "";
+    const isAngular = ANGULAR_HOUSES.includes(alcHouse);
+    const isCadent = CADENT_HOUSES.includes(alcHouse);
     const inDom = (alcP.dignidades || []).some((d) => d.startsWith("Domicílio"));
     const inDomOrExalt = inDom || (alcP.dignidades || []).some((d) => d.startsWith("Exaltação"));
     const isDeb = isPlanetDebilitated(alcP);
     const isComb = isCombustStrict(alcP, sunLon);
 
     let colunaBase = "medio", colunaLabel = "Anos Médios", anosBase = tab.medio;
-    let motivoColuna = "Posição sucedente ou peregrina sem debilidades severas.";
+    let motivoColuna = `Posição sucedente (Casa ${alcHouse} Alcabitius${tag5Alc}) ou peregrina sem debilidades severas.`;
 
     if (isCadent || alcP.retrograde || isComb || isDeb) {
         colunaBase = "menor"; colunaLabel = "Anos Menores"; anosBase = tab.menor;
         const razoes = [];
-        if (isCadent) razoes.push(`Casa ${alcP.house} (cadente)`);
+        if (isCadent) razoes.push(`Casa ${alcHouse} Alcabitius${tag5Alc} (cadente)`);
         if (alcP.retrograde) razoes.push("retrógrado");
         if (isComb) razoes.push("combusto (< 8°30' do Sol)");
         if (isDeb) razoes.push("em Exílio ou Queda");
         motivoColuna = `Condição restritiva: ${razoes.join(", ")}.`;
     } else if (isAngular && inDomOrExalt) {
         colunaBase = "maior"; colunaLabel = "Anos Maiores"; anosBase = tab.maior;
-        motivoColuna = `Alcocoden angular (Casa ${alcP.house}) e em Domicílio ou Exaltação.`;
-    } else if (alcP.house === 8 && inDom) {
+        motivoColuna = `Alcocoden angular em Alcabitius (Casa ${alcHouse}${tag5Alc}) e em Domicílio ou Exaltação.`;
+    } else if (alcHouse === 8 && inDom) {
         colunaBase = "medio_maior"; colunaLabel = "Interpolação Médios–Maiores";
         anosBase = Number(((tab.medio + tab.maior) / 2).toFixed(1));
-        motivoColuna = "Alcocoden em Domicílio na Casa 8 (sucedente): interpolação ponderada entre Anos Médios e Maiores.";
+        motivoColuna = `Alcocoden em Domicílio na Casa 8 Alcabitius${tag5Alc} (sucedente): interpolação ponderada entre Anos Médios e Maiores.`;
     }
 
     let anosTotal = anosBase;
@@ -397,7 +410,8 @@ function calcAlcocoden(calculo, hylegRes) {
         encontrado: true,
         planeta: alcP.nome,
         posicao: alcP.formatado,
-        casa: alcP.house,
+        casa: alcHouse,
+        casaSI: alcP.house,
         dignidadesNoHyleg: vencedor.dignidadesNoHyleg,
         pontosNoHyleg: vencedor.pts,
         aspectoAoHyleg: `${vencedor.aspecto} (${vencedor.orb}°)`,
@@ -914,7 +928,7 @@ function calculateLongevityAnalysis(calculo, mapa, refDate = new Date()) {
     if (refDate.getUTCMonth() + 1 < bMonth || (refDate.getUTCMonth() + 1 === bMonth && refDate.getUTCDate() < bDay)) idadeAtual -= 1;
     idadeAtual = Math.max(0, idadeAtual);
 
-    const hyleg = calcHyleg(calculo);
+    const hyleg = calcHyleg(calculo, mapa);
     const alcocoden = calcAlcocoden(calculo, hyleg);
     const direcoesPre = calcHylegPrimaryDirections(calculo, mapa, hyleg, alcocoden, null);
     const bloco3 = calcAnaretaAndFinalLots(calculo, hyleg, alcocoden, direcoesPre);

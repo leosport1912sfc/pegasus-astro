@@ -13,6 +13,28 @@ window.RetificacaoExtraUI = (() => {
     bound: false
   };
 
+  const STORAGE_KEY_EVENTOS = "pegasus_diario_eventos_v1";
+
+  function readDiarioEventos(mapaId) {
+    if (!mapaId) return [];
+    try {
+      const all = JSON.parse(localStorage.getItem(STORAGE_KEY_EVENTOS) || "{}");
+      return Array.isArray(all[mapaId]) ? all[mapaId] : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function inferCategoriaFromTitle(titulo = "") {
+    const s = String(titulo).toLowerCase();
+    if (/casam|noivad|namor|união|uniao|parcer|divórc|divorc/.test(s)) return "casamento";
+    if (/mudan|casa|imóv|imov|cidad|apartam/.test(s)) return "mudanca";
+    if (/format|faculd|curso|vestib|mestrad|doutor|viagem|interc/.test(s)) return "estudos";
+    if (/cirurg|saúd|saud|acident|hospit|doenç|doenc/.test(s)) return "saude";
+    if (/luto|falec|morte|perda|enterr/.test(s)) return "luto";
+    return "carreira";
+  }
+
   function getActiveContext() {
     const tab = document.querySelector(".tab-btn.active")?.dataset.tab;
     const mapaId = document.getElementById("select-mapa-ativo")?.value;
@@ -154,7 +176,19 @@ window.RetificacaoExtraUI = (() => {
               <span class="kicker">DIREÇÃO PRIMÁRIA INVERSA</span>
               <h2 class="serif-title">Engenharia Reversa de Evento</h2>
             </div>
+            <button type="button" class="btn btn-sm btn-ghost" id="btn-ret-puxar-diario-rev" title="Importar evento salvo no Diário Biográfico deste mapa">📥 Puxar do Diário Biográfico</button>
           </div>
+          ${(() => {
+            const evDiario = readDiarioEventos(mapaId);
+            if (!evDiario.length) return "";
+            return `
+              <div style="display:flex; gap:6px; align-items:center; margin-bottom:10px; flex-wrap:wrap;">
+                <select id="ret-diario-picker" style="flex:1; min-width:190px; padding:5px 8px; font-size:0.8rem;">
+                  <option value="">— Escolher evento do Diário Biográfico (${evDiario.length}) —</option>
+                  ${evDiario.map((ev) => `<option value="${ev.id}">${ev.data} · ${ev.titulo}</option>`).join("")}
+                </select>
+              </div>`;
+          })()}
           <div class="form-grid">
             <div class="field"><label for="ret-rev-data">Data do Evento</label><input type="date" id="ret-rev-data" /></div>
             <div class="field"><label for="ret-rev-chave">Chave de Arco</label><select id="ret-rev-chave"><option value="Naibod">Naibod (0°59'08")</option><option value="Ptolomeu">Ptolomeu (1°00')</option></select></div>
@@ -208,9 +242,12 @@ window.RetificacaoExtraUI = (() => {
           </div>
 
           <div style="margin-top:10px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:6px;">
               <strong style="font-size:0.82rem;">Eventos para Auditoria (marque/desmarque para testar):</strong>
-              <button type="button" class="btn btn-sm btn-ghost" id="btn-ret-add-ev">+ Evento</button>
+              <div style="display:flex; gap:5px; flex-wrap:wrap;">
+                <button type="button" class="btn btn-sm btn-ghost" id="btn-ret-puxar-diario-zoom" title="Importar todas as datas do Diário Biográfico">📥 Puxar do Diário</button>
+                <button type="button" class="btn btn-sm btn-ghost" id="btn-ret-add-ev">+ Evento</button>
+              </div>
             </div>
             ${local.eventosTeste.map((ev, i) => `
               <div style="display:grid; grid-template-columns:22px 135px 1fr; gap:6px; align-items:center; margin-bottom:6px;">
@@ -283,6 +320,17 @@ window.RetificacaoExtraUI = (() => {
 
     document.addEventListener("change", (e) => {
       if (!e.target.closest("#ret-extra-root")) return;
+      if (e.target.id === "ret-diario-picker") {
+        const { mapaId } = getActiveContext();
+        const found = readDiarioEventos(mapaId).find((ev) => String(ev.id) === String(e.target.value));
+        if (found) {
+          const inpData = document.getElementById("ret-rev-data");
+          const inpCat = document.getElementById("ret-rev-cat");
+          if (inpData) inpData.value = found.data;
+          if (inpCat) inpCat.value = inferCategoriaFromTitle(found.titulo);
+        }
+        return;
+      }
       if (e.target.dataset.retEvChk !== undefined) local.eventosTeste[Number(e.target.dataset.retEvChk)].ativo = e.target.checked;
       if (e.target.dataset.retEvData !== undefined) local.eventosTeste[Number(e.target.dataset.retEvData)].data = e.target.value;
       if (e.target.dataset.retEvDesc !== undefined) local.eventosTeste[Number(e.target.dataset.retEvDesc)].descricao = e.target.value;
@@ -292,6 +340,46 @@ window.RetificacaoExtraUI = (() => {
       if (!e.target.closest("#ret-extra-root")) return;
       if (e.target.id === "btn-ret-exec-reversa") { executarReversa(); return; }
       if (e.target.id === "btn-ret-exec-zoom") { executarZoom(); return; }
+      if (e.target.id === "btn-ret-puxar-diario-rev" || e.target.id === "btn-ret-puxar-diario-zoom") {
+        const { mapaId } = getActiveContext();
+        const evs = readDiarioEventos(mapaId);
+        if (!evs.length) {
+          alert("Nenhum evento salvo no Diário Biográfico para este mapa. Abra ⏳ Horária → 📅 Diário Biográfico para cadastrar datas marcantes.");
+          return;
+        }
+        if (e.target.id === "btn-ret-puxar-diario-rev") {
+          const primeiro = evs[0];
+          const inpData = document.getElementById("ret-rev-data");
+          const inpCat = document.getElementById("ret-rev-cat");
+          const picker = document.getElementById("ret-diario-picker");
+          if (inpData) inpData.value = primeiro.data;
+          if (inpCat) inpCat.value = inferCategoriaFromTitle(primeiro.titulo);
+          if (picker) picker.value = primeiro.id;
+        }
+        // Importa todos para a lista de auditoria do Zoom sem duplicar datas+títulos
+        const existentes = new Set(local.eventosTeste.map((x) => `${x.data}__${x.descricao}`));
+        const limpos = local.eventosTeste.filter((x) => x.data);
+        let importados = 0;
+        for (const ev of evs) {
+          const k = `${ev.data}__${ev.titulo}`;
+          if (!existentes.has(k)) {
+            limpos.push({ id: ev.id || Date.now() + importados, ativo: true, data: ev.data, descricao: ev.titulo });
+            importados++;
+          }
+        }
+        if (limpos.length) local.eventosTeste = limpos;
+        renderIntoHost();
+        if (e.target.id === "btn-ret-puxar-diario-rev") {
+          const primeiro = evs[0];
+          const inpData = document.getElementById("ret-rev-data");
+          const inpCat = document.getElementById("ret-rev-cat");
+          const picker = document.getElementById("ret-diario-picker");
+          if (inpData) inpData.value = primeiro.data;
+          if (inpCat) inpCat.value = inferCategoriaFromTitle(primeiro.titulo);
+          if (picker) picker.value = primeiro.id;
+        }
+        return;
+      }
       if (e.target.id === "btn-ret-add-ev") {
         local.eventosTeste.push({ id: Date.now(), ativo: true, data: "", descricao: `Evento ${local.eventosTeste.length + 1}` });
         renderIntoHost();

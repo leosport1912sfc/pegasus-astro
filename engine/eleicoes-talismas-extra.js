@@ -333,6 +333,88 @@ function getHouseSI(ascLon, lon) {
     return ((Math.floor(norm360(lon) / 30) - Math.floor(norm360(ascLon) / 30) + 12) % 12) + 1;
 }
 
+/* ==========================================================================
+   SISTEMA DE CASAS ALCABITIUS (QUADRANTE) + REGRA CLÁSSICA DOS 5 GRAUS
+   Padrão árabe-medieval (Al-Qabīṣī, Al-Bīrūnī, Sahl, Ibn Ezra, Picatrix)
+   para cúspides exatas e força acidental em Eleições e Talismãs, operando
+   em paralelo a Signos Inteiros (usado para regências de signos e casas).
+   ========================================================================== */
+const OBLIQ_RAD = 23.4392911 * (Math.PI / 180);
+const D2R = Math.PI / 180;
+const R2D = 180 / Math.PI;
+
+function eclLonToEq(lonDeg) {
+    const lam = norm360(lonDeg) * D2R;
+    const ra = norm360(Math.atan2(Math.sin(lam) * Math.cos(OBLIQ_RAD), Math.cos(lam)) * R2D);
+    const dec = Math.asin(Math.max(-1, Math.min(1, Math.sin(lam) * Math.sin(OBLIQ_RAD)))) * R2D;
+    return { ra, dec };
+}
+
+function raToEclLon(raDeg) {
+    const r = norm360(raDeg) * D2R;
+    return norm360(Math.atan2(Math.sin(r), Math.cos(r) * Math.cos(OBLIQ_RAD)) * R2D);
+}
+
+function calcAlcabitiusCusps(ascLon, mcLon, latDeg = 0) {
+    const asc = norm360(ascLon);
+    const mc = norm360(mcLon);
+    const phi = Math.max(-62, Math.min(62, Number(latDeg) || 0)) * D2R;
+
+    const eqAsc = eclLonToEq(asc);
+    const eqMc = eclLonToEq(mc);
+    const adAsc = Math.asin(Math.max(-0.98, Math.min(0.98, Math.tan(phi) * Math.tan(eqAsc.dec * D2R)))) * R2D;
+
+    const dsaAsc = 90 + adAsc; // Semi-arco diurno do Ascendente (MC -> ASC)
+    const nsaAsc = 90 - adAsc; // Semi-arco noturno do Ascendente (ASC -> IC)
+
+    const ra11 = norm360(eqMc.ra + dsaAsc / 3);
+    const ra12 = norm360(eqMc.ra + (2 * dsaAsc) / 3);
+    const ra2 = norm360(eqAsc.ra + nsaAsc / 3);
+    const ra3 = norm360(eqAsc.ra + (2 * nsaAsc) / 3);
+
+    const c1 = asc;
+    const c2 = raToEclLon(ra2);
+    const c3 = raToEclLon(ra3);
+    const c4 = norm360(mc + 180);
+    const c5 = norm360(raToEclLon(ra11) + 180);
+    const c6 = norm360(raToEclLon(ra12) + 180);
+    const c7 = norm360(asc + 180);
+    const c8 = norm360(c2 + 180);
+    const c9 = norm360(c3 + 180);
+    const c10 = mc;
+    const c11 = raToEclLon(ra11);
+    const c12 = raToEclLon(ra12);
+
+    return { 1: c1, 2: c2, 3: c3, 4: c4, 5: c5, 6: c6, 7: c7, 8: c8, 9: c9, 10: c10, 11: c11, 12: c12 };
+}
+
+function getHouseAlcabitius(lon, cusps, fiveDegRule = true) {
+    const p = norm360(lon);
+    let houseRaw = 1;
+    for (let h = 1; h <= 12; h++) {
+        const start = cusps[h];
+        const end = cusps[(h % 12) + 1];
+        const span = norm360(end - start);
+        const offset = norm360(p - start);
+        if (offset < span) {
+            houseRaw = h;
+            break;
+        }
+    }
+
+    const nextH = (houseRaw % 12) + 1;
+    const distToNext = norm360(cusps[nextH] - p);
+    const promovidaPor5Graus = fiveDegRule && distToNext <= 5.0;
+    const casaEfetiva = promovidaPor5Graus ? nextH : houseRaw;
+
+    return {
+        casaEfetiva,
+        casaBruta: houseRaw,
+        promovidaPor5Graus,
+        distProximaCuspide: Number(distToNext.toFixed(1))
+    };
+}
+
 /* Verificação de Angularidade Real ao grau exato do ASC/MC/DSC/IC (além de Signos Inteiros) */
 function getRealAngularity(lon, ascLon, mcLon, { primaryOrb = 8.0, secondaryOrb = 6.0 } = {}) {
     const dscLon = norm360(ascLon + 180);
@@ -636,7 +718,10 @@ function validatePlanetaryTalismanMoment(dateUtc, mapa, planetaAlvo = "Vênus") 
     const ascLon = raw.angles.asc;
     const mcLon = raw.angles.mc;
     const sigIdx = Math.floor(pObj.lon / 30);
-    const casaAlvo = getHouseSI(ascLon, pObj.lon);
+    const cuspsAlc = calcAlcabitiusCusps(ascLon, mcLon, mapa.latitude);
+    const alcInfo = getHouseAlcabitius(pObj.lon, cuspsAlc, true);
+    const casaAlvo = alcInfo.casaEfetiva;
+    const casaAlvoSI = getHouseSI(ascLon, pObj.lon);
     const angReal = getRealAngularity(pObj.lon, ascLon, mcLon, { primaryOrb: 8.0, secondaryOrb: 6.0 });
     const distSol = planetaAlvo === "Sol" ? 99 : angularDiff(pObj.lon, raw.planets.Sol.lon);
     const luaInfo = evaluateElectionMoon(raw, { faseIdeal: "crescente" });
@@ -681,18 +766,24 @@ function validatePlanetaryTalismanMoment(dateUtc, mapa, planetaAlvo = "Vênus") 
         impedimentos.push(`${planetaAlvo} peregrino em ${SIGNS[sigIdx].nome} (Picatrix exige dignidade essencial).`);
     }
 
-    // Posição Angular: verifica grau real do ASC/MC (≤ 8°) além de Signos Inteiros
+    // Posição por Casa (Alcabitius + Regra dos 5° · padrão árabe-medieval para talismãs)
+    const tag5g = alcInfo.promovidaPor5Graus ? ` · regra dos 5° (${alcInfo.distProximaCuspide}° antes da cúspide)` : "";
     if (angReal?.principal) {
         score += 25;
-        pontosFortes.push(`${planetaAlvo} angular real junto ao grau do ${angReal.angulo} (${angReal.orb}° · Casa ${casaAlvo} SI).`);
+        pontosFortes.push(`${planetaAlvo} angular exato no ${angReal.angulo} (${angReal.orb}° · Casa ${casaAlvo} Alcabitius${tag5g}).`);
     } else if ([1, 10].includes(casaAlvo)) {
-        score += 22;
-        pontosFortes.push(`${planetaAlvo} angular na Casa ${casaAlvo} de Signos Inteiros.`);
-    } else if (angReal || [11, 5, 7, 4].includes(casaAlvo)) {
-        score += 10;
-        pontosFortes.push(`${planetaAlvo} na Casa ${casaAlvo}${angReal ? ` (${angReal.angulo} ${angReal.orb}°)` : ""} (aceitável, inferior ao ASC/MC).`);
+        score += 24;
+        pontosFortes.push(`${planetaAlvo} angular na Casa ${casaAlvo} de Alcabitius${tag5g} (força máxima para talismãs).`);
+    } else if ([7, 4].includes(casaAlvo) || angReal) {
+        score += 18;
+        pontosFortes.push(`${planetaAlvo} angular na Casa ${casaAlvo} de Alcabitius${tag5g}${angReal ? ` (${angReal.angulo} ${angReal.orb}°)` : ""}.`);
+    } else if ([11, 5, 2].includes(casaAlvo)) {
+        score += 12;
+        pontosFortes.push(`${planetaAlvo} em casa sucedente favorável (Casa ${casaAlvo} Alcabitius${tag5g}; aceitável, inferior ao ASC/MC).`);
+    } else if ([6, 8, 12].includes(casaAlvo)) {
+        impedimentos.push(`${planetaAlvo} na Casa ${casaAlvo} de Alcabitius (casa proibida para talismãs — Picatrix / Sahl).`);
     } else {
-        impedimentos.push(`${planetaAlvo} na Casa ${casaAlvo} (cadente/inativa para talismãs).`);
+        impedimentos.push(`${planetaAlvo} na Casa ${casaAlvo} de Alcabitius (cadente/fraca para materialização talismânica).`);
     }
 
     if (ph.currentHour.planeta === planetaAlvo) {
@@ -715,7 +806,7 @@ function validatePlanetaryTalismanMoment(dateUtc, mapa, planetaAlvo = "Vênus") 
         scoreTalismanico: impedimentos.length === 0 ? Math.min(100, score) : Math.min(40, score),
         planeta: planetaAlvo,
         dataLocal: `${parts.dataNascimento} ${parts.horaNascimento.slice(0, 5)}`,
-        posicao: `${decomposeLon(pObj.lon).formatado} (Casa ${casaAlvo}${angReal ? ` · ${angReal.angulo} ${angReal.orb}°` : ""})`,
+        posicao: `${decomposeLon(pObj.lon).formatado} (Casa ${casaAlvo} Alcabitius${alcInfo.promovidaPor5Graus ? " [5°]" : ""} · C.${casaAlvoSI} SI${angReal ? ` · ${angReal.angulo} ${angReal.orb}°` : ""})`,
         horaPlanetaria: `${ph.currentHour.planeta} (${ph.currentHour.inicio}–${ph.currentHour.fim})`,
         pontosFortes,
         impedimentosFatais: impedimentos,
@@ -734,7 +825,10 @@ function evaluateMansionWindow(dateUtc, mapa, calculoNatal, mansaoObj) {
     const luaLon = raw.planets.Lua.lon;
     const ascLon = raw.angles.asc;
     const mcLon = raw.angles.mc;
-    const casaLua = getHouseSI(ascLon, luaLon);
+    const cuspsAlc = calcAlcabitiusCusps(ascLon, mcLon, mapa.latitude);
+    const alcLua = getHouseAlcabitius(luaLon, cuspsAlc, true);
+    const casaLua = alcLua.casaEfetiva;
+    const casaLuaSI = getHouseSI(ascLon, luaLon);
     const angularidadeReal = getRealAngularity(luaLon, ascLon, mcLon, { primaryOrb: 8.0, secondaryOrb: 6.0 });
     const luaInfo = evaluateElectionMoon(raw, { faseIdeal: mansaoObj.faseRecomendada });
     const velLua = calcLunarSpeedDegPerDay(dateUtc);
@@ -743,22 +837,27 @@ function evaluateMansionWindow(dateUtc, mapa, calculoNatal, mansaoObj) {
     const alertas = [];
     let score = 20;
 
-    // 1. Casa / Angularidade Real da Lua (grau exato ASC/MC + Signos Inteiros)
+    // 1. Casa da Lua em Alcabitius + Regra dos 5 Graus (Picatrix / Sahl / Ibn Ezra)
+    const tag5Lua = alcLua.promovidaPor5Graus ? ` · regra dos 5° (${alcLua.distProximaCuspide}° antes da cúspide)` : "";
+    const casaProibidaTalisma = [6, 8, 12].includes(casaLua);
     if (angularidadeReal?.principal) {
         score += 20;
-        fatores.push(`Lua angular real no grau do ${angularidadeReal.angulo} (${angularidadeReal.orb}° · Casa ${casaLua} SI) — máxima força talismânica (+20)`);
+        fatores.push(`Lua angular exata no ${angularidadeReal.angulo} (${angularidadeReal.orb}° · Casa ${casaLua} Alcabitius${tag5Lua}) — força máxima (+20)`);
     } else if (casaLua === 1 || casaLua === 10) {
-        score += 16;
-        fatores.push(`Lua angular na Casa ${casaLua} de Signos Inteiros (${casaLua === 1 ? "ascendendo" : "culminando"}) (+16)`);
-    } else if (angularidadeReal) {
-        score += 12;
-        fatores.push(`Lua no grau do ${angularidadeReal.angulo} (${angularidadeReal.orb}° · Casa ${casaLua} SI) (+12)`);
-    } else if ([11, 5, 7, 4].includes(casaLua)) {
+        score += 18;
+        fatores.push(`Lua angular na Casa ${casaLua} de Alcabitius${tag5Lua} (${casaLua === 1 ? "ascendendo" : "culminando"}) (+18)`);
+    } else if (casaLua === 7 || casaLua === 4 || angularidadeReal) {
+        score += 14;
+        fatores.push(`Lua angular na Casa ${casaLua} de Alcabitius${tag5Lua}${angularidadeReal ? ` (${angularidadeReal.angulo} ${angularidadeReal.orb}°)` : ""} (+14)`);
+    } else if ([11, 5, 2].includes(casaLua)) {
         score += 10;
-        fatores.push(`Lua bem posicionada na Casa ${casaLua} (+10)`);
+        fatores.push(`Lua em casa sucedente favorável (Casa ${casaLua} Alcabitius${tag5Lua}) (+10)`);
+    } else if (casaProibidaTalisma) {
+        score -= 18;
+        alertas.push(`Lua na Casa ${casaLua} de Alcabitius (proibida para talismãs — Picatrix / Sahl)`);
     } else {
         score -= 12;
-        alertas.push(`Lua na Casa ${casaLua} (cadente/menos ativa para consagração)`);
+        alertas.push(`Lua na Casa ${casaLua} de Alcabitius (cadente/fraca para materialização)`);
     }
 
     // 2. Fase Lunar compatível com a Mansão
@@ -977,6 +1076,7 @@ function evaluateMansionWindow(dateUtc, mapa, calculoNatal, mansaoObj) {
         || viaCombustaFatal
         || conjNodoSul
         || bordaCritica
+        || casaProibidaTalisma
         || angulosPrincipaisSujos.length > 0;
 
     const aptoTalisma = score >= 68 && !impedimentoFatal;
@@ -1001,8 +1101,10 @@ function evaluateMansionWindow(dateUtc, mapa, calculoNatal, mansaoObj) {
         incenso: mansaoObj.incenso,
         material: mansaoObj.material,
         usoPratico: mansaoObj.usoPratico,
-        posicaoLua: `${decomposeLon(luaLon).formatado} (Casa ${casaLua}${angularidadeReal ? ` · ${angularidadeReal.angulo} ${angularidadeReal.orb}°` : ""})`,
+        posicaoLua: `${decomposeLon(luaLon).formatado} (Casa ${casaLua} Alc.${alcLua.promovidaPor5Graus ? " [5°]" : ""} · C.${casaLuaSI} SI${angularidadeReal ? ` · ${angularidadeReal.angulo} ${angularidadeReal.orb}°` : ""})`,
         angularidadeReal,
+        alcabitiusLua: alcLua,
+        casaLuaSI,
         velLua,
         horasRestantes,
         casaLua,
@@ -1155,7 +1257,7 @@ function searchMansionTalismanWindows(mapa, optsOrNum = 6, diasFallback = 28, ca
             if (anguloFiltro === "asc" && !isAsc) continue;
             if (anguloFiltro === "mc" && !isMc) continue;
             if (anguloFiltro === "angular" && !isAngular) continue;
-            if (anguloFiltro === "qualquer" && ![1, 10, 11, 5, 7, 4].includes(ev.casaLua) && !ev.angularidadeReal) continue;
+            if (anguloFiltro === "qualquer" && ![1, 10, 11, 5, 7, 4, 2].includes(ev.casaLua) && !ev.angularidadeReal) continue;
 
             candidatos.push(ev);
         }

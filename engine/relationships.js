@@ -365,9 +365,9 @@ function get6RelationalLots(calculo, mapa) {
         build("Casamento_Arabe", "Lote do Casamento (Árabe)", "casamento", ascLon + dscLon - venLon, "ASC + DSC − Vênus (Dia e Noite · sem inversão)", "casamento_arabe"),
         build("Casamento_Hermetico", "Lote do Casamento (Hermético)", "casamento", hermLon, hermFormula, "casamento_hermetico"),
         build("Eros", "Lote de Eros (Sahm al-ʿIshq)", "eros", isDiurnal ? (ascLon + venLon - espLon) : (ascLon + espLon - venLon), isDiurnal ? "ASC + Vênus − Espírito (Diurno)" : "ASC + Espírito − Vênus (Noturno)", "eros"),
-        build("Uniao_Encontro", "Lote da União / Encontro (Abū Maʿshar 7.2)", "encontro", isDiurnal ? (ascLon + venLon - solLon) : (ascLon + solLon - venLon), isDiurnal ? "ASC + Vênus − Sol (Diurno)" : "ASC + Sol − Vênus (Noturno)", "uniao_encontro"),
-        build("Amor_Prazer", "Lote do Amor e Prazer (Abū Maʿshar 5.3)", "eros", isDiurnal ? (ascLon + espLon - fortLon) : (ascLon + fortLon - espLon), isDiurnal ? "ASC + Espírito − Fortuna (Diurno)" : "ASC + Fortuna − Espírito (Noturno)", "amor_prazer"),
-        build("Facilidade_Casamento", "Lote da Facilidade no Casamento (Abū Maʿshar 7.4)", "encontro", ascLon + luaLon - venLon, "ASC + Lua − Vênus (Dia e Noite · sem inversão)", "facilidade_casamento")
+        build("Uniao_Encontro", "Lote da União/Encontro (Abū Maʿshar)", "encontro", isDiurnal ? (ascLon + venLon - solLon) : (ascLon + solLon - venLon), isDiurnal ? "ASC + Vênus − Sol (Diurno)" : "ASC + Sol − Vênus (Noturno)", "uniao_encontro"),
+        build("Amor_Prazer", "Lote do Amor e Prazer (Abū Maʿshar)", "eros", isDiurnal ? (ascLon + espLon - fortLon) : (ascLon + fortLon - espLon), isDiurnal ? "ASC + Espírito − Fortuna (Diurno)" : "ASC + Fortuna − Espírito (Noturno)", "amor_prazer"),
+        build("Facilidade_Casamento", "Lote da Facilidade no Casamento (Abū Maʿshar)", "encontro", ascLon + luaLon - venLon, "ASC + Lua − Vênus (Dia e Noite · sem inversão)", "facilidade_casamento")
     ];
 }
 

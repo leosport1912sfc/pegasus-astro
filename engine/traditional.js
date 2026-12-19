@@ -149,6 +149,87 @@ const ALMUTEN_HONOR_PROFILES = {
     }
 };
 
+/* ==========================================================================
+   SISTEMA DE CASAS ALCABITIUS SEMI-ARCO + REGRA CLÁSSICA DOS 5 GRAUS
+   Fonte única do Pégasus para força acidental, angularidade real, Hyleg e
+   Alcocoden, operando em paralelo a Signos Inteiros (regências e temas).
+   ========================================================================== */
+const OBLIQ_RAD = 23.4392911 * (Math.PI / 180);
+const D2R = Math.PI / 180;
+const R2D = 180 / Math.PI;
+
+function eclLonToEq(lonDeg) {
+    const lam = norm360(lonDeg) * D2R;
+    const ra = norm360(Math.atan2(Math.sin(lam) * Math.cos(OBLIQ_RAD), Math.cos(lam)) * R2D);
+    const dec = Math.asin(Math.max(-1, Math.min(1, Math.sin(lam) * Math.sin(OBLIQ_RAD)))) * R2D;
+    return { ra, dec };
+}
+
+function raToEclLon(raDeg) {
+    const r = norm360(raDeg) * D2R;
+    return norm360(Math.atan2(Math.sin(r), Math.cos(r) * Math.cos(OBLIQ_RAD)) * R2D);
+}
+
+function calcAlcabitiusCusps(ascLon, mcLon, latDeg = 0) {
+    const asc = norm360(ascLon);
+    const mc = norm360(mcLon);
+    const phi = Math.max(-62, Math.min(62, Number(latDeg) || 0)) * D2R;
+
+    const eqAsc = eclLonToEq(asc);
+    const eqMc = eclLonToEq(mc);
+    const adAsc = Math.asin(Math.max(-0.98, Math.min(0.98, Math.tan(phi) * Math.tan(eqAsc.dec * D2R)))) * R2D;
+
+    const dsaAsc = 90 + adAsc; // Semi-arco diurno do Ascendente (MC -> ASC)
+    const nsaAsc = 90 - adAsc; // Semi-arco noturno do Ascendente (ASC -> IC)
+
+    const ra11 = norm360(eqMc.ra + dsaAsc / 3);
+    const ra12 = norm360(eqMc.ra + (2 * dsaAsc) / 3);
+    const ra2 = norm360(eqAsc.ra + nsaAsc / 3);
+    const ra3 = norm360(eqAsc.ra + (2 * nsaAsc) / 3);
+
+    const c1 = asc;
+    const c2 = raToEclLon(ra2);
+    const c3 = raToEclLon(ra3);
+    const c4 = norm360(mc + 180);
+    const c5 = norm360(raToEclLon(ra11) + 180);
+    const c6 = norm360(raToEclLon(ra12) + 180);
+    const c7 = norm360(asc + 180);
+    const c8 = norm360(c2 + 180);
+    const c9 = norm360(c3 + 180);
+    const c10 = mc;
+    const c11 = raToEclLon(ra11);
+    const c12 = raToEclLon(ra12);
+
+    return { 1: c1, 2: c2, 3: c3, 4: c4, 5: c5, 6: c6, 7: c7, 8: c8, 9: c9, 10: c10, 11: c11, 12: c12 };
+}
+
+function getHouseAlcabitius(lon, cusps, fiveDegRule = true) {
+    const p = norm360(lon);
+    let houseRaw = 1;
+    for (let h = 1; h <= 12; h++) {
+        const start = cusps[h];
+        const end = cusps[(h % 12) + 1];
+        const span = norm360(end - start);
+        const offset = norm360(p - start);
+        if (offset < span) {
+            houseRaw = h;
+            break;
+        }
+    }
+
+    const nextH = (houseRaw % 12) + 1;
+    const distToNext = norm360(cusps[nextH] - p);
+    const promovidaPor5Graus = fiveDegRule && distToNext <= 5.0;
+    const casaEfetiva = promovidaPor5Graus ? nextH : houseRaw;
+
+    return {
+        casaEfetiva,
+        casaBruta: houseRaw,
+        promovidaPor5Graus,
+        distProximaCuspide: Number(distToNext.toFixed(1))
+    };
+}
+
 function isAboveHorizon(planetLon, ascLon) {
     const diff = norm360(ascLon - planetLon);
     return diff >= 0 && diff < 180;
@@ -196,10 +277,14 @@ function isPlanetDebilitatedInSign(planetName, signIndex) {
     return { inExile, inFall, debilitated: inExile || inFall };
 }
 
-function evaluatePlanet(planet, sunLon, ascSignIndex, isDiurnal) {
+function evaluatePlanet(planet, sunLon, ascSignIndex, isDiurnal, alcabitiusCusps = null) {
     const pos = decomposeLon(planet.lon);
     const rulers = getDignityRulersAt(planet.lon, isDiurnal);
     const house = ((pos.signIndex - ascSignIndex + 12) % 12) + 1;
+    const alcInfo = alcabitiusCusps
+        ? getHouseAlcabitius(planet.lon, alcabitiusCusps, true)
+        : { casaEfetiva: house, casaBruta: house, promovidaPor5Graus: false, distProximaCuspide: null };
+    const houseAlcabitius = alcInfo.casaEfetiva;
 
     const dignidades = [];
     let essentialScore = 0;
@@ -216,8 +301,9 @@ function evaluatePlanet(planet, sunLon, ascSignIndex, isDiurnal) {
     if (deb.inFall) { dignidades.push("Queda (-4)"); essentialScore -= 4; }
     if (dignidades.length === 0) dignidades.push("Peregrino");
 
-    let houseScore = [1, 10].includes(house) ? 8 : [4, 7].includes(house) ? 6 : [2, 5, 8, 11].includes(house) ? 3 : -5;
-    const inJoy = PLANETARY_JOYS[planet.nome] === house;
+    // Força acidental pela casa real em Alcabitius Semi-Arco (com Regra dos 5°)
+    let houseScore = [1, 10].includes(houseAlcabitius) ? 8 : [4, 7].includes(houseAlcabitius) ? 6 : [2, 5, 8, 11].includes(houseAlcabitius) ? 3 : -5;
+    const inJoy = PLANETARY_JOYS[planet.nome] === house || PLANETARY_JOYS[planet.nome] === houseAlcabitius;
     if (inJoy) {
         if (houseScore < 0) houseScore = 0;
         houseScore += 2;
@@ -244,6 +330,11 @@ function evaluatePlanet(planet, sunLon, ascSignIndex, isDiurnal) {
         ...planet,
         ...pos,
         house,
+        houseAlcabitius,
+        houseAlcabitiusBruta: alcInfo.casaBruta,
+        promovidaPor5Graus: alcInfo.promovidaPor5Graus,
+        distProximaCuspide: alcInfo.distProximaCuspide,
+        houseScore,
         inJoy,
         dignidades,
         essentialScore,
@@ -315,7 +406,7 @@ function calcArabicParts(asc, planets, isDiurnal, options = {}) {
         }),
         // Lote do Amor e Prazer (Abū Maʿshar 5.3 / Valens / Bonatti): Espírito − Fortuna (inverte à noite)
         enrichLot(part(espirito.lon, fortuna.lon), {
-            nome: "Amor e Prazer (Abū Maʿshar 5.3)",
+            nome: "Amor e Prazer (Abū Maʿshar)",
             arabe: "Sahm al-Maḥabba wa-l-Ladhdha",
             isRelationshipLot: true,
             lotCategory: "romance",
@@ -349,7 +440,7 @@ function calcArabicParts(asc, planets, isDiurnal, options = {}) {
                 arabe: "Sahm al-Tazwīj li-l-Rijāl",
                 isRelationshipLot: true,
                 lotCategory: "casamento",
-                formula: "ASC + Vênus − Saturno (Dia e Noite · Hermes / Abū Maʿshar 7.1)"
+                formula: "ASC + Vênus − Saturno (Dia e Noite · Hermes / Abū Maʿshar)"
             })
         );
     } else if (sexo === "feminino") {
@@ -359,14 +450,14 @@ function calcArabicParts(asc, planets, isDiurnal, options = {}) {
                 arabe: "Sahm al-Tazwīj li-l-Nisāʾ (Wālīs)",
                 isRelationshipLot: true,
                 lotCategory: "casamento",
-                formula: "ASC + Marte − Lua (Dia e Noite · Valens / Abū Maʿshar 7.7)"
+                formula: "ASC + Marte − Lua (Dia e Noite · Valens / Abū Maʿshar)"
             }),
             enrichLot(fixedPart(planets.Saturno.lon, planets.Vênus.lon), {
                 nome: "Casamento (Mulheres · Hermes)",
                 arabe: "Sahm al-Tazwīj li-l-Nisāʾ",
                 isRelationshipLot: true,
                 lotCategory: "casamento",
-                formula: "ASC + Saturno − Vênus (Dia e Noite · Hermes / Abū Maʿshar 7.6)"
+                formula: "ASC + Saturno − Vênus (Dia e Noite · Hermes / Abū Maʿshar)"
             })
         );
     }
@@ -374,7 +465,7 @@ function calcArabicParts(asc, planets, isDiurnal, options = {}) {
     // 4. Lotes Específicos para Encontros, Facilidade e Celebração (Abū Maʿshar & Al-Bīrūnī)
     partes.push(
         enrichLot(part(planets.Vênus.lon, planets.Sol.lon), {
-            nome: "União / Encontro (Abū Maʿshar 7.2)",
+            nome: "União/Encontro (Abū Maʿshar)",
             arabe: "Pars Coniunctionis · Sahm al-Ijtimāʿ",
             isRelationshipLot: true,
             lotCategory: "encontro",
@@ -382,7 +473,7 @@ function calcArabicParts(asc, planets, isDiurnal, options = {}) {
         }),
         // Facilidade no Casamento (Abū Maʿshar 7.4): ASC + Lua − Vênus (sem inversão)
         enrichLot(fixedPart(planets.Lua.lon, planets.Vênus.lon), {
-            nome: "Facilidade no Casamento (Abū Maʿshar 7.4)",
+            nome: "Facilidade no Casamento (Abū Maʿshar)",
             arabe: "Sahm Taysīr al-Tazwīj",
             isRelationshipLot: true,
             lotCategory: "encontro",
@@ -477,11 +568,11 @@ function calcChartConditions(raw, evaluatedPlanets, partes, ascPos, isDiurnal) {
     const fortunas = [];
     const cautelas = [];
 
-    const angulares = list.filter((p) => [1, 4, 7, 10].includes(p.house));
+    const angulares = list.filter((p) => [1, 4, 7, 10].includes(p.houseAlcabitius || p.house));
     if (angulares.length) {
         fortunas.push({
-            titulo: `Planetas Angulares (${angulares.map((p) => `${p.nome} C.${p.house}`).join(", ")})`,
-            texto: "Na tradição árabe, planetas nos quatro ângulos (al-Awtād) possuem máxima capacidade de ação concreta e visibilidade ao longo da vida."
+            titulo: `Planetas Angulares em Alcabitius (${angulares.map((p) => `${p.nome} C.${p.houseAlcabitius || p.house}${p.promovidaPor5Graus ? " [5°]" : ""}`).join(", ")})`,
+            texto: "Na tradição árabe (Al-Bīrūnī, Abū Maʿshar e Ibn Ezra), planetas nos quatro ângulos reais de Alcabitius (al-Awtād, incluindo a regra dos 5° antes da cúspide) possuem máxima capacidade de ação concreta e visibilidade ao longo da vida."
         });
     }
     const emJubilo = list.filter((p) => p.inJoy);
@@ -630,10 +721,11 @@ function analyzeTraditionalChart(raw, options = {}) {
                 : raw.isDiurnal;
 
     const ascPos = decomposeLon(raw.angles.asc);
+    const alcabitiusCusps = calcAlcabitiusCusps(raw.angles.asc, raw.angles.mc, raw.latitude || 0);
     const evaluatedPlanets = {};
 
     for (const [nome, p] of Object.entries(raw.planets)) {
-        evaluatedPlanets[nome] = evaluatePlanet(p, raw.planets.Sol.lon, ascPos.signIndex, effectiveDiurnal);
+        evaluatedPlanets[nome] = evaluatePlanet(p, raw.planets.Sol.lon, ascPos.signIndex, effectiveDiurnal, alcabitiusCusps);
     }
 
     const partes = calcArabicParts(raw.angles.asc, raw.planets, effectiveDiurnal, {
@@ -660,6 +752,7 @@ function analyzeTraditionalChart(raw, options = {}) {
             nodoNorte: decomposeLon(raw.nodes.north),
             nodoSul: decomposeLon(raw.nodes.south)
         },
+        cuspidesAlcabitius: Object.fromEntries(Object.entries(alcabitiusCusps).map(([k, v]) => [k, decomposeLon(v)])),
         sizigiaPrenatal: { ...raw.syzygy, ...decomposeLon(raw.syzygy.lon) },
         planetas: evaluatedPlanets,
         partes,
@@ -681,5 +774,7 @@ module.exports = {
     ALMUTEN_HONOR_PROFILES,
     decomposeLon,
     getDignityRulersAt,
-    isAboveHorizon
+    isAboveHorizon,
+    calcAlcabitiusCusps,
+    getHouseAlcabitius
 };
