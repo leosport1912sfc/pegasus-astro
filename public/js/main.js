@@ -193,6 +193,7 @@ const State = {
   diaSemanaCache: null,
   dataHoje: "",
   dataPrevisoes: new Date().toISOString().slice(0, 10),
+  firdariaNocturna: localStorage.getItem("pegasus_firdaria_nocturna") || "abumashar",
   imagens: { mansoes: {}, capitulos: {} },
   cms: {
     global: {},
@@ -662,8 +663,10 @@ async function carregarImagens() {
 
 async function carregarPrevisoes() {
   if (!State.activeId) return;
-  const q = State.dataPrevisoes ? `?data=${encodeURIComponent(State.dataPrevisoes)}` : "";
-  const res = await fetch(`/api/mapas/${State.activeId}/previsoes${q}`);
+  const params = new URLSearchParams();
+  if (State.dataPrevisoes) params.set("data", State.dataPrevisoes);
+  params.set("firdariaNocturna", State.firdariaNocturna || "abumashar");
+  const res = await fetch(`/api/mapas/${State.activeId}/previsoes?${params.toString()}`);
   State.previsoesAtivo = res.ok ? await res.json() : null;
   render();
 }
@@ -691,7 +694,10 @@ async function carregarCalculoAtivo() {
   }
 
   const queryData = State.dataHoje ? `?data=${encodeURIComponent(new Date(State.dataHoje).toISOString())}` : "";
-  const queryPrev = State.dataPrevisoes ? `?data=${encodeURIComponent(State.dataPrevisoes)}` : "";
+  const prevParams = new URLSearchParams();
+  if (State.dataPrevisoes) prevParams.set("data", State.dataPrevisoes);
+  prevParams.set("firdariaNocturna", State.firdariaNocturna || "abumashar");
+  const queryPrev = `?${prevParams.toString()}`;
 
   const [resNatal, resHoje, resPrev] = await Promise.all([
     fetch(`/api/mapas/${State.activeId}/calcular`),
@@ -2169,8 +2175,8 @@ function render() {
         </section>`;
     applyCmsEdits(mapa.id);
     /* ----------------------------------------------------------------------
-   ABA 3: ELEIÇÕES ASTROLÓGICAS (LAYOUT PROPORCIONAL & INTRODUÇÕES COMPLETAS)
-   ---------------------------------------------------------------------- */
+       ABA 3: ELEIÇÕES ASTROLÓGICAS (LAYOUT PROPORCIONAL & INTRODUÇÕES COMPLETAS)
+       ---------------------------------------------------------------------- */
   } else if (State.activeTab === "eleicoes") {
     const agora = new Date();
     const hojeStr = agora.toISOString().slice(0, 16);
@@ -2363,11 +2369,18 @@ function render() {
             </div>
         </section>
 
-        <!-- FIRDARIA: APENAS O CARD DE CICLO VIGENTE NO DESTAQUE + LINHA DO TEMPO COMPLETA DE TODAS AS FIRDARIAS E SUBFIRDARIAS -->
+        <!-- FIRDARIA: SELETOR ABŪ MAʿSHAR × BONATTI + CICLO VIGENTE + LINHA DO TEMPO COMPLETA -->
         <section class="card col-12">
             <div class="card-header">
                 <div><span class="kicker">FARDĀRĀT · CICLO ${f.ciclo} (75 ANOS)</span><h2 class="serif-title">Firdaria &amp; Todas as Subfirdarias</h2></div>
-                <span class="pill pill-ok">${f.ativo.planeta}${f.subAtivo ? ` / ${f.subAtivo.subRegente}` : ""}</span>
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                    <label for="select-firdaria-nodos" class="muted" style="font-size:0.78rem; font-weight:600;">Nodos (Noturna):</label>
+                    <select id="select-firdaria-nodos" style="background:var(--bg-elevated); color:var(--text-primary); border:1px solid var(--border); border-radius:8px; padding:5px 9px; font-size:0.8rem;">
+                        <option value="abumashar" ${State.firdariaNocturna === "abumashar" ? "selected" : ""}>Abū Maʿshar (ao final · 70–75a)</option>
+                        <option value="bonatti" ${State.firdariaNocturna === "bonatti" ? "selected" : ""}>Bonatti (após Marte · 39–44a)</option>
+                    </select>
+                    <span class="pill pill-ok">${f.ativo.planeta}${f.subAtivo ? ` / ${f.subAtivo.subRegente}` : ""}</span>
+                </div>
             </div>
             <div class="guide-note module-intro-box">${f.explicacaoTecnica}</div>
 
@@ -2573,8 +2586,8 @@ function render() {
     window.PrevisoesAvancadasUI?.mount(document.getElementById("previsoes-avancadas-host"), mapa.id, State.dataPrevisoes);
 
     /* ----------------------------------------------------------------------
-      ABA 5: TALISMÃS (PLANETÁRIOS · ESTRELAS FIXAS · 28 MANSÕES LUNARES)
-      ---------------------------------------------------------------------- */
+       ABA 5: TALISMÃS (PLANETÁRIOS · ESTRELAS FIXAS · 28 MANSÕES LUNARES)
+       ---------------------------------------------------------------------- */
   } else if (State.activeTab === "talismas") {
     const agora = new Date();
     const hojeDataStr = agora.toISOString().slice(0, 10);
@@ -2925,6 +2938,10 @@ elContent.addEventListener("change", (e) => {
   if (e.target.id === "filtro-limite-aspectos") {
     State.filtros.limiteAspectos = Number(e.target.value) || 0;
     saveFiltros();
+  } else if (e.target.id === "select-firdaria-nodos") {
+    State.firdariaNocturna = e.target.value === "bonatti" ? "bonatti" : "abumashar";
+    try { localStorage.setItem("pegasus_firdaria_nocturna", State.firdariaNocturna); } catch (_) { }
+    carregarPrevisoes();
   } else if (e.target.closest("#filtro-partes-checks")) {
     State.filtros.partes = Array.from(document.querySelectorAll("#filtro-partes-checks input:checked")).map((c) => c.value);
     saveFiltros();

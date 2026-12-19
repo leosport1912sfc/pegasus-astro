@@ -7,6 +7,10 @@ const { DICIONARIOS_PEGASUS, getDictEntry } = require("./dicionarios-modulos");
 
 const REL_DICT = DICIONARIOS_PEGASUS.aba_relacionamentos;
 
+const OBLIQUITY_DEG = 23.4392911;
+const DEG2RAD = Math.PI / 180;
+const RAD2DEG = 180 / Math.PI;
+
 const PLANET_MOIETY = { Sol: 7.5, Lua: 6.0, Saturno: 4.5, Júpiter: 4.5, Marte: 4.0, Vênus: 3.5, Mercúrio: 3.5 };
 const PTOLEMAIC = [
     { nome: "Conjunção", glyph: "☌", deg: 0, tipo: "conj", signDist: 0 },
@@ -75,6 +79,39 @@ const PLANET_LOVE_QUALITY = {
 
 const MESES_SHORT = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
 const MESES_FULL = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+
+/* Trigonometria Esférica Clássica (Ascensão Reta e Ascensão Oblíqua — Alcabitius / Placidus) */
+function signedDiffDeg(a, b) {
+    return ((a - b + 540) % 360) - 180;
+}
+
+function eclipticToSpherical(lonDeg, latDeg = 0) {
+    const lam = norm360(lonDeg) * DEG2RAD;
+    const eps = OBLIQUITY_DEG * DEG2RAD;
+    const phi = Math.max(-62, Math.min(62, Number(latDeg) || 0)) * DEG2RAD;
+    const ra = norm360(Math.atan2(Math.sin(lam) * Math.cos(eps), Math.cos(lam)) * RAD2DEG);
+    const dec = Math.asin(Math.max(-1, Math.min(1, Math.sin(lam) * Math.sin(eps)))) * RAD2DEG;
+    const ad = Math.asin(Math.max(-0.98, Math.min(0.98, Math.tan(phi) * Math.tan(dec * DEG2RAD)))) * RAD2DEG;
+    const oa = norm360(ra - ad);
+    return { ra, dec, ad, oa };
+}
+
+function invertObliqueAscensionToLon(targetOA, latDeg = 0) {
+    const target = norm360(targetOA);
+    let lon = target;
+    for (let i = 0; i < 16; i++) {
+        const curOA = eclipticToSpherical(lon, latDeg).oa;
+        const err = signedDiffDeg(target, curOA);
+        if (Math.abs(err) < 0.0002) break;
+        lon = norm360(lon + err * 0.7);
+    }
+    return lon;
+}
+
+function directByOA(startLon, arcDeg, latDeg = 0) {
+    const baseOA = eclipticToSpherical(startLon, latDeg).oa;
+    return invertObliqueAscensionToLon(norm360(baseOA + arcDeg), latDeg);
+}
 
 function safeCalcAngles(dateObj, lat, lng) {
     if (typeof calcAngles !== "function") return null;
@@ -160,12 +197,14 @@ function getEgyptianTermDetails(lon) {
             const nextSignIdx = i === bounds.length - 1 ? (signIndex + 1) % 12 : signIndex;
             const nextTerm = i === bounds.length - 1 ? EGYPTIAN_TERMS[nextSignIdx][0] : bounds[i + 1];
             const distToNext = Math.max(0.05, endDeg - degInSign);
+            const nextBoundaryLon = norm360(signIndex * 30 + endDeg);
             return {
                 signIndex,
                 signo: SIGNS[signIndex].nome,
                 regente,
                 inicioGrau: prevEnd,
                 fimGrau: endDeg,
+                nextBoundaryLon,
                 faixa: `${prevEnd}°–${endDeg}° de ${SIGNS[signIndex].nome}`,
                 grausRestantes: Number(distToNext.toFixed(2)),
                 proximoRegente: nextTerm[0],
@@ -174,7 +213,7 @@ function getEgyptianTermDetails(lon) {
         }
         prevEnd = endDeg;
     }
-    return { signIndex, signo: SIGNS[signIndex].nome, regente: SIGNS[signIndex].regente, inicioGrau: 0, fimGrau: 30, faixa: "", grausRestantes: 1, proximoRegente: "", proximoSigno: "" };
+    return { signIndex, signo: SIGNS[signIndex].nome, regente: SIGNS[signIndex].regente, inicioGrau: 0, fimGrau: 30, nextBoundaryLon: norm360((signIndex + 1) * 30), faixa: "", grausRestantes: 1, proximoRegente: "", proximoSigno: "" };
 }
 
 function calcAlmutemOfPoint(lon, isDiurnal) {
@@ -277,7 +316,7 @@ function calcPrenatalSyzygy(mapa) {
     }
 }
 
-/* Os 6 Lotes Árabes Relacionais */
+/* Os 6 Lotes Árabes Relacionais — Unificados com traditional.js e natal-prose.js */
 function get6RelationalLots(calculo, mapa) {
     const ascLon = norm360(calculo.angulos.asc.lon);
     const dscLon = norm360(calculo.angulos.dsc?.lon ?? (ascLon + 180));
@@ -289,10 +328,8 @@ function get6RelationalLots(calculo, mapa) {
     const luaLon = calculo.planetas.Lua.lon;
     const venLon = calculo.planetas.Vênus.lon;
     const satLon = calculo.planetas.Saturno.lon;
+    const fortLon = getFortunaLon(calculo);
     const espLon = getEspiritLon(calculo);
-
-    const reg7Nome = SIGNS[(ascSignIdx + 6) % 12].regente;
-    const reg7Lon = calculo.planetas[reg7Nome].lon;
 
     const build = (key, nome, categoria, lon, formula, dictKey) => {
         const pos = decomposeLon(lon);
@@ -325,12 +362,12 @@ function get6RelationalLots(calculo, mapa) {
         : "ASC + Vênus − Saturno (Homem · Dia e Noite)";
 
     return [
-        build("Casamento_Arabe", "Lote do Casamento (Árabe / Valens)", "casamento", ascLon + dscLon - venLon, "ASC + DSC − Vênus (Não inverte)", "casamento_arabe"),
+        build("Casamento_Arabe", "Lote do Casamento (Árabe)", "casamento", ascLon + dscLon - venLon, "ASC + DSC − Vênus (Dia e Noite · sem inversão)", "casamento_arabe"),
         build("Casamento_Hermetico", "Lote do Casamento (Hermético)", "casamento", hermLon, hermFormula, "casamento_hermetico"),
         build("Eros", "Lote de Eros (Sahm al-ʿIshq)", "eros", isDiurnal ? (ascLon + venLon - espLon) : (ascLon + espLon - venLon), isDiurnal ? "ASC + Vênus − Espírito (Diurno)" : "ASC + Espírito − Vênus (Noturno)", "eros"),
-        build("Uniao_Encontro", "Lote da União / Encontro (Abū Maʿshar 7.2)", "encontro", ascLon + dscLon - reg7Lon, "ASC + DSC − Regente C7 (Não inverte)", "uniao_encontro"),
-        build("Amor_Prazer", "Lote do Amor e Prazer (Abū Maʿshar 5.3)", "eros", isDiurnal ? (ascLon + venLon - solLon) : (ascLon + solLon - venLon), isDiurnal ? "ASC + Vênus − Sol (Diurno)" : "ASC + Sol − Vênus (Noturno)", "amor_prazer"),
-        build("Facilidade_Casamento", "Lote da Facilidade no Casamento (Abū Maʿshar 7.4)", "encontro", isDiurnal ? (ascLon + venLon - luaLon) : (ascLon + luaLon - venLon), isDiurnal ? "ASC + Vênus − Lua (Diurno)" : "ASC + Lua − Vênus (Noturno)", "facilidade_casamento")
+        build("Uniao_Encontro", "Lote da União / Encontro (Abū Maʿshar 7.2)", "encontro", isDiurnal ? (ascLon + venLon - solLon) : (ascLon + solLon - venLon), isDiurnal ? "ASC + Vênus − Sol (Diurno)" : "ASC + Sol − Vênus (Noturno)", "uniao_encontro"),
+        build("Amor_Prazer", "Lote do Amor e Prazer (Abū Maʿshar 5.3)", "eros", isDiurnal ? (ascLon + espLon - fortLon) : (ascLon + fortLon - espLon), isDiurnal ? "ASC + Espírito − Fortuna (Diurno)" : "ASC + Fortuna − Espírito (Noturno)", "amor_prazer"),
+        build("Facilidade_Casamento", "Lote da Facilidade no Casamento (Abū Maʿshar 7.4)", "encontro", ascLon + luaLon - venLon, "ASC + Lua − Vênus (Dia e Noite · sem inversão)", "facilidade_casamento")
     ];
 }
 
@@ -380,12 +417,13 @@ function getProfectionInfo(mapa, calculo, refDate) {
 
     const lastBdayYear = bYear + age;
     const lastBdayMs = Date.UTC(lastBdayYear, bMonth - 1, bDay, 12, 0, 0);
+    const nextBdayMs = Date.UTC(lastBdayYear + 1, bMonth - 1, bDay, 12, 0, 0);
     const refMs = Date.UTC(y, m - 1, d, 12, 0, 0);
     const daysSinceBday = Math.max(0, Math.floor((refMs - lastBdayMs) / DAY_MS));
 
-    const monthStep = Math.floor(daysSinceBday / 30);
+    const monthStep = Math.min(11, Math.floor(daysSinceBday / 30));
     const iniMs = lastBdayMs + monthStep * 30 * DAY_MS;
-    const fimMs = iniMs + 29 * DAY_MS;
+    const fimMs = monthStep === 11 ? (nextBdayMs - DAY_MS) : (iniMs + 29 * DAY_MS);
 
     const ascSignIdx = calculo.angulos.asc.signIndex;
     const profAnualCasa = (age % 12) + 1;
@@ -420,8 +458,12 @@ function findNextApplicativeAspect(planetP, calculo) {
         for (const asp of PTOLEMAIC) {
             const orb = Math.abs(diff - asp.deg);
             if (orb <= moiety) {
-                const nextLon = norm360(planetP.lon + (planetP.retrograde ? -0.15 : 0.15));
-                const nextOrb = Math.abs(angularDiff(nextLon, other.lon) - asp.deg);
+                const dtDay = 0.05;
+                const v1 = Number.isFinite(planetP.speed) ? planetP.speed * dtDay : (planetP.retrograde ? -0.15 : 0.15);
+                const v2 = Number.isFinite(other.speed) ? other.speed * dtDay : (other.retrograde ? -0.05 : 0.05);
+                const nextLon1 = norm360(planetP.lon + v1);
+                const nextLon2 = norm360(other.lon + v2);
+                const nextOrb = Math.abs(angularDiff(nextLon1, nextLon2) - asp.deg);
                 if (nextOrb < orb) {
                     found.push({ planeta: other.nome, aspecto: asp.nome, glyph: asp.glyph, orb: Number(orb.toFixed(2)), casa: other.house, signo: other.signo });
                 }
@@ -434,11 +476,6 @@ function findNextApplicativeAspect(planetP, calculo) {
 
 /* ==========================================================================
    DIREÇÕES NO TEMPO PARA ROMANCE (AS 5 TÉCNICAS CLÁSSICAS COMPLETAS)
-   1. Profecção Anual e Mensal dos Lotes (Abū Maʿshar)
-   2. Profecção a partir da Casa 7 e Método de Transferência (Vettius Valens)
-   3. Distribuição / Tasyīr dos Lotes & Termos Egípcios (Al-Bīrūnī / ʿUmar al-Ṭabarī)
-   4. Liberação Zodiacal (Zodiacal Releasing) a partir do Lote de Eros (Valens)
-   5. Trânsitos e Revolução Solar sobre os Lotes Profectados (Abū Maʿshar)
    ========================================================================== */
 function calculateRomanceTimeDirections(calculo, mapa, refDate = new Date()) {
     const DAY_MS = 86400000;
@@ -447,6 +484,7 @@ function calculateRomanceTimeDirections(calculo, mapa, refDate = new Date()) {
     const [bYear = 1995, bMonth = 1, bDay = 1] = String(mapa.dataNascimento || "1995-01-01").split("-").map(Number);
     const birthMs = Date.UTC(bYear, bMonth - 1, bDay, 12, 0, 0);
     const refMs = refDate.getTime();
+    const lat = Number(mapa.latitude) || 0;
 
     const ascLon = norm360(calculo.angulos.asc.lon);
     const dscLon = norm360(calculo.angulos.dsc?.lon ?? (ascLon + 180));
@@ -464,7 +502,7 @@ function calculateRomanceTimeDirections(calculo, mapa, refDate = new Date()) {
     const fortDisp = SIGNS[fortSignIdx].regente;
 
     const lots = get6RelationalLots(calculo, mapa);
-    const lotCasValens = lots[0];
+    const lotCasArabe = lots[0];
     const lotCasHerm = lots[1];
     const lotEros = lots[2];
 
@@ -499,7 +537,7 @@ function calculateRomanceTimeDirections(calculo, mapa, refDate = new Date()) {
             dispositor: lotCasHerm.dispositor,
             dispositorCasa: lotCasHerm.dispositorCasa,
             formula: lotCasHerm.formula,
-            descricao: `Indica vínculo sério, convivência e casamento estável (complementado pelo Lote de Valens em ${lotCasValens.formatado}, Casa ${lotCasValens.house}).`
+            descricao: `Indica vínculo sério, convivência e casamento estável (complementado pelo Lote Árabe em ${lotCasArabe.formatado}, Casa ${lotCasArabe.house}).`
         },
         {
             chave: "fortuna",
@@ -517,9 +555,7 @@ function calculateRomanceTimeDirections(calculo, mapa, refDate = new Date()) {
         }
     ];
 
-    /* ----------------------------------------------------------------------
-       TÉCNICA 1: PROFECÇÃO ANUAL E MENSAL DOS 3 LOTES (ABŪ MAʿSHAR)
-       ---------------------------------------------------------------------- */
+    /* TÉCNICA 1: PROFECÇÃO ANUAL E MENSAL DOS 3 LOTES (ABŪ MAʿSHAR) */
     const evaluateLotProfection = (lotObj, age) => {
         const signIdx = (lotObj.signIndex + age) % 12;
         const signo = SIGNS[signIdx].nome;
@@ -574,11 +610,11 @@ function calculateRomanceTimeDirections(calculo, mapa, refDate = new Date()) {
 
     const anoAtualLotes = tresLotes.map((l) => evaluateLotProfection(l, idadeAtual));
 
-    // Sub-períodos mensais (12 meses de 30 dias a partir do aniversário atual)
+    const nextBdayMsAtual = Date.UTC(bYear + idadeAtual + 1, bMonth - 1, bDay, 12, 0, 0);
     const mensaisAnoAtual = [];
     for (let mStep = 0; mStep < 12; mStep++) {
         const iniMs = profBase.lastBdayMs + mStep * 30 * DAY_MS;
-        const fimMs = iniMs + 29 * DAY_MS;
+        const fimMs = mStep === 11 ? (nextBdayMsAtual - DAY_MS) : (iniMs + 29 * DAY_MS);
         const ativo = mStep === profBase.monthStep;
 
         const erosIdx = (anoAtualLotes[0].signIndex + mStep) % 12;
@@ -607,7 +643,6 @@ function calculateRomanceTimeDirections(calculo, mapa, refDate = new Date()) {
         });
     }
 
-    // Panorama de 6 anos (idadeAtual - 1 até idadeAtual + 4)
     const panorama6Anos = [];
     for (let off = -1; off <= 4; off++) {
         const ag = Math.max(0, idadeAtual + off);
@@ -624,20 +659,18 @@ function calculateRomanceTimeDirections(calculo, mapa, refDate = new Date()) {
         });
     }
 
-    /* ----------------------------------------------------------------------
-       TÉCNICA 2: PROFECÇÃO DA CASA 7 & MÉTODO DE TRANSFERÊNCIA (VETTIUS VALENS)
-       ---------------------------------------------------------------------- */
+    /* TÉCNICA 2: PROFECÇÃO DA CASA 7 & MÉTODO DE TRANSFERÊNCIA (VETTIUS VALENS) */
     const evalValensYear = (ag) => {
         const pAsc = (ascSignIdx + ag) % 12;
         const pC7 = (dscSignIdx + ag) % 12;
         const pVen = (venP.signIndex + ag) % 12;
         const pCas = (lotCasHerm.signIndex + ag) % 12;
-        const pCasV = (lotCasValens.signIndex + ag) % 12;
+        const pCasA = (lotCasArabe.signIndex + ag) % 12;
         const pEros = (lotEros.signIndex + ag) % 12;
 
         const encontrosSignificadores = [];
         if (pC7 === lotCasHerm.signIndex) encontrosSignificadores.push("Profecção da Casa 7 encontra o Lote do Casamento (Hermético) natal");
-        if (pC7 === lotCasValens.signIndex) encontrosSignificadores.push("Profecção da Casa 7 encontra o Lote do Casamento (Valens) natal");
+        if (pC7 === lotCasArabe.signIndex) encontrosSignificadores.push("Profecção da Casa 7 encontra o Lote do Casamento (Árabe) natal");
         if (pC7 === lotEros.signIndex) encontrosSignificadores.push("Profecção da Casa 7 encontra o Lote de Eros natal");
         if (pCas === dscSignIdx || pCas === ascSignIdx) encontrosSignificadores.push(`Lote do Casamento profectado encontra a ${pCas === dscSignIdx ? "Casa 7 (Descendente)" : "Casa 1 (Ascendente)"} natal`);
         if (pEros === dscSignIdx || pEros === ascSignIdx) encontrosSignificadores.push(`Lote de Eros profectado encontra a ${pEros === dscSignIdx ? "Casa 7 (Descendente)" : "Casa 1 (Ascendente)"} natal`);
@@ -660,7 +693,7 @@ function calculateRomanceTimeDirections(calculo, mapa, refDate = new Date()) {
         }
         if (pCas === venP.signIndex) transferencias.push("Lote do Casamento profectado visita Vênus natal");
         if (pVen === lotCasHerm.signIndex || pVen === dscSignIdx) transferencias.push(`Vênus profectada ativa ${pVen === dscSignIdx ? "a Casa 7 natal" : "o Lote do Casamento natal"}`);
-        if (pCasV === dscSignIdx || pCasV === venP.signIndex) transferencias.push(`Casamento (Valens) profectado atinge ${pCasV === dscSignIdx ? "Casa 7" : "Vênus"} natal`);
+        if (pCasA === dscSignIdx || pCasA === venP.signIndex) transferencias.push(`Casamento (Árabe) profectado atinge ${pCasA === dscSignIdx ? "Casa 7" : "Vênus"} natal`);
 
         const score = Math.min(100, encontrosSignificadores.length * 32 + transferencias.length * 22);
         const classe = score >= 60 ? "Ano Crítico de União" : score >= 30 ? "Janela Ativa de Valens" : "Trânsito de Preparação";
@@ -687,17 +720,19 @@ function calculateRomanceTimeDirections(calculo, mapa, refDate = new Date()) {
     }
     const valensAtual = valensCiclo12Anos.find((x) => x.atual) || evalValensYear(idadeAtual);
 
-    /* ----------------------------------------------------------------------
-       TÉCNICA 3: DISTRIBUIÇÃO (TASYĪR / DIREÇÕES DOS LOTES & TERMOS EGÍPCIOS)
-       ---------------------------------------------------------------------- */
-    const dirCasAtualLon = norm360(lotCasHerm.lon + exactAgeYears * NAIBOD_KEY);
-    const dirErosAtualLon = norm360(lotEros.lon + exactAgeYears * NAIBOD_KEY);
-    const dirVenAtualLon = norm360(venP.lon + exactAgeYears * NAIBOD_KEY);
+    /* TÉCNICA 3: DISTRIBUIÇÃO (TASYĪR POR ASCENSÃO OBLÍQUA & TERMOS EGÍPCIOS) */
+    const arcNow = exactAgeYears * NAIBOD_KEY;
+    const dirCasAtualLon = directByOA(lotCasHerm.lon, arcNow, lat);
+    const dirErosAtualLon = directByOA(lotEros.lon, arcNow, lat);
+    const dirVenAtualLon = directByOA(venP.lon, arcNow, lat);
 
     const buildTermoEstado = (nomeLote, lonDir) => {
         const pos = decomposeLon(lonDir);
         const term = getEgyptianTermDetails(lonDir);
-        const anosAteTroca = Number((term.grausRestantes / NAIBOD_KEY).toFixed(1));
+        const curOA = eclipticToSpherical(lonDir, lat).oa;
+        const nextOA = eclipticToSpherical(term.nextBoundaryLon, lat).oa;
+        const oaRestante = Math.max(0.05, norm360(nextOA - curOA));
+        const anosAteTroca = Number((oaRestante / NAIBOD_KEY).toFixed(1));
         const anoTroca = Math.round(bYear + exactAgeYears + anosAteTroca);
         return {
             lote: nomeLote,
@@ -718,15 +753,11 @@ function calculateRomanceTimeDirections(calculo, mapa, refDate = new Date()) {
         buildTermoEstado("Vênus Dirigida", dirVenAtualLon)
     ];
 
-    const ramcNorm = norm360(Math.atan2(
-        Math.sin(calculo.angulos.mc.lon * Math.PI / 180) * Math.cos(23.4392911 * Math.PI / 180),
-        Math.cos(calculo.angulos.mc.lon * Math.PI / 180)
-    ) * 180 / Math.PI);
+    const ramcNorm = eclipticToSpherical(calculo.angulos.mc.lon, lat).ra;
 
     const tasyirContatos = [];
     const seenTas = new Set();
     const scanTasyirPairs = [
-        // Lotes dirigidos -> Planetas / Ângulos natais
         {
             src: "Lote do Casamento (Herm.)", srcLon: lotCasHerm.lon, dstList: [
                 { nome: "Vênus natal", lon: venP.lon },
@@ -746,18 +777,17 @@ function calculateRomanceTimeDirections(calculo, mapa, refDate = new Date()) {
                 { nome: "Descendente (C.7)", lon: dscLon }
             ]
         },
-        // Inverso: Vênus e Casa 7 dirigidos -> Lotes natais
         {
             src: "Vênus dirigida", srcLon: venP.lon, dstList: [
                 { nome: "Lote do Casamento (Herm.)", lon: lotCasHerm.lon },
-                { nome: "Lote do Casamento (Valens)", lon: lotCasValens.lon },
+                { nome: "Lote do Casamento (Árabe)", lon: lotCasArabe.lon },
                 { nome: "Lote de Eros natal", lon: lotEros.lon }
             ]
         },
         {
             src: "Descendente (C.7) dirigido", srcLon: dscLon, dstList: [
                 { nome: "Lote do Casamento (Herm.)", lon: lotCasHerm.lon },
-                { nome: "Lote do Casamento (Valens)", lon: lotCasValens.lon },
+                { nome: "Lote do Casamento (Árabe)", lon: lotCasArabe.lon },
                 { nome: "Lote de Eros natal", lon: lotEros.lon }
             ]
         }
@@ -771,17 +801,19 @@ function calculateRomanceTimeDirections(calculo, mapa, refDate = new Date()) {
     ];
 
     for (const grp of scanTasyirPairs) {
+        const srcOA = eclipticToSpherical(grp.srcLon, lat).oa;
         for (const dst of grp.dstList) {
             for (const asp of aspectsTasyir) {
                 const targetLon = norm360(dst.lon + asp.offset);
-                let arcDirect = norm360(targetLon - grp.srcLon);
-                let arcConverse = norm360(grp.srcLon - targetLon);
-                // Para conjunções (corpo), também calcula arco por ascensão oblíqua (Placidus)
+                const tgtOA = eclipticToSpherical(targetLon, lat).oa;
+                let arcDirect = norm360(tgtOA - srcOA);
+                let arcConverse = norm360(srcOA - tgtOA);
+
                 if (asp.offset === 0) {
                     try {
-                        const pl = placidusArcs(grp.srcLon, targetLon, ramcNorm, Number(mapa.latitude) || 0);
-                        if (Number.isFinite(pl.arcDirect)) arcDirect = pl.arcDirect;
-                        if (Number.isFinite(pl.arcConverse)) arcConverse = pl.arcConverse;
+                        const pl = placidusArcs(grp.srcLon, targetLon, ramcNorm, lat);
+                        if (Number.isFinite(pl.arcDirect)) arcDirect = norm360(pl.arcDirect);
+                        if (Number.isFinite(pl.arcConverse)) arcConverse = norm360(pl.arcConverse);
                     } catch (_) { }
                 }
 
@@ -816,12 +848,7 @@ function calculateRomanceTimeDirections(calculo, mapa, refDate = new Date()) {
     }
     tasyirContatos.sort((a, b) => a.idade - b.idade);
 
-    /* ----------------------------------------------------------------------
-       TÉCNICA 4: LIBERAÇÃO ZODIACAL (ZODIACAL RELEASING) A PARTIR DO LOTE DE EROS
-       - Anos egípcios de 360 dias (L1: Y*360d · L2: Y*30d · L3: Y*2.5d)
-       - Inclui Loosing of the Bond (salto para o signo oposto após 12 signos)
-       - Inclui Períodos de Pico (1º, 4º, 7º e 10º signos a partir da Fortuna)
-       ---------------------------------------------------------------------- */
+    /* TÉCNICA 4: LIBERAÇÃO ZODIACAL (ZODIACAL RELEASING) A PARTIR DO LOTE DE EROS */
     const angularFromFortune = new Set([
         fortSignIdx,
         (fortSignIdx + 3) % 12,
@@ -836,7 +863,7 @@ function calculateRomanceTimeDirections(calculo, mapa, refDate = new Date()) {
         const casaNatal = ((sIdx - ascSignIdx + 12) % 12) + 1;
         const marcos = [];
         if (isLB) marcos.push("⚡ Afrouxamento do Vínculo (LB)");
-        if (isPico) marcos.push(`★ Pico (Casa ${casaFortuna} da Fortuna)`);
+        if (isPico) marcos.push(casaFortuna === 10 ? "★ Pico Máximo / Culminação (Casa 10 da Fortuna)" : `★ Pico (Casa ${casaFortuna} da Fortuna)`);
         if (sIdx === dscSignIdx) marcos.push("Casa 7 natal");
         if (sIdx === venP.signIndex) marcos.push("Signo de Vênus");
         if (sIdx === lotCasHerm.signIndex) marcos.push("Signo Lote Casamento");
@@ -862,7 +889,6 @@ function calculateRomanceTimeDirections(calculo, mapa, refDate = new Date()) {
         while (curMs < endMs - 60000 && stepCount < 36) {
             let isLB = false;
             if (stepCount === 12) {
-                // Afrouxamento do Vínculo (Loosing of the Bond): salta para o signo oposto ao inicial
                 curSign = (parentSignIdx + 6) % 12;
                 isLB = true;
             }
@@ -886,7 +912,6 @@ function calculateRomanceTimeDirections(calculo, mapa, refDate = new Date()) {
         return list;
     };
 
-    // Constrói capítulos L1 cobrindo de 0 a ~95 anos
     const zrL1 = [];
     let l1CursorMs = birthMs;
     let l1Sign = lotEros.signIndex;
@@ -918,9 +943,7 @@ function calculateRomanceTimeDirections(calculo, mapa, refDate = new Date()) {
 
     const zrProximosPicos = zrL2.filter((x) => (x.isPico || x.isLB) && x.fimMs >= refMs).slice(0, 5);
 
-    /* ----------------------------------------------------------------------
-       TÉCNICA 5: TRÂNSITOS E REVOLUÇÃO SOLAR SOBRE OS LOTES PROFECTADOS (ABŪ MAʿSHAR)
-       ---------------------------------------------------------------------- */
+    /* TÉCNICA 5: TRÂNSITOS E REVOLUÇÃO SOLAR SOBRE OS LOTES PROFECTADOS (ABŪ MAʿSHAR) */
     const rs = calculo.revolucaoSolar || null;
     const profCasAtual = anoAtualLotes[1];
     const profErosAtual = anoAtualLotes[0];
@@ -960,7 +983,6 @@ function calculateRomanceTimeDirections(calculo, mapa, refDate = new Date()) {
 
         const planetasRSNorm = ["Sol", "Lua", "Mercúrio", "Vênus", "Marte", "Júpiter", "Saturno"].map(getPlanetRS).filter(Boolean);
 
-        // 1. Planetas da RS dentro do signo profectado do Lote do Casamento ou de Eros
         for (const pr of planetasRSNorm) {
             if (pr.signIndex === profCasAtual.signIndex) {
                 avaliacaoRS.check1PlanetasNoSigno.push(`${pr.nome} da RS (${pr.formatado}, Casa ${pr.casaSR} RS) ocupa o signo profectado do Lote do Casamento (${profCasAtual.signo})`);
@@ -970,7 +992,6 @@ function calculateRomanceTimeDirections(calculo, mapa, refDate = new Date()) {
             }
         }
 
-        // 2. Onde está o regente do signo profectado do Lote do Casamento na RS?
         const regRS = planetasRSNorm.find((p) => p.nome === profCasAtual.senhor);
         const venRS = planetasRSNorm.find((p) => p.nome === "Vênus");
         if (regRS) {
@@ -980,7 +1001,6 @@ function calculateRomanceTimeDirections(calculo, mapa, refDate = new Date()) {
             avaliacaoRS.check2RegenteNaRS = `${regRS.nome} (regente de ${profCasAtual.signo}) posiciona-se em ${regRS.formatado} na Casa ${regRS.casaSR} da Revolução Solar${angularSR ? " (posição angular de alta força!)" : ""}${aspVenRS ? `, formando ${aspVenRS.tipo} com Vênus da RS (${aspVenRS.orb}°)` : ""}${aspLotNat ? `, e formando ${aspLotNat.tipo} com o Lote do Casamento natal (${aspLotNat.orb}°)` : ""}.`;
         }
 
-        // 3. Lote do Casamento e de Eros calculados dentro da Revolução Solar
         const ascSRLon = rs.ascLon ?? rs.ascendenteLon ?? parseFormattedLon(rs.ascendenteSR || rs.ascFormatado || rs.asc);
         const solRS = planetasRSNorm.find((p) => p.nome === "Sol");
         const luaRS = planetasRSNorm.find((p) => p.nome === "Lua");
@@ -993,7 +1013,7 @@ function calculateRomanceTimeDirections(calculo, mapa, refDate = new Date()) {
             const sexo = String(mapa?.sexo || "nao_informado").toLowerCase();
 
             const srLotsCheck = [
-                { nome: "Lote do Casamento (Valens) na RS", lon: norm360(ascSRLon + dscSRLon - venRS.lon), refSign: profCasAtual.signIndex, refNome: profCasAtual.signo }
+                { nome: "Lote do Casamento (Árabe) na RS", lon: norm360(ascSRLon + dscSRLon - venRS.lon), refSign: profCasAtual.signIndex, refNome: profCasAtual.signo }
             ];
             if (satRS) {
                 srLotsCheck.push({
@@ -1034,26 +1054,23 @@ function calculateRomanceTimeDirections(calculo, mapa, refDate = new Date()) {
         }
     }
 
-    /* ----------------------------------------------------------------------
-       SÍNTESE NARRATIVA UNIFICADA (LEITURA INTEGRADA DAS 5 TÉCNICAS)
-       ---------------------------------------------------------------------- */
     const mesesDestaque = mensaisAnoAtual.filter((m) => m.destaque).slice(0, 3).map((m) => `${m.periodo} (${m.nota})`);
     const proxTasyir = tasyirContatos.filter((t) => t.idade >= exactAgeYears - 0.5).slice(0, 2);
 
     const sinteseNarrativa = [
         `Aos ${idadeAtual} anos, a vida afetiva de ${mapa.nome} é conduzida no plano longo pela Liberação Zodiacal de Eros em ${l1Ativo?.signo} (Nível 1, regido por ${l1Ativo?.regente}) e pelo subcapítulo ${l2Ativo?.signo} (Nível 2, ${l2Ativo?.inicioBR} a ${l2Ativo?.fimBR}${l2Ativo?.isLB ? " — em fase de Afrouxamento do Vínculo, sinal de virada marcante" : l2Ativo?.isPico ? " — em Período de Pico angular à Fortuna" : ""}).`,
         `No relógio anual de Abū Maʿshar, o Lote do Casamento profectado ativa ${profCasAtual.signo} (Casa ${profCasAtual.casaNatal} natal, sob ${profCasAtual.senhor}) enquanto Eros profectado ativa ${profErosAtual.signo} (Casa ${profErosAtual.casaNatal} natal, sob ${profErosAtual.senhor}). Pelo Método de Transferência de Valens, o ano atual classifica-se como "${valensAtual.classe}" (Casa 7 profectada em ${valensAtual.profCasa7}).`,
-        `Nas direções por grau (Tasyīr), o Lote do Casamento percorre atualmente os Termos Egípcios de ${termosAtuais[0].regenteTermo} (${termosAtuais[0].faixaTermo}), o que ${termosAtuais[0].qualidade}.${proxTasyir.length ? ` No horizonte próximo, destaca-se ${proxTasyir[0].origem} em ${proxTasyir[0].aspecto} com ${proxTasyir[0].destino} (~${proxTasyir[0].mesAno}).` : ""}`,
+        `Nas direções por Ascensão Oblíqua (Tasyīr), o Lote do Casamento percorre atualmente os Termos Egípcios de ${termosAtuais[0].regenteTermo} (${termosAtuais[0].faixaTermo}), o que ${termosAtuais[0].qualidade}.${proxTasyir.length ? ` No horizonte próximo, destaca-se ${proxTasyir[0].origem} em ${proxTasyir[0].aspecto} com ${proxTasyir[0].destino} (~${proxTasyir[0].mesAno}).` : ""}`,
         `${avaliacaoRS.veredito}${mesesDestaque.length ? ` Os meses mais favoráveis do ano solar atual para movimento afetivo são: ${mesesDestaque.join("; ")}.` : ""}`
     ];
 
     return {
         mapa: { id: mapa.id, nome: mapa.nome, idadeAtual, seita: calculo.seita },
-        introducaoGeral: "Na tradição astrológica helenística, árabe e medieval (Vettius Valens, Abū Maʿshar, Al-Bīrūnī, ʿUmar al-Ṭabarī e Ibn Ezra), as profecções e direções de lotes permitem que pontos estáticos do mapa natal caminhem pelo zodíaco ano a ano, mês a mês e grau a grau, revelando com precisão quando a promessa afetiva se materializa em encontros, namoros, paixões ou casamento.",
+        introducaoGeral: "Na tradição astrológica helenística, árabe e medieval (Vettius Valens, Abū Maʿshar, Al-Bīrūnī, ʿUmar al-Ṭabarī e Ibn Ezra), as profecções e direções de lotes permitem que pontos estáticos do mapa natal caminhem pelo zodíaco ano a ano, mês a mês e por ascensão oblíqua, revelando com precisão quando a promessa afetiva se materializa em encontros, namoros, paixões ou casamento.",
         resumoComparativoTecnicas: [
             { tecnica: "1. Profecção do Lote (Abū Maʿshar)", escala: "1 signo/ano (e 1/mês)", uso: "Identificar o ano e o mês exatos de ativação de encontros, namoros e viradas afetivas." },
             { tecnica: "2. Profecção Cruzada (Casa 7 + Lote · Valens)", escala: "1 signo/ano", uso: "Confirmar compromissos sérios e casamento quando Casa 7, Vênus e Lotes se encontram ou dialogam." },
-            { tecnica: "3. Tasyīr / Direção do Lote (Al-Bīrūnī)", escala: "~1° por ano (ascensão)", uso: "Marcar mudanças de fase ao trocar de Termo Egípcio e contatos exatos por grau." },
+            { tecnica: "3. Tasyīr / Direção do Lote (Al-Bīrūnī)", escala: "Ascensão Oblíqua (Naibod)", uso: "Marcar mudanças de fase ao trocar de Termo Egípcio e contatos exatos por arco esférico." },
             { tecnica: "4. Liberação Zodiacal (Eros · Valens)", escala: "Variável (anos planetários)", uso: "Mapear capítulos longos da vida amorosa, Períodos de Pico (Fortuna) e viradas (Afrouxamento do Vínculo)." },
             { tecnica: "5. Revolução Solar sobre Lotes (Abū Maʿshar)", escala: "Anual (aniversário a aniversário)", uso: "Confirmar se o ano solar tem suporte concreto para realizar a promessa do Lote profectado." }
         ],
@@ -1071,7 +1088,7 @@ function calculateRomanceTimeDirections(calculo, mapa, refDate = new Date()) {
             ciclo12Anos: valensCiclo12Anos
         },
         tecnica3_tasyirLotes: {
-            introducao: "Na tradição árabe de Al-Bīrūnī e ʿUmar al-Ṭabarī, o Tasyīr dirige o Lote do Casamento e o Lote de Eros grau a grau (~1° por ano / arco de ascensão) até o corpo ou os raios de Vênus, Lua, Sol e Regente da Casa 7 (e também dirige Vênus e o Descendente até os Lotes). Cada mudança de Termo Egípcio inaugura uma nova fase qualitativa na vida afetiva.",
+            introducao: "Na tradição árabe de Al-Bīrūnī e ʿUmar al-Ṭabarī, o Tasyīr dirige o Lote do Casamento e o Lote de Eros por Ascensão Oblíqua (Chave de Naibod) até o corpo ou os raios de Vênus, Lua, Sol e Regente da Casa 7 (e também dirige Vênus e o Descendente até os Lotes). Cada mudança de Termo Egípcio inaugura uma nova fase qualitativa na vida afetiva.",
             termosAtuais,
             contatos: tasyirContatos.slice(0, 18)
         },
@@ -1120,7 +1137,6 @@ function compareRomanceTimeDirections(dirA, dirB, calcA, mapaA, calcB, mapaB, re
         alinhamentosProf.push(`Lote do Casamento profectado de ${mapaB.nome} (${casB.signo}) ativa ${casB.signIndex === dscA ? "a Casa 7" : casB.signIndex === venA ? "Vênus" : "o ASC"} de ${mapaA.nome}.`);
     }
 
-    // Convergência dos Termos Egípcios (Tasyīr)
     const tCasA = dirA.tecnica3_tasyirLotes.termosAtuais[0];
     const tCasB = dirB.tecnica3_tasyirLotes.termosAtuais[0];
     const tErosA = dirA.tecnica3_tasyirLotes.termosAtuais[1];
@@ -1132,7 +1148,6 @@ function compareRomanceTimeDirections(dirA, dirB, calcA, mapaA, calcB, mapaB, re
     }
     if (tErosA.regenteTermo === tErosB.regenteTermo) alinhamentosTasyir.push(`Ambos os Lotes de Eros dirigidos estão sob o Termo Egípcio de ${tErosA.regenteTermo}!`);
 
-    // Convergência de Liberação Zodiacal de Eros (L2 sobrepostos nos próximos 4 anos)
     const refMs = refDate.getTime();
     const horizonMs = refMs + 4 * 365 * 86400000;
     const janelasZREros = [];
@@ -1166,7 +1181,6 @@ function compareRomanceTimeDirections(dirA, dirB, calcA, mapaA, calcB, mapaB, re
         }
     }
 
-    // Convergência dos próximos 5 anos (Profecção de Lotes + Valens)
     const anosSincronizados = [];
     const baseYear = refDate.getUTCFullYear();
     const bYA = Number(String(mapaA.dataNascimento).slice(0, 4)) || 1995;
@@ -1298,7 +1312,7 @@ function calculateIndividualRelationships(calculo, mapa, refDate = new Date()) {
     const firdariaAtiva = sigsRel.has(fAtivo) || sigsRel.has(fSub);
 
     const profAtual = getProfectionInfo(mapa, calculo, refDate);
-    const ramcNorm = norm360(Math.atan2(Math.sin(calculo.angulos.mc.lon * Math.PI / 180) * Math.cos(23.4392911 * Math.PI / 180), Math.cos(calculo.angulos.mc.lon * Math.PI / 180)) * 180 / Math.PI);
+    const ramcNorm = eclipticToSpherical(calculo.angulos.mc.lon, Number(mapa.latitude) || 0).ra;
     const birthYear = Number(String(mapa.dataNascimento).slice(0, 4)) || 2000;
 
     const direcoesAfetivas = [];
@@ -1308,7 +1322,8 @@ function calculateIndividualRelationships(calculo, mapa, refDate = new Date()) {
             const dp = calculo.planetas[dpNome];
             if (!dp) continue;
             const { arcDirect, arcConverse } = placidusArcs(ds.lon, dp.lon, ramcNorm, mapa.latitude);
-            for (const [sentido, arc] of [["Direta", arcDirect], ["Conversa", arcConverse]]) {
+            for (const [sentido, rawArc] of [["Direta", arcDirect], ["Conversa", arcConverse]]) {
+                const arc = norm360(rawArc);
                 const idade = Number((arc / NAIBOD_KEY).toFixed(1));
                 if (idade >= Math.max(14, profAtual.age - 1.0) && idade <= profAtual.age + 8) {
                     direcoesAfetivas.push({ significador: ds.nome, promissor: dpNome, sentido, idade, anoAprox: Math.round(birthYear + idade), atual: Math.abs(idade - profAtual.age) <= 1.0 });
@@ -1438,7 +1453,6 @@ function calculateIndividualRelationships(calculo, mapa, refDate = new Date()) {
         });
     }
 
-    // Síntese integrada da Promessa Natal + Radar
     const melhoresMeses = [...radar12Meses].sort((a, b) => b.indiceGeral - a.indiceGeral).slice(0, 3);
     const sintesePromessaRadar = `A arquitetura afetiva de ${mapa.nome} apoia-se na Casa 7 em ${dscSign.nome} (regida por ${reg7Nome} na Casa ${reg7.house}, com Almutem do Descendente em ${almutemDsc.vencedor}) e em Vênus em ${venus.formatado} na Casa ${venus.house}. Nos próximos 12 meses, os picos de maior abertura para encontros e definições concentram-se em ${melhoresMeses.map((m) => `${m.rotuloCompleto} (${m.indiceGeral}%)`).join(", ")}.`;
 
@@ -1664,10 +1678,22 @@ function calcHistoricalInterChartContacts(calcA, mapaA, calcB, mapaB, lotsA, lot
     const encontros = [];
     const seen = new Set();
 
-    const scanDirectedToNatal = (srcList, srcBirth, srcNome, dstList, dstNome) => {
+    const getSphCoord = (ptNome, lon, latDeg) => {
+        const sph = eclipticToSpherical(lon, latDeg);
+        if (ptNome === "DSC") return norm360(2 * sph.ra - sph.oa); // Descensão Oblíqua (OD)
+        if (/^(ASC|Lote|Dod\.|Vértex|SAN)/i.test(ptNome)) return sph.oa; // Ascensão Oblíqua (OA)
+        return sph.ra; // Ascensão Reta (RA) para planetas e nodos
+    };
+
+    const latA = Number(mapaA.latitude) || 0;
+    const latB = Number(mapaB.latitude) || 0;
+
+    const scanDirectedToNatal = (srcList, srcBirth, srcNome, srcLat, dstList, dstNome) => {
         for (const pSrc of srcList) {
+            const cSrc = getSphCoord(pSrc.nome, pSrc.lon, srcLat);
             for (const pDst of dstList) {
-                for (const [sentido, arco] of [["Direta", norm360(pDst.lon - pSrc.lon)], ["Conversa", norm360(pSrc.lon - pDst.lon)]]) {
+                const cDst = getSphCoord(pSrc.nome, pDst.lon, srcLat);
+                for (const [sentido, arco] of [["Direta", norm360(cDst - cSrc)], ["Conversa", norm360(cSrc - cDst)]]) {
                     if (arco < 14 || arco > 76) continue;
                     const idadeSrc = arco / NAIBOD_KEY;
                     const picoMs = srcBirth.ms + idadeSrc * SOLAR_YEAR_MS;
@@ -1690,10 +1716,10 @@ function calcHistoricalInterChartContacts(calcA, mapaA, calcB, mapaB, lotsA, lot
                         mesAno: fmtMesAno(dtPico),
                         periodoDias: `${fmtDateBR(dtIni)} a ${fmtDateBR(dtFim)} (pico em ${fmtDateBR(dtPico)} · 60 dias)`,
                         tipo: "direcao_cruzada",
-                        badge: `Direção ${sentido}`,
+                        badge: `Direção ${sentido} (OA/RA)`,
                         idades: `${mapaA.nome}: ${ageA}a · ${mapaB.nome}: ${ageB}a`,
                         titulo: `${pSrc.nome} (${srcNome}) dirigido alcança ${pDst.nome} natal (${dstNome})`,
-                        detalhe: `Arco primário de ${arco.toFixed(1)}° levando ${pSrc.nome} de ${srcNome} à conjunção exata com ${pDst.nome} natal de ${dstNome} (${decomposeLon(pDst.lon).formatado}).`,
+                        detalhe: `Arco equatorial primário (OA/RA) de ${arco.toFixed(1)}° levando ${pSrc.nome} de ${srcNome} à conjunção com ${pDst.nome} natal de ${dstNome} (${decomposeLon(pDst.lon).formatado}).`,
                         significado: describeMeaning(pSrc.nome, pDst.nome, "direcao_cruzada")
                     });
                 }
@@ -1701,8 +1727,8 @@ function calcHistoricalInterChartContacts(calcA, mapaA, calcB, mapaB, lotsA, lot
         }
     };
 
-    scanDirectedToNatal(coreA, bA, mapaA.nome, coreB, mapaB.nome);
-    scanDirectedToNatal(coreB, bB, mapaB.nome, coreA, mapaA.nome);
+    scanDirectedToNatal(coreA, bA, mapaA.nome, latA, coreB, mapaB.nome);
+    scanDirectedToNatal(coreB, bB, mapaB.nome, latB, coreA, mapaA.nome);
 
     for (const pA of coreA) {
         const pB = coreB.find((x) => x.nome === pA.nome);
@@ -1732,10 +1758,10 @@ function calcHistoricalInterChartContacts(calcA, mapaA, calcB, mapaB, lotsA, lot
                         mesAno: fmtMesAno(dtPico),
                         periodoDias: `${fmtDateBR(dtIni)} a ${fmtDateBR(dtFim)} (pico em ${fmtDateBR(dtPico)} · 60 dias)`,
                         tipo: "encontro_identico",
-                        badge: "Ponto Idêntico (A × B)",
+                        badge: "Convergência Geométrica (Arcos A × B)",
                         idades: `${mapaA.nome}: ${ageA}a · ${mapaB.nome}: ${ageB}a`,
-                        titulo: `${pA.nome} de ${mapaA.nome} e ${pB.nome} de ${mapaB.nome} se encontram no mesmo grau`,
-                        detalhe: `Por direção direta/conversa, o ponto ${pA.nome} de ambos converge exatamente em ${decomposeLon(grauEncontro).formatado}.`,
+                        titulo: `${pA.nome} de ${mapaA.nome} e ${pB.nome} de ${mapaB.nome} convergem no mesmo grau`,
+                        detalhe: `Recurso geométrico complementar: por arco direto/converso, o ponto ${pA.nome} de ambos converge em ${decomposeLon(grauEncontro).formatado}.`,
                         significado: describeMeaning(pA.nome, pB.nome, "encontro_identico")
                     });
                 }
@@ -1750,51 +1776,128 @@ function calcHistoricalInterChartContacts(calcA, mapaA, calcB, mapaB, lotsA, lot
     const fortIdxA = Math.floor(getFortunaLon(calcA) / 30);
     const fortIdxB = Math.floor(getFortunaLon(calcB) / 30);
 
+    // Profecções Coincidentes (testa ambas as metades do ano civil entre os aniversários)
+    const seenProfPairs = new Set();
     for (let ano = anoMin; ano <= anoMax; ano++) {
-        const ageA = ano - bA.y;
-        const ageB = ano - bB.y;
-        const profAscA = (ascA + ageA) % 12;
-        const profAscB = (ascB + ageB) % 12;
-        const profLotA = (lotCasA + ageA) % 12;
-        const profLotB = (lotCasB + ageB) % 12;
-        const profFortA = (fortIdxA + ageA) % 12;
-        const profFortB = (fortIdxB + ageB) % 12;
+        const agePairs = [
+            [ano - bA.y, ano - bB.y],
+            [ano - bA.y, ano - bB.y - 1],
+            [ano - bA.y - 1, ano - bB.y]
+        ];
+        for (const [ageA, ageB] of agePairs) {
+            if (ageA < 14 || ageB < 14) continue;
+            const pairKey = `prof_${ageA}_${ageB}`;
+            if (seenProfPairs.has(pairKey)) continue;
 
-        const hits = [];
-        if (profAscA === profAscB) hits.push(`Ambos em Profecção Anual de ${SIGNS[profAscA].nome} (mesmo Senhor do Ano: ${SIGNS[profAscA].regente})`);
-        if (profAscA === dscB && profAscB === dscA) hits.push("Espelhamento total: Profecção de A cai na Casa 7 de B e vice-versa");
-        else if (profAscA === dscB) hits.push(`Profecção de ${mapaA.nome} (${SIGNS[profAscA].nome}) ativa a Casa 7 de ${mapaB.nome}`);
-        else if (profAscB === dscA) hits.push(`Profecção de ${mapaB.nome} (${SIGNS[profAscB].nome}) ativa a Casa 7 de ${mapaA.nome}`);
-
-        if (profLotA === ascB || profLotA === dscB || profLotA === venB) hits.push(`Lote do Casamento profectado de ${mapaA.nome} (${SIGNS[profLotA].nome}) toca ângulo/Vênus de ${mapaB.nome}`);
-        if (profLotB === ascA || profLotB === dscA || profLotB === venA) hits.push(`Lote do Casamento profectado de ${mapaB.nome} (${SIGNS[profLotB].nome}) toca ângulo/Vênus de ${mapaA.nome}`);
-        if (profFortA === ascB || profFortA === dscB || profFortB === ascA || profFortB === dscA) {
-            hits.push("Profecção do Lote da Fortuna ativa o eixo 1–7 do outro mapa");
-        }
-
-        if (hits.length >= 2 || (hits.length === 1 && profAscA === profAscB)) {
-            const iniA = Date.UTC(ano, bA.m - 1, bA.d, 12, 0, 0);
-            const fimA = Date.UTC(ano + 1, bA.m - 1, bA.d, 12, 0, 0);
-            const iniB = Date.UTC(ano, bB.m - 1, bB.d, 12, 0, 0);
-            const fimB = Date.UTC(ano + 1, bB.m - 1, bB.d, 12, 0, 0);
-
+            const iniA = Date.UTC(bA.y + ageA, bA.m - 1, bA.d, 12, 0, 0);
+            const fimA = Date.UTC(bA.y + ageA + 1, bA.m - 1, bA.d, 12, 0, 0);
+            const iniB = Date.UTC(bB.y + ageB, bB.m - 1, bB.d, 12, 0, 0);
+            const fimB = Date.UTC(bB.y + ageB + 1, bB.m - 1, bB.d, 12, 0, 0);
             const overlapIniMs = Math.max(iniA, iniB);
             const overlapFimMs = Math.min(fimA, fimB);
-            const dtIni = new Date(overlapIniMs);
-            const dtFim = new Date(Math.max(overlapIniMs + DAY_MS, overlapFimMs));
-            const diasSobreposicao = Math.max(1, Math.round((dtFim.getTime() - dtIni.getTime()) / DAY_MS));
+            const diasSobreposicao = Math.round((overlapFimMs - overlapIniMs) / DAY_MS);
+            if (diasSobreposicao < 15) continue;
 
+            seenProfPairs.add(pairKey);
+
+            const profAscA = (ascA + ageA) % 12;
+            const profAscB = (ascB + ageB) % 12;
+            const profLotA = (lotCasA + ageA) % 12;
+            const profLotB = (lotCasB + ageB) % 12;
+            const profFortA = (fortIdxA + ageA) % 12;
+            const profFortB = (fortIdxB + ageB) % 12;
+
+            const hits = [];
+            if (profAscA === profAscB) hits.push(`Ambos em Profecção Anual de ${SIGNS[profAscA].nome} (mesmo Senhor do Ano: ${SIGNS[profAscA].regente})`);
+            if (profAscA === dscB && profAscB === dscA) hits.push("Espelhamento total: Profecção de A cai na Casa 7 de B e vice-versa");
+            else if (profAscA === dscB) hits.push(`Profecção de ${mapaA.nome} (${SIGNS[profAscA].nome}) ativa a Casa 7 de ${mapaB.nome}`);
+            else if (profAscB === dscA) hits.push(`Profecção de ${mapaB.nome} (${SIGNS[profAscB].nome}) ativa a Casa 7 de ${mapaA.nome}`);
+
+            if (profLotA === ascB || profLotA === dscB || profLotA === venB) hits.push(`Lote do Casamento profectado de ${mapaA.nome} (${SIGNS[profLotA].nome}) toca ângulo/Vênus de ${mapaB.nome}`);
+            if (profLotB === ascA || profLotB === dscA || profLotB === venA) hits.push(`Lote do Casamento profectado de ${mapaB.nome} (${SIGNS[profLotB].nome}) toca ângulo/Vênus de ${mapaA.nome}`);
+            if (profFortA === ascB || profFortA === dscB || profFortB === ascA || profFortB === dscA) {
+                hits.push("Profecção do Lote da Fortuna ativa o eixo 1–7 do outro mapa");
+            }
+
+            if (hits.length >= 2 || (hits.length === 1 && profAscA === profAscB)) {
+                const dtIni = new Date(overlapIniMs);
+                const dtFim = new Date(overlapFimMs);
+                const anoOverlap = dtIni.getUTCFullYear();
+                if (anoOverlap < anoMin || anoOverlap > anoMax) continue;
+
+                encontros.push({
+                    ano: anoOverlap,
+                    mesOrdenacao: dtIni.getUTCMonth() + 1,
+                    mesAno: `${MESES_SHORT[dtIni.getUTCMonth()]}/${dtIni.getUTCFullYear()} a ${MESES_SHORT[dtFim.getUTCMonth()]}/${dtFim.getUTCFullYear()}`,
+                    periodoDias: `${fmtDateBR(dtIni)} a ${fmtDateBR(dtFim)} (${diasSobreposicao} dias em comum)`,
+                    tipo: "profeccao_coincidente",
+                    badge: "Profecção Coincidente",
+                    idades: `${mapaA.nome}: ${ageA}a · ${mapaB.nome}: ${ageB}a`,
+                    titulo: `Sincronia Anual de Profecções (${dtIni.getUTCFullYear()})`,
+                    detalhe: hits.join(" · "),
+                    significado: "Durante este intervalo de sobreposição entre os aniversários, os dois mapas operam sob o mesmo regente anual ou ativam simultaneamente a Casa 7, a Fortuna e os Lotes de Casamento um do outro — janela clássica de alta receptividade mútua."
+                });
+            }
+        }
+    }
+
+    // Firdaria Coincidente (100% clássica árabe · Abū Maʿshar): ativações simultâneas de Vênus, Júpiter ou Regentes C7
+    const firdByAge = (ageY, seita) => {
+        const seq = seita === "Diurna"
+            ? [["Sol", 10], ["Vênus", 8], ["Mercúrio", 13], ["Lua", 9], ["Saturno", 11], ["Júpiter", 12], ["Marte", 7], ["Nodo Norte", 3], ["Nodo Sul", 2]]
+            : [["Lua", 9], ["Saturno", 11], ["Júpiter", 12], ["Marte", 7], ["Sol", 10], ["Vênus", 8], ["Mercúrio", 13], ["Nodo Norte", 3], ["Nodo Sul", 2]];
+        const ord = ["Sol", "Vênus", "Mercúrio", "Lua", "Saturno", "Júpiter", "Marte"];
+        const c = ((ageY % 75) + 75) % 75;
+        let acc = 0;
+        for (const [pM, dur] of seq) {
+            if (c >= acc && c < acc + dur) {
+                if (pM.startsWith("Nodo")) return { maior: pM, sub: pM };
+                const idxIni = ord.indexOf(pM);
+                const subIdx = Math.min(6, Math.floor((c - acc) / (dur / 7)));
+                return { maior: pM, sub: ord[(idxIni + subIdx) % 7] };
+            }
+            acc += dur;
+        }
+        return { maior: "Sol", sub: "Sol" };
+    };
+
+    const sigsFirdA = new Set(["Vênus", "Júpiter", reg7A]);
+    const sigsFirdB = new Set(["Vênus", "Júpiter", reg7B]);
+    for (let ano = anoMin; ano <= anoMax; ano++) {
+        const midMs = Date.UTC(ano, 6, 1, 12, 0, 0);
+        const ageAExact = (midMs - bA.ms) / SOLAR_YEAR_MS;
+        const ageBExact = (midMs - bB.ms) / SOLAR_YEAR_MS;
+        if (ageAExact < 15 || ageBExact < 15) continue;
+
+        const fA = firdByAge(ageAExact, calcA.seita || "Diurna");
+        const fB = firdByAge(ageBExact, calcB.seita || "Diurna");
+
+        const motivosFird = [];
+        if (fA.maior === fB.maior && ["Vênus", "Júpiter", "Lua", "Sol", reg7A, reg7B].includes(fA.maior)) {
+            motivosFird.push(`Ambos sob a mesma Firdaria Maior de ${fA.maior}`);
+        } else if (sigsFirdA.has(fA.maior) && sigsFirdB.has(fB.maior)) {
+            motivosFird.push(`Firdaria Maior afetiva/benéfica simultânea (${mapaA.nome}: ${fA.maior} · ${mapaB.nome}: ${fB.maior})`);
+        } else if (
+            (sigsFirdA.has(fA.maior) && sigsFirdB.has(fB.sub)) ||
+            (sigsFirdB.has(fB.maior) && sigsFirdA.has(fA.sub))
+        ) {
+            if (fA.sub === "Vênus" || fB.sub === "Vênus" || fA.sub === reg7A || fB.sub === reg7B) {
+                motivosFird.push(`Convergência Firdaria/Subfirdaria (${mapaA.nome}: ${fA.maior}/${fA.sub} · ${mapaB.nome}: ${fB.maior}/${fB.sub})`);
+            }
+        }
+
+        if (motivosFird.length) {
             encontros.push({
                 ano,
-                mesOrdenacao: dtIni.getUTCMonth() + 1,
-                mesAno: `${MESES_SHORT[dtIni.getUTCMonth()]}/${dtIni.getUTCFullYear()} a ${MESES_SHORT[dtFim.getUTCMonth()]}/${dtFim.getUTCFullYear()}`,
-                periodoDias: `${fmtDateBR(dtIni)} a ${fmtDateBR(dtFim)} (${diasSobreposicao} dias em comum)`,
-                tipo: "profeccao_coincidente",
-                badge: "Profecção Coincidente",
-                idades: `${mapaA.nome}: ${ageA}a · ${mapaB.nome}: ${ageB}a`,
-                titulo: `Sincronia Anual de Profecções em ${ano}`,
-                detalhe: hits.join(" · "),
-                significado: "Durante este intervalo de sobreposição entre os aniversários, os dois mapas operam sob o mesmo regente anual ou ativam simultaneamente a Casa 7, a Fortuna e os Lotes de Casamento um do outro — janela de alta receptividade mútua."
+                mesOrdenacao: 1,
+                mesAno: `Ano de ${ano}`,
+                periodoDias: `01/01/${ano} a 31/12/${ano} (ciclo de Firdaria)`,
+                tipo: "firdaria_coincidente",
+                badge: "Firdaria Coincidente",
+                idades: `${mapaA.nome}: ${Math.floor(ageAExact)}a · ${mapaB.nome}: ${Math.floor(ageBExact)}a`,
+                titulo: `Sincronia de Firdaria (${fA.maior}/${fA.sub} × ${fB.maior}/${fB.sub})`,
+                detalhe: motivosFird.join(" · "),
+                significado: "Na astrologia árabe clássica (Abū Maʿshar / Al-Bīrūnī), quando os grandes capítulos planetários (Firdāriyāt) de ambos ativam simultaneamente Vênus, Júpiter ou os Regentes da Casa 7, cria-se um terreno fértil de longo prazo para aproximação e consolidação de vínculo."
             });
         }
     }
@@ -1804,7 +1907,7 @@ function calcHistoricalInterChartContacts(calcA, mapaA, calcB, mapaB, lotsA, lot
 }
 
 /* ==========================================================================
-   MÓDULOS CLÁSSICOS EXTRAS DE SINASTRIA
+   MÓDULOS CLÁSSICOS EXTRAS DO TESTE DE VÍNCULO
    ========================================================================== */
 function getMeanNorthNodeLonUtc(dateUtc) {
     const jd = dateUtc.getTime() / 86400000 + 2440587.5;
@@ -1870,11 +1973,12 @@ function findSharedFixedStars(calcA, mapaA, calcB, mapaB) {
     return shared;
 }
 
+/* Distribuições sincronizadas por Ascensão Oblíqua real (Alcabitius / Placidus) */
 function calcDistributionSync(calcA, mapaA, calcB, mapaB, refDate) {
     const getDiv = (calc, mapa) => {
         const [bY, bM, bD] = String(mapa.dataNascimento).split("-").map(Number);
-        const ageYears = (refDate.getTime() - Date.UTC(bY, bM - 1, bD, 12, 0, 0)) / (365.2422 * 86400000);
-        const ascDir = norm360(calc.angulos.asc.lon + Math.max(0, ageYears) * NAIBOD_KEY);
+        const ageYears = Math.max(0, (refDate.getTime() - Date.UTC(bY, bM - 1, bD, 12, 0, 0)) / (365.2422 * 86400000));
+        const ascDir = directByOA(calc.angulos.asc.lon, ageYears * NAIBOD_KEY, Number(mapa.latitude) || 0);
         const r = getDignityRulersAt(ascDir, calc.seita === "Diurna");
         return {
             ascDirFormatado: decomposeLon(ascDir).formatado,
@@ -1898,25 +2002,28 @@ function calcDistributionSync(calcA, mapaA, calcB, mapaB, refDate) {
     return { divA, divB, mesmoDivisor, ambosBeneficos, nota };
 }
 
+/* Decênios sincronizados a partir do Luminar da Seita (alinhado a predictive-advanced.js) */
 function calcDecennialsSync(calcA, mapaA, reg7A, calcB, mapaB, reg7B, refDate) {
     const MINOR_MONTHS = { Saturno: 30, Júpiter: 12, Marte: 15, Sol: 19, Vênus: 8, Mercúrio: 20, Lua: 25 };
     const DAY_MS = 86400000;
-    const PERIOD_DAYS = 129 * 30;
+    const DAYS_PER_MONTH = 365.2422 / 12;
+    const PERIOD_DAYS = 129 * DAYS_PER_MONTH;
 
     const getDec = (calc, mapa) => {
         const [bY, bM, bD] = String(mapa.dataNascimento).split("-").map(Number);
         const birthMs = Date.UTC(bY, bM - 1, bD, 12, 0, 0);
         const elapsedDays = Math.max(0, (refDate.getTime() - birthMs) / DAY_MS);
 
-        const espLon = getEspiritLon(calc);
+        const lumNome = (calc.seita || "Diurna") === "Diurna" ? "Sol" : "Lua";
+        const startLon = calc.planetas[lumNome].lon;
         const planets = ["Sol", "Lua", "Mercúrio", "Vênus", "Marte", "Júpiter", "Saturno"]
-            .map((nome) => ({ nome, dist: norm360(calc.planetas[nome].lon - espLon) }))
+            .map((nome) => ({ nome, dist: norm360(calc.planetas[nome].lon - startLon) }))
             .sort((a, b) => a.dist - b.dist)
             .map((x) => x.nome);
 
         const majorIdx = Math.floor(elapsedDays / PERIOD_DAYS) % 7;
         const maior = planets[majorIdx];
-        const inMajorMonths = (elapsedDays % PERIOD_DAYS) / 30.0;
+        const inMajorMonths = (elapsedDays % PERIOD_DAYS) / DAYS_PER_MONTH;
 
         let acum = 0;
         let sub = maior;
@@ -2016,7 +2123,8 @@ function calcAriesIngressSync(calcA, mapaA, calcB, mapaB, lotsA, lotsB, sanA, sa
     };
 }
 
-function findLunarReturnInMonth(luaNatalLon, y, m, daysInMonth, lat, lng) {
+/* Revolução Lunar usando o fuso horário real do mapa */
+function findLunarReturnInMonth(luaNatalLon, y, m, daysInMonth, lat, lng, fusoHorario = "-03:00") {
     try {
         const startMs = Date.UTC(y, m, 1, 0, 0, 0);
         const endMs = Date.UTC(y, m, daysInMonth, 23, 59, 0);
@@ -2036,7 +2144,8 @@ function findLunarReturnInMonth(luaNatalLon, y, m, daysInMonth, lat, lng) {
                 const exactDate = new Date((lo + hi) / 2);
                 const angles = safeCalcAngles(exactDate, Number(lat) || 0, Number(lng) || 0);
                 if (!angles) return null;
-                const localDt = new Date(exactDate.getTime() - 3 * 3600000);
+                const tzHours = parseTzHours(fusoHorario);
+                const localDt = new Date(exactDate.getTime() + tzHours * 3600000);
                 const hh = String(localDt.getUTCHours()).padStart(2, "0");
                 const mm = String(localDt.getUTCMinutes()).padStart(2, "0");
                 return {
@@ -2246,8 +2355,25 @@ function calcDailyProfectionsInMonth(mapaA, calcA, mapaB, calcB, y, m, daysInMon
     return janelas;
 }
 
+/* Helper de Recepção Mútua Inter-Mapas por Domicílio ou Exaltação */
+function hasCrossMutualReception(pNameA, pLonA, isDiurnalA, pNameB, pLonB, isDiurnalB) {
+    if (!pNameA || !pNameB || pNameA === pNameB) return false;
+    const rA = getDignityRulersAt(pLonA, isDiurnalA);
+    const rB = getDignityRulersAt(pLonB, isDiurnalB);
+    const aInB = rA.domicilio === pNameB || rA.exaltacao === pNameB;
+    const bInA = rB.domicilio === pNameA || rB.exaltacao === pNameA;
+    return aInB && bInA;
+}
+
 /* ==========================================================================
-   PARTE 2: MÓDULO COMPARATIVO (SINASTRIA + RESSONÂNCIA + SINCRONIA BILATERAL)
+   PARTE 2: MÓDULO COMPARATIVO (TESTE DE VÍNCULO + RESSONÂNCIA + SINCRONIA)
+   Matriz Balanceada dos 5 Pilares Clássicos (Al-Muwāfaqa · 0 a 100%):
+   1. Eixo Identidade–Parceria (1–7) & Luminares (Sol × Lua): até 25 pts
+   2. Conjunções Exatas (Ângulos ASC/DSC × Planetas, Lotes & Dodecatemórias): até 30 pts
+   3. Diálogo dos Significadores Afetivos (Vênus, Sol, Lua, Marte & Reg. C7): até 20 pts
+   4. Recepção Mútua (al-Qabūl): até 15 pts
+   5. Seita & Temperamento (al-Mizāj): até 10 pts
+   + Ajuste Suave de Maléficos sem Recepção (até −4 pts; máx −2 pts se pilares >= 60)
    ========================================================================== */
 function calculateSynastryAndSynchrony(calcA, mapaA, calcB, mapaB, refDate = new Date()) {
     const lotsA = get6RelationalLots(calcA, mapaA);
@@ -2260,17 +2386,20 @@ function calculateSynastryAndSynchrony(calcA, mapaA, calcB, mapaB, refDate = new
 
     const ascA = calcA.angulos.asc.signIndex, dscA = (ascA + 6) % 12;
     const ascB = calcB.angulos.asc.signIndex, dscB = (ascB + 6) % 12;
+    const regAscA = SIGNS[ascA].regente, regAscB = SIGNS[ascB].regente;
     const reg7A = SIGNS[dscA].regente, reg7B = SIGNS[dscB].regente;
+    const isDiurnalA = calcA.seita === "Diurna", isDiurnalB = calcB.seita === "Diurna";
 
     const ressonanciaEstrutural = detectSharedResonance(calcA, mapaA, lotsA, reg7A, sanA, calcB, mapaB, lotsB, reg7B, sanB);
 
+    /* --- PILAR 1: EIXO 1–7 & SINTONIA SOL × LUA (TETO: 24 PTS) --- */
     const checkAxis = (nomeSrc, pSrc, nomeDst, ascIdxDst, dscIdxDst) => {
         if (pSrc.signIndex === ascIdxDst) {
-            ptsAxis = Math.min(25, ptsAxis + 12);
-            testemunhos.push({ categoria: "Eixo 1–7", peso: "+12", titulo: `${nomeSrc} cai no Ascendente de ${nomeDst} (${SIGNS[ascIdxDst].nome})`, detalhe: REL_DICT.sinastria_classica.eixo_1_7 });
+            ptsAxis = Math.min(24, ptsAxis + 10);
+            testemunhos.push({ categoria: "Eixo 1–7", peso: "+10", titulo: `${nomeSrc} cai no Ascendente de ${nomeDst} (${SIGNS[ascIdxDst].nome})`, detalhe: REL_DICT.sinastria_classica.eixo_1_7 });
         } else if (pSrc.signIndex === dscIdxDst) {
-            ptsAxis = Math.min(25, ptsAxis + 18);
-            testemunhos.push({ categoria: "Eixo 1–7", peso: "+18", titulo: `${nomeSrc} cai na Casa 7 de ${nomeDst} (${SIGNS[dscIdxDst].nome})`, detalhe: REL_DICT.sinastria_classica.eixo_1_7 });
+            ptsAxis = Math.min(24, ptsAxis + 14);
+            testemunhos.push({ categoria: "Eixo 1–7", peso: "+14", titulo: `${nomeSrc} cai na Casa 7 de ${nomeDst} (${SIGNS[dscIdxDst].nome})`, detalhe: REL_DICT.sinastria_classica.eixo_1_7 });
         }
     };
     checkAxis(`Ascendente de ${mapaA.nome}`, calcA.angulos.asc, mapaB.nome, ascB, dscB);
@@ -2279,6 +2408,64 @@ function calculateSynastryAndSynchrony(calcA, mapaA, calcB, mapaB, refDate = new
     checkAxis(`Sol de ${mapaB.nome}`, calcB.planetas.Sol, mapaA.nome, ascA, dscA);
     checkAxis(`Lua de ${mapaB.nome}`, calcB.planetas.Lua, mapaA.nome, ascA, dscA);
 
+    // Sintonia Sol × Lua (Ptolomeu / Abū Maʿshar)
+    const checkSolLua = (solNome, solLon, luaNome, luaLon) => {
+        const diff = angularDiff(solLon, luaLon);
+        for (const asp of PTOLEMAIC) {
+            if (!["Conjunção", "Trígono", "Sextil"].includes(asp.nome)) continue;
+            const orb = Math.abs(diff - asp.deg);
+            if (orb <= 5.0) {
+                const pts = orb <= 1.5 ? 12 : 9;
+                ptsAxis = Math.min(24, ptsAxis + pts);
+                testemunhos.push({
+                    categoria: "Luminares (Sol × Lua)",
+                    peso: `+${pts}`,
+                    titulo: `Sol de ${solNome} ${asp.glyph} ${asp.nome} Lua de ${luaNome} (${orb.toFixed(1)}°${orb <= 1.5 ? " · Partil" : ""})`,
+                    detalhe: REL_DICT.sinastria_classica.sol_lua
+                });
+                break;
+            }
+        }
+    };
+    checkSolLua(mapaA.nome, calcA.planetas.Sol.lon, mapaB.nome, calcB.planetas.Lua.lon);
+    checkSolLua(mapaB.nome, calcB.planetas.Sol.lon, mapaA.nome, calcA.planetas.Lua.lon);
+
+    /* --- PILAR 2: CONJUNÇÕES EXATAS (ÂNGULOS ASC/DSC × PLANETAS, LOTES & DODECATEMÓRIAS) (TETO: 34 PTS) --- */
+    const seenPilar2 = new Set();
+
+    // 2A. Conjunções exatas (≤ 3°) entre Ângulos (ASC/DSC) e Planetas pessoais / Regente C7
+    const checkAnglePlanetConj = (angOwner, angCalc, plOwner, plCalc, plReg7) => {
+        const anglesList = [
+            { nome: "ASC", lon: norm360(angCalc.angulos.asc.lon) },
+            { nome: "DSC", lon: norm360(angCalc.angulos.dsc?.lon ?? (angCalc.angulos.asc.lon + 180)) }
+        ];
+        const planetsToCheck = [...new Set(["Sol", "Lua", "Vênus", "Marte", "Júpiter", plReg7])];
+
+        for (const ang of anglesList) {
+            for (const pNome of planetsToCheck) {
+                const pObj = plCalc.planetas[pNome];
+                if (!pObj) continue;
+                const orb = angularDiff(ang.lon, pObj.lon);
+                if (orb <= 3.0) {
+                    const key = `${angOwner}_${ang.nome}_${plOwner}_${pNome}`;
+                    if (seenPilar2.has(key)) continue;
+                    seenPilar2.add(key);
+                    const pts = orb <= 1.0 ? 12 : 10;
+                    ptsLotes = Math.min(34, ptsLotes + pts);
+                    testemunhos.push({
+                        categoria: "Ângulo × Planeta",
+                        peso: `+${pts}`,
+                        titulo: `${pNome} de ${plOwner} ☌ ${ang.nome} de ${angOwner} (${orb.toFixed(1)}°${orb <= 1.0 ? " · Partil" : ""})`,
+                        detalhe: REL_DICT.sinastria_classica.conjuncao_angulo_planeta
+                    });
+                }
+            }
+        }
+    };
+    checkAnglePlanetConj(mapaA.nome, calcA, mapaB.nome, calcB, reg7B);
+    checkAnglePlanetConj(mapaB.nome, calcB, mapaA.nome, calcA, reg7A);
+
+    // 2B. Cruzamento de Lotes Relacionais (Casamento, Eros, União) com Planetas e Ângulos
     const checkLotCross = (srcNome, srcLots, dstNome, dstCalc) => {
         const targets = [
             { nome: "Vênus", lon: dstCalc.planetas.Vênus.lon },
@@ -2291,10 +2478,10 @@ function calculateSynastryAndSynchrony(calcA, mapaA, calcB, mapaB, refDate = new
             for (const t of targets) {
                 const orb = angularDiff(l.lon, t.lon);
                 if (orb <= 3.0) {
-                    ptsLotes = Math.min(32, ptsLotes + 12);
+                    ptsLotes = Math.min(34, ptsLotes + 10);
                     testemunhos.push({
                         categoria: "Cruzamento de Lotes",
-                        peso: "+12",
+                        peso: "+10",
                         titulo: `${l.nome} de ${srcNome} em Conjunção com ${t.nome} de ${dstNome} (${orb.toFixed(1)}°)`,
                         detalhe: REL_DICT.sinastria_classica.cruzamento_lotes
                     });
@@ -2305,21 +2492,23 @@ function calculateSynastryAndSynchrony(calcA, mapaA, calcB, mapaB, refDate = new
     checkLotCross(mapaA.nome, lotsA, mapaB.nome, calcB);
     checkLotCross(mapaB.nome, lotsB, mapaA.nome, calcA);
 
+    // 2C. Ressonâncias exatas de mesmo grau (até 4 conjunções contabilizadas)
     const conjExatas = ressonanciaEstrutural.conexoesSimultaneas.filter((r) => r.categoriaRessonancia === "conjuncao_exata");
-    for (const r of conjExatas.slice(0, 2)) {
-        ptsLotes = Math.min(32, ptsLotes + 10);
+    for (const r of conjExatas.slice(0, 4)) {
+        ptsLotes = Math.min(34, ptsLotes + 8);
         testemunhos.push({
             categoria: "Ressonância Exata",
-            peso: "+10",
+            peso: "+8",
             titulo: `Mesmo Grau: ${r.pontoA} × ${r.pontoB} (${r.orb}°)`,
             detalhe: r.significado
         });
     }
 
+    // 2D. Lotes Relacionais no mesmo signo (mesmo dispositor)
     const lotesMesmoSigno = ressonanciaEstrutural.conexoesSimultaneas.filter((r) => r.categoriaRessonancia === "lotes_mesmo_signo");
     if (lotesMesmoSigno.length) {
         const bonusMesmoSigno = Math.min(12, lotesMesmoSigno.length * 4);
-        ptsLotes = Math.min(32, ptsLotes + bonusMesmoSigno);
+        ptsLotes = Math.min(34, ptsLotes + bonusMesmoSigno);
         testemunhos.push({
             categoria: "Sincronia de Lotes",
             peso: `+${bonusMesmoSigno}`,
@@ -2328,23 +2517,30 @@ function calculateSynastryAndSynchrony(calcA, mapaA, calcB, mapaB, refDate = new
         });
     }
 
-    const checkVenus = (srcNome, venA, dstNome, dstCalc) => {
+    /* --- PILAR 3: DIÁLOGO DOS SIGNIFICADORES AFETIVOS & REGENTES C7 (TETO: 23 PTS) --- */
+    const seenPilar3 = new Set();
+    const checkVenus = (srcNome, venObj, dstNome, dstCalc) => {
         for (const tNome of ["Marte", "Sol", "Lua", "Vênus"]) {
             const pB = dstCalc.planetas[tNome];
-            const diff = angularDiff(venA.lon, pB.lon);
+            const pairKey = [srcNome + "_Vênus", dstNome + "_" + tNome].sort().join("__");
+            if (seenPilar3.has(pairKey)) continue;
+            const diff = angularDiff(venObj.lon, pB.lon);
             for (const asp of PTOLEMAIC) {
                 const orb = Math.abs(diff - asp.deg);
                 if (orb <= 4.5) {
-                    const basePts = asp.tipo === "tens" ? 7 : 9;
-                    const partilBonus = orb <= 1.5 ? 2 : 0;
+                    seenPilar3.add(pairKey);
+                    const isTens = asp.tipo === "tens";
+                    const basePts = isTens ? 5 : 9;
+                    const partilBonus = orb <= 1.5 ? (isTens ? 1 : 2) : 0;
                     const pts = basePts + partilBonus;
-                    ptsVenus = Math.min(25, ptsVenus + pts);
+                    ptsVenus = Math.min(23, ptsVenus + pts);
                     testemunhos.push({
                         categoria: "Significadores Afetivos",
                         peso: `+${pts}`,
-                        titulo: `Vênus de ${srcNome} ${asp.glyph} ${asp.nome} ${tNome} de ${dstNome} (${orb.toFixed(1)}°${partilBonus ? " · Partil" : ""})`,
-                        detalhe: asp.tipo === "tens" ? REL_DICT.sinastria_classica.tensao_dinamica : REL_DICT.sinastria_classica.harmonia_luminares_venus
+                        titulo: `Vênus de ${srcNome} ${asp.glyph} ${asp.nome} ${tNome} de ${dstNome} (${orb.toFixed(1)}°${orb <= 1.5 ? " · Partil" : ""})`,
+                        detalhe: isTens ? REL_DICT.sinastria_classica.tensao_dinamica : REL_DICT.sinastria_classica.harmonia_luminares_venus
                     });
+                    break;
                 }
             }
         }
@@ -2352,38 +2548,84 @@ function calculateSynastryAndSynchrony(calcA, mapaA, calcB, mapaB, refDate = new
     checkVenus(mapaA.nome, calcA.planetas.Vênus, mapaB.nome, calcB);
     checkVenus(mapaB.nome, calcB.planetas.Vênus, mapaA.nome, calcA);
 
-    const isDiurnalA = calcA.seita === "Diurna", isDiurnalB = calcB.seita === "Diurna";
-    const rVenA = getDignityRulersAt(calcA.planetas.Vênus.lon, isDiurnalA);
-    const rVenB = getDignityRulersAt(calcB.planetas.Vênus.lon, isDiurnalB);
-    for (const pNome of ["Marte", "Sol"]) {
-        const rPB = getDignityRulersAt(calcB.planetas[pNome].lon, isDiurnalB);
-        if ((rVenA.domicilio === pNome || rVenA.exaltacao === pNome) && (rPB.domicilio === "Vênus" || rPB.exaltacao === "Vênus")) {
-            ptsRec = 15;
-            testemunhos.push({ categoria: "Recepção Mútua", peso: "+15", titulo: `Recepção Mútua entre Vênus de ${mapaA.nome} e ${pNome} de ${mapaB.nome}`, detalhe: REL_DICT.sinastria_classica.recepcao_mutua });
-        }
-        const rPA = getDignityRulersAt(calcA.planetas[pNome].lon, isDiurnalA);
-        if ((rVenB.domicilio === pNome || rVenB.exaltacao === pNome) && (rPA.domicilio === "Vênus" || rPA.exaltacao === "Vênus")) {
-            ptsRec = 15;
-            testemunhos.push({ categoria: "Recepção Mútua", peso: "+15", titulo: `Recepção Mútua entre Vênus de ${mapaB.nome} e ${pNome} de ${mapaA.nome}`, detalhe: REL_DICT.sinastria_classica.recepcao_mutua });
-        }
-    }
-
+    // Diálogo direto entre os Regentes da Casa 7 (A × B)
     const pReg7A = calcA.planetas[reg7A];
     const pReg7B = calcB.planetas[reg7B];
-    if (pReg7A && pReg7B && reg7A !== reg7B) {
-        const r7A = getDignityRulersAt(pReg7A.lon, isDiurnalA);
-        const r7B = getDignityRulersAt(pReg7B.lon, isDiurnalB);
-        if ((r7A.domicilio === reg7B || r7A.exaltacao === reg7B) && (r7B.domicilio === reg7A || r7B.exaltacao === reg7A)) {
-            ptsRec = 15;
-            testemunhos.push({
-                categoria: "Recepção Mútua (C.7)",
-                peso: "+15",
-                titulo: `Recepção Mútua Cruzada entre Regente C7 de ${mapaA.nome} (${reg7A}) e Regente C7 de ${mapaB.nome} (${reg7B})`,
-                detalhe: "Cada mapa hospeda e protege o significador de parceria do outro em sua própria dignidade essencial."
-            });
+    if (pReg7A && pReg7B) {
+        const reg7PairKey = [mapaA.nome + "_" + reg7A, mapaB.nome + "_" + reg7B].sort().join("__");
+        if (!seenPilar3.has(reg7PairKey)) {
+            const diff7 = angularDiff(pReg7A.lon, pReg7B.lon);
+            for (const asp of PTOLEMAIC) {
+                const orb = Math.abs(diff7 - asp.deg);
+                if (orb <= 4.5) {
+                    seenPilar3.add(reg7PairKey);
+                    const isTens = asp.tipo === "tens";
+                    const pts = isTens ? 4 : 8;
+                    ptsVenus = Math.min(23, ptsVenus + pts);
+                    testemunhos.push({
+                        categoria: "Regentes da Casa 7",
+                        peso: `+${pts}`,
+                        titulo: `Regente C7 de ${mapaA.nome} (${reg7A}) ${asp.glyph} ${asp.nome} Regente C7 de ${mapaB.nome} (${reg7B}) (${orb.toFixed(1)}°)`,
+                        detalhe: isTens ? REL_DICT.sinastria_classica.tensao_dinamica : REL_DICT.sinastria_classica.harmonia_luminares_venus
+                    });
+                    break;
+                }
+            }
         }
     }
 
+    /* --- PILAR 4: RECEPÇÃO INTER-MAPAS — MÚTUA & UNILATERAL (AL-QABŪL) (TETO: 15 PTS) --- */
+    const seenRec = new Set();
+    const checkRecPair = (catLabel, pNameA, pObjA, pNameB, pObjB, desc) => {
+        if (!pObjA || !pObjB || pNameA === pNameB) return;
+        const k = `${pNameA}_${pNameB}`;
+        if (seenRec.has(k)) return;
+        if (hasCrossMutualReception(pNameA, pObjA.lon, isDiurnalA, pNameB, pObjB.lon, isDiurnalB)) {
+            seenRec.add(k);
+            ptsRec = Math.min(15, ptsRec + 10);
+            testemunhos.push({
+                categoria: catLabel,
+                peso: "+10",
+                titulo: `Recepção Mútua: ${pNameA} (${mapaA.nome}) ⇄ ${pNameB} (${mapaB.nome})`,
+                detalhe: desc
+            });
+        }
+    };
+
+    checkRecPair("Recepção Mútua", "Vênus", calcA.planetas.Vênus, "Marte", calcB.planetas.Marte, REL_DICT.sinastria_classica.recepcao_mutua);
+    checkRecPair("Recepção Mútua", "Vênus", calcA.planetas.Vênus, "Sol", calcB.planetas.Sol, REL_DICT.sinastria_classica.recepcao_mutua);
+    checkRecPair("Recepção Mútua", "Marte", calcA.planetas.Marte, "Vênus", calcB.planetas.Vênus, REL_DICT.sinastria_classica.recepcao_mutua);
+    checkRecPair("Recepção Mútua", "Sol", calcA.planetas.Sol, "Vênus", calcB.planetas.Vênus, REL_DICT.sinastria_classica.recepcao_mutua);
+    checkRecPair("Recepção Mútua (Luminares)", "Sol", calcA.planetas.Sol, "Lua", calcB.planetas.Lua, REL_DICT.sinastria_classica.recepcao_mutua);
+    checkRecPair("Recepção Mútua (Luminares)", "Lua", calcA.planetas.Lua, "Sol", calcB.planetas.Sol, REL_DICT.sinastria_classica.recepcao_mutua);
+    checkRecPair("Recepção Mútua (C.7)", reg7A, pReg7A, reg7B, pReg7B, "Cada mapa hospeda e protege o significador de parceria do outro em sua própria dignidade essencial.");
+    checkRecPair("Recepção Mútua (ASC–C.7)", regAscA, calcA.planetas[regAscA], reg7B, pReg7B, REL_DICT.sinastria_classica.recepcao_mutua);
+    checkRecPair("Recepção Mútua (ASC–C.7)", reg7A, pReg7A, regAscB, calcB.planetas[regAscB], REL_DICT.sinastria_classica.recepcao_mutua);
+
+    // Recepção Unilateral (acolhimento por domicílio/exaltação quando não houve recepção mútua plena)
+    if (ptsRec < 10) {
+        let uniCount = 0;
+        const checkUniRec = (guestNome, guestObj, guestOwner, hostNome, hostOwner, guestDiurnal) => {
+            if (uniCount >= 2 || !guestObj || guestNome === hostNome) return;
+            const rG = getDignityRulersAt(guestObj.lon, guestDiurnal);
+            const modo = rG.domicilio === hostNome ? "Domicílio" : rG.exaltacao === hostNome ? "Exaltação" : null;
+            if (!modo) return;
+            uniCount += 1;
+            ptsRec = Math.min(15, ptsRec + 5);
+            testemunhos.push({
+                categoria: "Acolhimento (Recepção)",
+                peso: "+5",
+                titulo: `${guestNome} (${guestOwner}) acolhido no ${modo} de ${hostNome} (${hostOwner})`,
+                detalhe: "Recepção unilateral (al-Qabūl): um significador encontra boa vontade e amparo no território essencial do outro."
+            });
+        };
+        checkUniRec("Vênus", calcA.planetas.Vênus, mapaA.nome, reg7B, mapaB.nome, isDiurnalA);
+        checkUniRec("Vênus", calcB.planetas.Vênus, mapaB.nome, reg7A, mapaA.nome, isDiurnalB);
+        checkUniRec("Lua", calcA.planetas.Lua, mapaA.nome, "Sol", mapaB.nome, isDiurnalA);
+        checkUniRec("Lua", calcB.planetas.Lua, mapaB.nome, "Sol", mapaA.nome, isDiurnalB);
+    }
+
+    /* --- PILAR 5: SEITA & TEMPERAMENTO (AL-MIZĀJ) (TETO: 12 PTS) --- */
     const tempA = calcA.temperamento?.principal || "Equilibrado";
     const tempB = calcB.temperamento?.principal || "Equilibrado";
     const mesmaSeita = calcA.seita === calcB.seita;
@@ -2396,7 +2638,47 @@ function calculateSynastryAndSynchrony(calcA, mapaA, calcB, mapaB, refDate = new
             ? "Temperamentos iguais: fácil compreensão de ritmo, pedindo atenção para não somar os mesmos excessos."
             : "Temperamentos distintos em ajuste dinâmico: enriquecem o convívio quando há diálogo.";
 
-    const scoreTotal = Math.min(100, Math.max(15, ptsAxis + ptsLotes + ptsVenus + ptsRec + ptsTemp));
+    // Bônus de Densidade de Ressonâncias (Regra da Repetição: +2 pts se >= 12 ressonâncias)
+    const totalRes = ressonanciaEstrutural.totalRessonancias || 0;
+    const bonusDensidade = totalRes >= 12 ? 2 : 0;
+
+    const ptsPositivos = ptsAxis + ptsLotes + ptsVenus + ptsRec + ptsTemp + bonusDensidade;
+
+    /* --- AJUSTE SUAVE DE MALÉFICOS SEM RECEPÇÃO (SEM SEVERIDADE) --- */
+    let ajusteMalefico = 0;
+    const maxAjustePermitido = ptsPositivos >= 60 ? 2 : 4;
+    const checkSoftMalefic = (malOwner, malCalc, malDiurnal, tgtOwner, tgtCalc, tgtDiurnal) => {
+        const targets = [
+            { nome: "Sol", lon: tgtCalc.planetas.Sol.lon, isPlanet: true },
+            { nome: "Lua", lon: tgtCalc.planetas.Lua.lon, isPlanet: true },
+            { nome: "Vênus", lon: tgtCalc.planetas.Vênus.lon, isPlanet: true },
+            { nome: "ASC", lon: norm360(tgtCalc.angulos.asc.lon), isPlanet: false },
+            { nome: "DSC", lon: norm360(tgtCalc.angulos.dsc?.lon ?? (tgtCalc.angulos.asc.lon + 180)), isPlanet: false }
+        ];
+        for (const malNome of ["Saturno", "Marte"]) {
+            const malObj = malCalc.planetas[malNome];
+            if (!malObj) continue;
+            for (const tgt of targets) {
+                if (ajusteMalefico >= maxAjustePermitido) return;
+                const diff = angularDiff(malObj.lon, tgt.lon);
+                const hit = PTOLEMAIC.find((a) => ["Conjunção", "Quadratura", "Oposição"].includes(a.nome) && Math.abs(diff - a.deg) <= 2.0);
+                if (!hit) continue;
+                if (tgt.isPlanet && hasCrossMutualReception(malNome, malObj.lon, malDiurnal, tgt.nome, tgt.lon, tgtDiurnal)) continue;
+                const orb = Math.abs(diff - hit.deg);
+                ajusteMalefico = Math.min(maxAjustePermitido, ajusteMalefico + 2);
+                testemunhos.push({
+                    categoria: "Ponto de Ajuste (Suave)",
+                    peso: "−2",
+                    titulo: `${malNome} de ${malOwner} ${hit.glyph} ${hit.nome} ${tgt.nome} de ${tgtOwner} (${orb.toFixed(1)}°)`,
+                    detalhe: REL_DICT.sinastria_classica.ajuste_malefico_suave
+                });
+            }
+        }
+    };
+    checkSoftMalefic(mapaA.nome, calcA, isDiurnalA, mapaB.nome, calcB, isDiurnalB);
+    checkSoftMalefic(mapaB.nome, calcB, isDiurnalB, mapaA.nome, calcA, isDiurnalA);
+
+    const scoreTotal = Math.min(100, Math.max(15, ptsPositivos - ajusteMalefico));
 
     const indA = calculateIndividualRelationships(calcA, mapaA, refDate);
     const indB = calculateIndividualRelationships(calcB, mapaB, refDate);
@@ -2474,8 +2756,8 @@ function calculateSynastryAndSynchrony(calcA, mapaA, calcB, mapaB, refDate = new
             }
         }
 
-        const lrA = findLunarReturnInMonth(calcA.planetas.Lua.lon, y, m, daysInMonth, mapaA.latitude, mapaA.longitude);
-        const lrB = findLunarReturnInMonth(calcB.planetas.Lua.lon, y, m, daysInMonth, mapaB.latitude, mapaB.longitude);
+        const lrA = findLunarReturnInMonth(calcA.planetas.Lua.lon, y, m, daysInMonth, mapaA.latitude, mapaA.longitude, mapaA.fusoHorario);
+        const lrB = findLunarReturnInMonth(calcB.planetas.Lua.lon, y, m, daysInMonth, mapaB.latitude, mapaB.longitude, mapaB.fusoHorario);
         const checkLunarReturnCross = (lr, srcMapa, dstCalc, dstMapa) => {
             if (!lr || lr.ascLon === undefined) return;
             const dscLonDst = norm360(dstCalc?.angulos?.dsc?.lon ?? ((dstCalc?.angulos?.asc?.lon ?? 0) + 180));
@@ -2603,10 +2885,11 @@ function calculateSynastryAndSynchrony(calcA, mapaA, calcB, mapaB, refDate = new
                 }
             }
 
-            for (const [mNome, mBody] of [["Lua", "Moon"], ["Mercúrio", "Mercury"]]) {
-                const lPrev = getPlanetLon(mBody, Astronomy.MakeTime(new Date(dt.getTime() - 24 * 3600000)));
+            for (const [mNome, mBody, stepH] of [["Lua", "Moon", 6], ["Mercúrio", "Mercury", 24]]) {
+                const stepMs = stepH * 3600000;
+                const lPrev = getPlanetLon(mBody, Astronomy.MakeTime(new Date(dt.getTime() - stepMs)));
                 const lNow = getPlanetLon(mBody, tm);
-                const lNext = getPlanetLon(mBody, Astronomy.MakeTime(new Date(dt.getTime() + 24 * 3600000)));
+                const lNext = getPlanetLon(mBody, Astronomy.MakeTime(new Date(dt.getTime() + stepMs)));
                 const sepA = checkAspectSimple(lPrev, reg7ALon, 2.0) && !checkAspectSimple(lNext, reg7ALon, 1.5);
                 const appB = checkAspectSimple(lNow, reg7BLon, 1.5) || checkAspectSimple(lNext, reg7BLon, 1.5);
                 const sepB = checkAspectSimple(lPrev, reg7BLon, 2.0) && !checkAspectSimple(lNext, reg7BLon, 1.5);
@@ -2623,8 +2906,8 @@ function calculateSynastryAndSynchrony(calcA, mapaA, calcB, mapaB, refDate = new
                         datasExatas.push({
                             dia: day,
                             dataBR,
-                            tipo: "Transferência de Luz",
-                            texto: `${mNome} em trânsito translada luz ${dirTxt}, atuando como mensageiro entre os regentes da Casa 7.`
+                            tipo: "Gatilho Mensageiro",
+                            texto: `${mNome} em trânsito translada luz ${dirTxt} (janela de ${stepH}h), favorecendo mensagens, reaproximação ou contato direto entre o par.`
                         });
                     }
                 }
@@ -2659,13 +2942,15 @@ function calculateSynastryAndSynchrony(calcA, mapaA, calcB, mapaB, refDate = new
 
     const totalConjExatas = conjExatas.length;
     const totalMesmoSigno = lotesMesmoSigno.length;
-    const resumoPar = `Análise do par (${mapaA.nome} × ${mapaB.nome}): O índice de ${scoreTotal}% (${melhorLabel}) resulta da soma entre o eixo 1–7 (${ptsAxis} pts), cruzamentos e ressonâncias de Lotes/Dodecatemórias (${ptsLotes} pts — ${totalConjExatas} ${totalConjExatas === 1 ? "conjunção exata de mesmo grau" : "conjunções exatas de mesmo grau"} e ${totalMesmoSigno} ${totalMesmoSigno === 1 ? "par de lotes no mesmo signo" : "pares de lotes no mesmo signo"}), diálogo dos significadores afetivos (${ptsVenus} pts), recepção mútua (${ptsRec} pts) e temperamento/seita (${ptsTemp} pts).`;
+    const densTxt = bonusDensidade > 0 ? `, densidade de ressonâncias (+${bonusDensidade} pts)` : "";
+    const ajusteTxt = ajusteMalefico > 0 ? ` e ajuste suave de −${ajusteMalefico} pts por ponto de atenção` : "";
+    const resumoPar = `Teste de Vínculo (${mapaA.nome} × ${mapaB.nome}): O índice de ${scoreTotal}% (${melhorLabel}) resulta da soma entre o eixo 1–7 e luminares (${ptsAxis} pts), conjunções exatas de ângulos/planetas e Lotes/Dodecatemórias (${ptsLotes} pts — ${totalConjExatas} ${totalConjExatas === 1 ? "conjunção exata de mesmo grau" : "conjunções exatas de mesmo grau"} e ${totalMesmoSigno} ${totalMesmoSigno === 1 ? "par de lotes no mesmo signo" : "pares de lotes no mesmo signo"}), diálogo dos significadores afetivos e Regentes C7 (${ptsVenus} pts), recepção (${ptsRec} pts), seita/temperamento (${ptsTemp} pts)${densTxt}${ajusteTxt}.`;
 
     const safeRun = (label, fn, fallback) => {
         try {
             return fn();
         } catch (err) {
-            console.error(`[Sinastria · ${label}]`, err.message);
+            console.error(`[Teste de Vínculo · ${label}]`, err.message);
             return fallback;
         }
     };
@@ -2679,7 +2964,7 @@ function calculateSynastryAndSynchrony(calcA, mapaA, calcB, mapaB, refDate = new
     const direcoesRomanceComparativo = safeRun("direcoesRomanceComparativo", () => compareRomanceTimeDirections(indA.direcoesRomance, indB.direcoesRomance, calcA, mapaA, calcB, mapaB, refDate), null);
 
     const melhoresMesesSync = [...calendarioConvergencia].sort((a, b) => b.syncScore - a.syncScore).slice(0, 3);
-    const sinteseSinastriaUnificada = `Na leitura integrada de ${mapaA.nome} × ${mapaB.nome}, a estrutura natal aponta ${scoreTotal}% (${melhorLabel}), sustentada por ${testemunhos.length} testemunhos clássicos e ${ressonanciaEstrutural.totalRessonancias} ressonâncias diretas entre pontos e lotes. Nos próximos 12 meses, os picos mais altos de convergência bilateral ocorrem em ${melhoresMesesSync.map((m) => `${m.rotuloCompleto} (${m.syncScore}%)`).join(", ")}.`;
+    const sinteseSinastriaUnificada = `Na leitura integrada do Teste de Vínculo (${mapaA.nome} × ${mapaB.nome}), a estrutura natal aponta ${scoreTotal}% (${melhorLabel}), sustentada por ${testemunhos.length} testemunhos clássicos e ${ressonanciaEstrutural.totalRessonancias} ressonâncias diretas entre ângulos, pontos e lotes. Nos próximos 12 meses, os picos mais altos de convergência bilateral ocorrem em ${melhoresMesesSync.map((m) => `${m.rotuloCompleto} (${m.syncScore}%)`).join(", ")}.`;
 
     return {
         mapaA: { id: mapaA.id, nome: mapaA.nome, temperamento: tempA, seita: calcA.seita },

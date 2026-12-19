@@ -201,7 +201,6 @@ const PURPOSES = {
 
 /* Catálogo de 35 Estrelas Fixas Eletivas (15 Behenianas + 20 Estrelas Clássicas · Longitudes J2000) */
 const ELECTIVE_STARS = [
-    // 15 Estrelas Fixas Behenianas (al-Nujūm al-Biyābāniyya)
     { nome: "Algol", arabe: "Raʾs al-Ghūl", beheniana: true, lonJ2000: 56.17, natureza: "Saturno e Júpiter", pedra: "Diamante", erva: "Eléboro negro", sigilo: "Cabeça de guerreiro coroado — proteção severa e firmeza diante de adversários." },
     { nome: "Alcíone", arabe: "al-Thurayyā", beheniana: true, lonJ2000: 59.99, natureza: "Lua e Marte", pedra: "Cristal de rocha", erva: "Funcho (erva-doce)", sigilo: "Sete estrelas reunidas — percepção sutil, visão interior e revelação do oculto." },
     { nome: "Aldebarã", arabe: "al-Dabarān", beheniana: true, lonJ2000: 69.79, natureza: "Marte", pedra: "Rubi", erva: "Cardo-mariano", sigilo: "Figura marcial coroada — honra, eloquência e liderança íntegra (Estrela Real)." },
@@ -218,7 +217,6 @@ const ELECTIVE_STARS = [
     { nome: "Vega", arabe: "al-Nasr al-Wāqiʿ", beheniana: true, lonJ2000: 285.32, natureza: "Vênus e Mercúrio", pedra: "Crisólita", erva: "Segurelha", sigilo: "Águia ou lira — inspiração musical, carisma, hospitalidade e generosidade." },
     { nome: "Deneb Algedi", arabe: "Dhanab al-Jady", beheniana: true, lonJ2000: 323.54, natureza: "Saturno e Júpiter", pedra: "Calcedônia", erva: "Manjerona", sigilo: "Sábio com balança — justiça serena, contratos sólidos e estruturas duradouras." },
 
-    // 20 Estrelas Fixas Clássicas Adicionais
     { nome: "Fomalhaut", arabe: "Fam al-Ḥūt", beheniana: false, lonJ2000: 333.86, natureza: "Vênus e Mercúrio", pedra: "Topázio", erva: "Sálvia", sigilo: "Peixe luminoso — ideais nobres, renome artístico e sabedoria (Estrela Real)." },
     { nome: "Achernar", arabe: "Ākhir al-Nahr", beheniana: false, lonJ2000: 345.31, natureza: "Júpiter", pedra: "Safira", erva: "Louro", sigilo: "Foz do rio — honras públicas, filosofia e conduta reta." },
     { nome: "Betelgeuse", arabe: "Mankib al-Jawzāʾ", beheniana: false, lonJ2000: 88.76, natureza: "Marte e Mercúrio", pedra: "Rubi", erva: "Louro", sigilo: "Ombro do Gigante — ascensão marcial, fama rápida e vigor executivo." },
@@ -377,13 +375,15 @@ function formatPlanetPositions(chart) {
 function evaluateSpecificMoment(mapa, dataHoraIso, propositoId = "negocio", natalChartPrecomp = null) {
     const dt = dataHoraIso ? new Date(dataHoraIso) : new Date();
     const safeDt = Number.isNaN(dt.getTime()) ? new Date() : dt;
-    const offsetMin = parseOffsetMin(mapa.fusoHorario);
     const proposito = PURPOSES[propositoId] || PURPOSES.negocio;
 
     const natalChart = natalChartPrecomp || analyzeTraditionalChart(calculateChartPositions(mapa), { seitaModo: mapa.seitaModo });
     const chartEleicao = getSkySnapshot(safeDt, mapa.latitude, mapa.longitude);
     const ph = calcPlanetaryHours(safeDt, mapa.latitude, mapa.longitude, mapa.fusoHorario);
     const moonMeta = getMoonElectionMeta(chartEleicao);
+
+    const ascLon = chartEleicao.angulos.asc.lon;
+    const mcLon = chartEleicao.angulos.mc.lon;
 
     const breakdown = [];
     const motivosDescarte = [];
@@ -419,16 +419,30 @@ function evaluateSpecificMoment(mapa, dataHoraIso, propositoId = "negocio", nata
         addFactor("DESCARTE: Lua conjunta ao Nodo Sul", -16);
     }
 
-    // Marte ou Saturno no Ascendente (Casa 1 de Signos Inteiros)
-    const marteNoAsc = chartEleicao.planetas.Marte.house === 1;
-    const saturnoNoAsc = chartEleicao.planetas.Saturno.house === 1;
+    // Marte ou Saturno no Ascendente (Casa 1 de Signos Inteiros OU a ≤ 6° do grau exato do ASC)
+    const marteOrbAsc = angularDiff(chartEleicao.planetas.Marte.lon, ascLon);
+    const saturnoOrbAsc = angularDiff(chartEleicao.planetas.Saturno.lon, ascLon);
+    const marteNoAsc = chartEleicao.planetas.Marte.house === 1 || marteOrbAsc <= 6.0;
+    const saturnoNoAsc = chartEleicao.planetas.Saturno.house === 1 || saturnoOrbAsc <= 6.0;
     if (marteNoAsc) {
-        motivosDescarte.push("Marte no Ascendente (Casa 1)");
-        addFactor("DESCARTE: Marte ascendendo na Casa 1", -20);
+        const det = marteOrbAsc <= 6.0 ? `a ${marteOrbAsc.toFixed(1)}° do grau do ASC` : "Casa 1";
+        motivosDescarte.push(`Marte no Ascendente (${det})`);
+        addFactor(`DESCARTE: Marte ascendendo (${det})`, -20);
     }
     if (saturnoNoAsc) {
-        motivosDescarte.push("Saturno no Ascendente (Casa 1)");
-        addFactor("DESCARTE: Saturno ascendendo na Casa 1", -20);
+        const det = saturnoOrbAsc <= 6.0 ? `a ${saturnoOrbAsc.toFixed(1)}° do grau do ASC` : "Casa 1";
+        motivosDescarte.push(`Saturno no Ascendente (${det})`);
+        addFactor(`DESCARTE: Saturno ascendendo (${det})`, -20);
+    }
+
+    // Maléfico culminando junto ao grau exato do Meio do Céu (≤ 6°)
+    const marteOrbMc = angularDiff(chartEleicao.planetas.Marte.lon, mcLon);
+    const saturnoOrbMc = angularDiff(chartEleicao.planetas.Saturno.lon, mcLon);
+    if (marteOrbMc <= 6.0) {
+        addFactor(`Aviso: Marte culminando no grau do MC (${marteOrbMc.toFixed(1)}°)`, -12);
+    }
+    if (saturnoOrbMc <= 6.0) {
+        addFactor(`Aviso: Saturno culminando no grau do MC (${saturnoOrbMc.toFixed(1)}°)`, -12);
     }
 
     // Significador principal retrógrado (ex.: Mercúrio Rx em contratos/negócios, Vênus Rx em casamento)
@@ -481,10 +495,14 @@ function evaluateSpecificMoment(mapa, dataHoraIso, propositoId = "negocio", nata
         addFactor(`Hora planetária adversa de ${horaRegente}`, -7);
     }
 
-    /* --- ÂNGULOS, BENÉFICOS E REGENTES DAS CASAS --- */
+    /* --- ÂNGULOS, BENÉFICOS (GRAU REAL ≤ 8° + SIGNOS INTEIROS) E REGENTES DAS CASAS --- */
     for (const ben of ["Júpiter", "Vênus"]) {
         const bp = chartEleicao.planetas[ben];
-        if ([1, 10].includes(bp.house)) addFactor(`${ben} angular na Casa ${bp.house}ª`, 7);
+        const orbAsc = angularDiff(bp.lon, ascLon);
+        const orbMc = angularDiff(bp.lon, mcLon);
+        if (orbAsc <= 8.0) addFactor(`${ben} angular real no grau do ASC (${orbAsc.toFixed(1)}°)`, 9);
+        else if (orbMc <= 8.0) addFactor(`${ben} angular real no grau do MC (${orbMc.toFixed(1)}°)`, 9);
+        else if ([1, 10].includes(bp.house)) addFactor(`${ben} angular na Casa ${bp.house}ª`, 7);
         else if ([4, 7].includes(bp.house)) addFactor(`${ben} angular na Casa ${bp.house}ª`, 4);
     }
 
@@ -520,7 +538,6 @@ function evaluateSpecificMoment(mapa, dataHoraIso, propositoId = "negocio", nata
         }
     }
 
-    // Dignidade dos significadores naturais (com isenção de Cazimi)
     for (const sigNome of proposito.significadores) {
         const sigP = chartEleicao.planetas[sigNome];
         if (!sigP) continue;
@@ -573,7 +590,6 @@ function evaluateSpecificMoment(mapa, dataHoraIso, propositoId = "negocio", nata
         addFactor("Ajuste de ressonância com seu Mapa Natal", clampedNatalDelta);
     }
 
-    // Se o Senhor do ASC não superar o Senhor do Assunto, impede notas no topo
     if (!lord1MaisForte && score > 76) {
         score = 76;
     }
@@ -686,7 +702,6 @@ function searchPlanetaryElections(mapa, filters = {}, isTalismanMode = false) {
             const pMid = skyMid.planetas[pNome];
             if (!pMid) continue;
 
-            // Filtro rápido de dignidade
             if (filters.dignidade === "domicilio" && !pMid.dignidades.some((d) => d.includes("Domicílio"))) continue;
             if (filters.dignidade === "exaltacao" && !pMid.dignidades.some((d) => d.includes("Exaltação"))) continue;
             if (filters.dignidade === "dom_ou_exalt" && !pMid.dignidades.some((d) => d.includes("Domicílio") || d.includes("Exaltação"))) continue;
@@ -825,7 +840,6 @@ function searchFixedStarElections(mapa, filters = {}, isTalismanMode = false) {
                 if (filters.faseLua === "minguante" && moonMeta.isWaxing) continue;
                 if (filters.mansao && filters.mansao !== "qualquer" && moonMeta.mansao.n !== Number(filters.mansao)) continue;
 
-                // Relação da Lua com o grau da Estrela Fixa
                 const moonLon = chart.planetas.Lua.lon;
                 const diffLuaEstrela = angularDiff(moonLon, starLon);
                 const hitAsp = PTOLEMAIC_ASPECTS.find((a) => Math.abs(diffLuaEstrela - a.angle) <= 5.5);
@@ -860,8 +874,14 @@ function searchFixedStarElections(mapa, filters = {}, isTalismanMode = false) {
                 if (moonMeta.isWaxing) add("Lua crescente", 5);
                 if (moonMeta.foraDeCurso) add("Lua Fora de Curso", -14);
                 if (moonMeta.viaCombusta) add("Lua na Via Combusta", -12);
-                if (chart.planetas.Marte.house === 1 || chart.planetas.Saturno.house === 1) {
-                    add("Maléfico no Ascendente", -12);
+
+                const ascLon = chart.angulos.asc.lon;
+                const malNoAsc = chart.planetas.Marte.house === 1
+                    || chart.planetas.Saturno.house === 1
+                    || angularDiff(chart.planetas.Marte.lon, ascLon) <= 6.0
+                    || angularDiff(chart.planetas.Saturno.lon, ascLon) <= 6.0;
+                if (malNoAsc) {
+                    add("Maléfico no Ascendente (Casa 1 ou ≤ 6° do ASC)", -12);
                 }
 
                 score = Math.max(10, Math.min(98, Math.round(score)));
@@ -1032,13 +1052,13 @@ function searchTalismans(mapa, filters = {}) {
    6. O DIA E A SEMANA PELA FRENTE (5 BLOCOS + ELEIÇÕES ≥ 80% + DADOS .ICS)
    ========================================================================== */
 const THEMA_MUNDI_SIGNS = {
-    Lua: 3,      // Câncer
-    Sol: 4,      // Leão
-    Mercúrio: 5, // Virgem
-    Vênus: 6,    // Libra
-    Marte: 7,    // Escorpião
-    Júpiter: 8,  // Sagitário
-    Saturno: 9   // Capricórnio
+    Lua: 3,
+    Sol: 4,
+    Mercúrio: 5,
+    Vênus: 6,
+    Marte: 7,
+    Júpiter: 8,
+    Saturno: 9
 };
 
 const WEEK_EVENT_FAMILIES = [
@@ -1056,7 +1076,7 @@ function detectTodayCazimis(dayStartMs, dayEndMs, offsetMin) {
         ["Lua", "Moon"], ["Mercúrio", "Mercury"], ["Vênus", "Venus"],
         ["Marte", "Mars"], ["Júpiter", "Jupiter"], ["Saturno", "Saturn"]
     ];
-    const limitDeg = 17 / 60; // 17 minutos de arco
+    const limitDeg = 17 / 60;
     const cazimis = [];
 
     for (const [nome, body] of bodies) {
@@ -1105,7 +1125,6 @@ function detectHeliacalRisingsInRange(rangeStartMs, rangeEndMs, mapa, offsetMin)
             const sLon = getStarLonAtDate(star, refDt);
             const elongStart = norm360(sunStart - sLon);
             const elongEnd = norm360(sunEnd - sLon);
-            // Aproximação clássica: estrela a ~15° à frente do Sol no amanhecer
             if (elongStart < 15.0 && elongEnd >= 15.0) {
                 const sr = Astronomy.SearchRiseSet("Sun", obs, +1, Astronomy.MakeTime(new Date(dStart)), 2);
                 const riseDt = sr ? sr.date : new Date(dStart + 6 * 3600000);
@@ -1204,7 +1223,6 @@ function detectSkyEventsInRange(rangeStartMs, rangeEndMs, mapa, offsetMin) {
         }
     }
 
-    // Luas Nova e Cheia + Eclipses (Solar / Lunar)
     const spanDays = Math.ceil((rangeEndMs - rangeStartMs) / 86400000) + 1;
     for (const [phaseDeg, phaseLabel] of [[0, "Lua Nova"], [180, "Lua Cheia"]]) {
         const hit = Astronomy.SearchMoonPhase(phaseDeg, Astronomy.MakeTime(new Date(rangeStartMs)), spanDays);
@@ -1234,7 +1252,6 @@ function detectSkyEventsInRange(rangeStartMs, rangeEndMs, mapa, offsetMin) {
         }
     }
 
-    // Nasceres helíacos das 15 estrelas behenianas
     const heliacos = detectHeliacalRisingsInRange(rangeStartMs, rangeEndMs, mapa, offsetMin);
     events.push(...heliacos);
 
@@ -1248,7 +1265,6 @@ function buildDayAndWeekHighlights(mapa, targetDateIso) {
     const natalChart = hoje.natal;
     const transitChart = hoje.transito;
 
-    // Limites do dia civil local (00:00 até 24:00) e da semana seguinte (estritamente após hoje)
     const localRef = new Date(targetDate.getTime() + offsetMin * 60000);
     const localMidUtc = Date.UTC(localRef.getUTCFullYear(), localRef.getUTCMonth(), localRef.getUTCDate(), 0, 0, 0);
     const dayStartMs = localMidUtc - offsetMin * 60000;
@@ -1256,7 +1272,6 @@ function buildDayAndWeekHighlights(mapa, targetDateIso) {
     const weekStartMs = dayEndMs;
     const weekEndMs = weekStartMs + 7 * 86400000;
 
-    /* --- 1. DESTAQUES PESSOAIS DE HOJE (ORDEM FIXA DO APP) --- */
     const destaquesPessoais = [];
     const [, birthMonth, birthDay] = String(mapa.dataNascimento || "").split("-").map(Number);
     const isAniversario = (localRef.getUTCMonth() + 1) === birthMonth && localRef.getUTCDate() === birthDay;
@@ -1283,7 +1298,6 @@ function buildDayAndWeekHighlights(mapa, targetDateIso) {
         });
     }
 
-    // Retorno da Mansão Lunar Natal
     if (hoje.lua.mansao.n === natalChart.mansaoLunar.numero) {
         destaquesPessoais.push({
             categoria: "pessoal",
@@ -1294,7 +1308,6 @@ function buildDayAndWeekHighlights(mapa, targetDateIso) {
         });
     }
 
-    // Lua a ≤ 3° das 10 Partes Árabes natais (da mais próxima à mais distante)
     const luaLonHoje = transitChart.planetas.Lua.lon;
     const partesLuaHoje = natalChart.partes.slice(0, 10)
         .map((pt) => ({ pt, orb: angularDiff(luaLonHoje, pt.lon) }))
@@ -1311,7 +1324,6 @@ function buildDayAndWeekHighlights(mapa, targetDateIso) {
         });
     }
 
-    // 2 trânsitos ptolemaicos mais próximos a ≤ 1° hoje
     const significativos = hoje.transitosAtivos
         .map((t, idx) => ({ t, idx }))
         .filter(({ t }) => t.natureza !== "neutro" && t.orb <= 1.0)
@@ -1339,7 +1351,6 @@ function buildDayAndWeekHighlights(mapa, targetDateIso) {
         });
     }
 
-    /* --- 2. EVENTOS CELESTES DE HOJE --- */
     const celestesHoje = detectSkyEventsInRange(dayStartMs, dayEndMs, mapa, offsetMin);
 
     if (hoje.lua.foraDeCurso) {
@@ -1392,7 +1403,6 @@ function buildDayAndWeekHighlights(mapa, targetDateIso) {
 
     celestesHoje.sort((a, b) => (a.ms || 0) - (b.ms || 0));
 
-    /* --- 3. ELEIÇÕES & TALISMÃS DE HOJE (SOMENTE ≥ 80%) --- */
     const eleicoesHoje = [];
     for (const fam of WEEK_EVENT_FAMILIES) {
         let best = null;
@@ -1415,11 +1425,9 @@ function buildDayAndWeekHighlights(mapa, targetDateIso) {
     const vencedoresHoje = [...eleicoesHoje, ...talPlanHoje, ...talEstHoje]
         .sort((a, b) => b.score - a.score);
 
-    /* --- 4. CRUZAMENTOS DO VÉRTICE (OMITIDO SEM HORA DE NASCIMENTO) --- */
     const hasBirthTime = Boolean(mapa.horaNascimento && mapa.horaNascimento.trim());
     const cruzamentosVertice = hasBirthTime ? hoje.verticeDiario : null;
 
-    /* --- 5. A SEMANA PELA FRENTE (ESTRITAMENTE APÓS HOJE: JANELAS ≥ 80% + CÉU DA SEMANA) --- */
     const janelasSemana = [];
     for (const fam of WEEK_EVENT_FAMILIES) {
         let best = null;
@@ -1445,7 +1453,6 @@ function buildDayAndWeekHighlights(mapa, targetDateIso) {
 
     const ceuSemana = detectSkyEventsInRange(weekStartMs, weekEndMs, mapa, offsetMin);
 
-    /* --- BLOCO 1: HOJE É UM BOM DIA PARA --- */
     const areasFavoraveis = (hoje.areasDaVida || []).filter((a) => a.status === "Favorável");
     const marcasPessoaisHoje = [];
     if (isAniversario) marcasPessoaisHoje.push("Aniversário (Revolução Solar)");

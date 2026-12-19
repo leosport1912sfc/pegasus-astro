@@ -122,11 +122,14 @@ function hasMutualReception(p1, p2, isDiurnal) {
 
 function isApplyingAspect(pFaster, pSlower, aspDeg) {
     if (!pFaster || !pSlower) return false;
-    const s1 = pFaster.retrograde ? -1 : 1;
-    const s2 = pSlower.retrograde ? -1 : 1;
     const speedRank = { Lua: 13.2, Mercúrio: 1.4, Vênus: 1.2, Sol: 1.0, Marte: 0.5, Júpiter: 0.08, Saturno: 0.03 };
-    const v1 = (speedRank[pFaster.nome] || 0.5) * s1 * 0.05;
-    const v2 = (speedRank[pSlower.nome] || 0.5) * s2 * 0.05;
+    const dtDay = 0.05;
+    const v1 = Number.isFinite(pFaster.speed)
+        ? pFaster.speed * dtDay
+        : (speedRank[pFaster.nome] || 0.5) * (pFaster.retrograde ? -1 : 1) * dtDay;
+    const v2 = Number.isFinite(pSlower.speed)
+        ? pSlower.speed * dtDay
+        : (speedRank[pSlower.nome] || 0.5) * (pSlower.retrograde ? -1 : 1) * dtDay;
     const orbNow = Math.abs(angularDiff(pFaster.lon, pSlower.lon) - aspDeg);
     const orbNext = Math.abs(angularDiff(norm360(pFaster.lon + v1), norm360(pSlower.lon + v2)) - aspDeg);
     return orbNext < orbNow;
@@ -215,7 +218,9 @@ function calcHyleg(calculo) {
         }
 
         testemunhos.sort((a, b) => b.pts - a.pts || a.orb - b.orb);
-        const aprovado = emCasaHilegiaca && testemunhos.length > 0;
+        const distLuaSol = cand.id === "Lua" ? angularDiff(cand.lon, calculo.planetas.Sol.lon) : 99;
+        const luaCombusta = cand.id === "Lua" && distLuaSol > (17 / 60) && distLuaSol <= 12.0;
+        const aprovado = emCasaHilegiaca && !luaCombusta && testemunhos.length > 0;
 
         auditoria.push({
             candidato: cand.nome,
@@ -226,9 +231,11 @@ function calcHyleg(calculo) {
             aprovado,
             motivo: !emCasaHilegiaca
                 ? `Casa ${cand.house} não é hilegíaca (exige Casas 1, 10, 11, 7 ou 9).`
-                : !testemunhos.length
-                    ? "Nenhum planeta com dignidade essencial neste grau forma aspecto ptolomaico."
-                    : `Validado por ${testemunhos[0].planeta} (${testemunhos[0].aspecto}, orbe ${testemunhos[0].orb}°) com ${testemunhos[0].dignidades.join(", ")}.`
+                : luaCombusta
+                    ? `Lua combusta (${distLuaSol.toFixed(1)}° do Sol) — na regra clássica de Bonatti e ʿUmar al-Ṭabarī, luminares combustos não podem ser eleitos Hyleg.`
+                    : !testemunhos.length
+                        ? "Nenhum planeta com dignidade essencial neste grau forma aspecto ptolomaico."
+                        : `Validado por ${testemunhos[0].planeta} (${testemunhos[0].aspecto}, orbe ${testemunhos[0].orb}°) com ${testemunhos[0].dignidades.join(", ")}.`
         });
 
         if (aprovado && !eleito) {
@@ -482,7 +489,9 @@ function calcHylegPrimaryDirections(calculo, mapa, hylegRes, alcocoden, anaretaI
             for (const off of offsets) {
                 const targetLon = norm360(pLon + off);
                 const { arcDirect, arcConverse } = placidusArcs(sigLon, targetLon, ramc, lat);
-                for (const [sentido, arc] of [["Direta", arcDirect], ["Conversa", arcConverse]]) {
+                for (const [sentido, rawArc] of [["Direta", arcDirect], ["Conversa", arcConverse]]) {
+                    if (!Number.isFinite(rawArc)) continue;
+                    const arc = norm360(rawArc);
                     if (arc > 1.0 && arc <= 95) {
                         const idade = Number((arc / NAIBOD_KEY).toFixed(1));
                         if (idade >= 1 && idade <= 95) {
@@ -927,6 +936,10 @@ function calculateLongevityAnalysis(calculo, mapa, refDate = new Date()) {
         },
         introducao: VIT_DICT.introducao_aba,
         notaEtica: "As análises deste módulo baseiam-se na medicina humoral e na astrologia clássica árabe-medieval como ferramentas educativas de prevenção e autoconhecimento, não substituindo diagnóstico ou acompanhamento médico.",
+        glossarioDidatico: {
+            anosClimatericos: "Ciclos clássicos de renovação orgânica a cada 7 e 9 anos (com marco principal aos 63 anos = 7 × 9), úteis para reforçar exames preventivos e ajustes de rotina.",
+            intercepcaoBenefica: "Quando Júpiter, Vênus ou o Alcocoden formam aspecto harmônico próximo (±2,5 anos) a uma direção exigente, amortecendo desgastes e favorecendo a recuperação."
+        },
         hyleg,
         alcocoden,
         anareta: bloco3.anareta,

@@ -1,10 +1,10 @@
 /**
  * engine/predictive.js
  * Módulo Preditivo Clássico Árabe-Medieval Integrado:
- * - Firdarias & Subfirdarias (Fardārāt — Passado, Presente e Futuro)
- * - Direções Primárias / Tasyīr do Ascendente e Divisor (al-Qāsim)
+ * - Firdarias & Subfirdarias (Fardārāt — Abū Maʿshar & Bonatti)
+ * - Direções Primárias / Tasyīr por Ascensão Oblíqua (ASC) e Ascensão Reta (MC) · Chave de Naibod
  * - Profecções Anuais e Mensais (al-Intihāʾ)
- * - Revolução Solar (Taḥwīl al-Sana — precisão de segundos e fuso real)
+ * - Revolução Solar (Taḥwīl al-Sana — precisão de segundos e data formatada no fuso local)
  * - Retornos de Saturno & Júpiter (datas refinadas)
  * - Síntese Integrada pela Regra da Repetição
  */
@@ -13,6 +13,11 @@ const { calculateChartPositions, norm360, signedDiff, toUtcDate } = require("./e
 const { analyzeTraditionalChart, SIGNS, EGYPTIAN_TERMS, decomposeLon } = require("./traditional");
 
 const CHALDEAN_ORDER = ["Sol", "Vênus", "Mercúrio", "Lua", "Saturno", "Júpiter", "Marte"];
+
+const OBLIQUITY_DEG = 23.4392911;
+const DEG2RAD = Math.PI / 180;
+const RAD2DEG = 180 / Math.PI;
+const NAIBOD_KEY = 0.98564733; // 0° 59' 08.33" = 1 ano solar
 
 const FIRDARIA_DIURNAL = [
     { planeta: "Sol", anos: 10, isNode: false },
@@ -26,7 +31,8 @@ const FIRDARIA_DIURNAL = [
     { planeta: "Nodo Sul", anos: 2, isNode: true }
 ];
 
-const FIRDARIA_NOCTURNAL = [
+/* Padrão Abū Maʿshar / Al-Bīrūnī: Nodos sempre ao final (70–75 anos) */
+const FIRDARIA_NOCTURNAL_ABUMASHAR = [
     { planeta: "Lua", anos: 9, isNode: false },
     { planeta: "Saturno", anos: 11, isNode: false },
     { planeta: "Júpiter", anos: 12, isNode: false },
@@ -36,6 +42,19 @@ const FIRDARIA_NOCTURNAL = [
     { planeta: "Mercúrio", anos: 13, isNode: false },
     { planeta: "Nodo Norte", anos: 3, isNode: true },
     { planeta: "Nodo Sul", anos: 2, isNode: true }
+];
+
+/* Variante latina associada a Guido Bonatti: Nodos inseridos após Marte (39–44 anos) */
+const FIRDARIA_NOCTURNAL_BONATTI = [
+    { planeta: "Lua", anos: 9, isNode: false },
+    { planeta: "Saturno", anos: 11, isNode: false },
+    { planeta: "Júpiter", anos: 12, isNode: false },
+    { planeta: "Marte", anos: 7, isNode: false },
+    { planeta: "Nodo Norte", anos: 3, isNode: true },
+    { planeta: "Nodo Sul", anos: 2, isNode: true },
+    { planeta: "Sol", anos: 10, isNode: false },
+    { planeta: "Vênus", anos: 8, isNode: false },
+    { planeta: "Mercúrio", anos: 13, isNode: false }
 ];
 
 const HOUSE_THEMES_SHORT = {
@@ -76,6 +95,49 @@ function addYearsExact(dateObj, years) {
 
 function fmtDateBR(d) {
     return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" });
+}
+
+function parseOffsetMinutes(fusoStr = "-03:00") {
+    const m = String(fusoStr || "-03:00").trim().match(/^([+-])(\d{2}):(\d{2})$/);
+    if (!m) return -180;
+    return (m[1] === "+" ? 1 : -1) * (Number(m[2]) * 60 + Number(m[3]));
+}
+
+function fmtLocalDateBR(dateUtc, fusoStr = "-03:00") {
+    const offMin = parseOffsetMinutes(fusoStr);
+    const localDt = new Date(dateUtc.getTime() + offMin * 60000);
+    return fmtDateBR(localDt);
+}
+
+/* Trigonometria Esférica Clássica (Ascensão Reta e Ascensão Oblíqua — Alcabitius / Placidus) */
+function eclipticToSpherical(lonDeg, latDeg = 0) {
+    const lam = norm360(lonDeg) * DEG2RAD;
+    const eps = OBLIQUITY_DEG * DEG2RAD;
+    const phi = Math.max(-62, Math.min(62, Number(latDeg) || 0)) * DEG2RAD;
+
+    const ra = norm360(Math.atan2(Math.sin(lam) * Math.cos(eps), Math.cos(lam)) * RAD2DEG);
+    const dec = Math.asin(Math.max(-1, Math.min(1, Math.sin(lam) * Math.sin(eps)))) * RAD2DEG;
+    const ad = Math.asin(Math.max(-0.98, Math.min(0.98, Math.tan(phi) * Math.tan(dec * DEG2RAD)))) * RAD2DEG;
+    const oa = norm360(ra - ad);
+    return { ra, dec, ad, oa };
+}
+
+function invertRightAscensionToLon(targetRA) {
+    const raRad = norm360(targetRA) * DEG2RAD;
+    const eps = OBLIQUITY_DEG * DEG2RAD;
+    return norm360(Math.atan2(Math.sin(raRad), Math.cos(raRad) * Math.cos(eps)) * RAD2DEG);
+}
+
+function invertObliqueAscensionToLon(targetOA, latDeg = 0) {
+    const target = norm360(targetOA);
+    let lon = target;
+    for (let i = 0; i < 16; i++) {
+        const curOA = eclipticToSpherical(lon, latDeg).oa;
+        const err = signedDiff(target, curOA);
+        if (Math.abs(err) < 0.0002) break;
+        lon = norm360(lon + err * 0.7);
+    }
+    return lon;
 }
 
 function parseBirthDate(mapa) {
@@ -131,11 +193,15 @@ function describePlanetInNatal(calculo, planetName) {
 
 /* ==========================================================================
    1) FIRDARIA & SUBFIRDARIAS COMPLETAS (CICLO DE 75 ANOS)
+   Suporta opção firdariaNocturna: "abumashar" (padrão) | "bonatti"
    ========================================================================== */
-function calculateFirdaria(calculo, mapa, refDate = new Date()) {
+function calculateFirdaria(calculo, mapa, refDate = new Date(), options = {}) {
     const birthDate = parseBirthDate(mapa);
     const isDiurna = calculo.seita === "Diurna";
-    const seq = isDiurna ? FIRDARIA_DIURNAL : FIRDARIA_NOCTURNAL;
+    const firdariaNocturna = options?.firdariaNocturna === "bonatti" ? "bonatti" : "abumashar";
+    const seq = isDiurna
+        ? FIRDARIA_DIURNAL
+        : (firdariaNocturna === "bonatti" ? FIRDARIA_NOCTURNAL_BONATTI : FIRDARIA_NOCTURNAL_ABUMASHAR);
 
     const ageFloat = Math.max(0, (refDate.getTime() - birthDate.getTime()) / MS_PER_YEAR);
     const cycleIndex = Math.floor(ageFloat / 75);
@@ -209,7 +275,13 @@ function calculateFirdaria(calculo, mapa, refDate = new Date()) {
     if (subAtivoIdx >= 0 && subAtivoIdx < ativo.subperiodos.length - 1) proximaSub = ativo.subperiodos[subAtivoIdx + 1];
     else if (proximaFirdaria && proximaFirdaria.subperiodos.length) proximaSub = proximaFirdaria.subperiodos[0];
 
-    const explicacaoTecnica = `A Firdaria (Fardārāt — Abū Maʿshar e Al-Bīrūnī) divide a vida em ciclos de 75 anos regidos pelos 7 planetas e Nodos Lunares conforme a Seita da carta. Cada período planetário maior atua como "rei" da estação e divide-se em 7 Subfirdarias em ordem caldeia ("ministros" que executam os assuntos natais).`;
+    const escolaNodosLabel = isDiurna
+        ? "Carta Diurna (Nodos ao final · 70–75a)"
+        : firdariaNocturna === "bonatti"
+            ? "Bonatti (Nodos após Marte · 39–44a)"
+            : "Abū Maʿshar (Nodos ao final · 70–75a)";
+
+    const explicacaoTecnica = `A Firdaria (Fardārāt — Abū Maʿshar e Al-Bīrūnī) divide a vida em ciclos de 75 anos regidos pelos 7 planetas e Nodos Lunares conforme a Seita da carta (${escolaNodosLabel}). Cada período planetário maior atua como "rei" da estação e divide-se em 7 Subfirdarias em ordem caldeia ("ministros" que executam os assuntos natais).`;
 
     let leituraAtual = `Na data selecionada (${fmtDateBR(refDate)}), vigora o período maior de ${ativo.planeta} (${ativo.inicio} a ${ativo.fim})`;
     leituraAtual += subAtivo
@@ -222,6 +294,8 @@ function calculateFirdaria(calculo, mapa, refDate = new Date()) {
 
     return {
         seita: calculo.seita,
+        firdariaNocturna,
+        escolaNodosLabel,
         ciclo: cycleIndex + 1,
         idadeAtual: Math.floor(ageFloat),
         explicacaoTecnica,
@@ -239,21 +313,25 @@ function calculateFirdaria(calculo, mapa, refDate = new Date()) {
 }
 
 /* ==========================================================================
-   2) DIREÇÕES PRIMÁRIAS / TASYĪR DO ASCENDENTE & DIVISOR (AL-QĀSIM)
+   2) DIREÇÕES PRIMÁRIAS / TASYĪR (ASCENSÃO OBLÍQUA PARA ASC · RETA PARA MC)
    ========================================================================== */
 function calculatePrimaryDirections(calculo, mapa, refDate = new Date()) {
     const birthDate = parseBirthDate(mapa);
     const ageFloat = Math.max(0, (refDate.getTime() - birthDate.getTime()) / MS_PER_YEAR);
-    const chaveNaibod = 0.985647; // arco solar médio clássico (graus por ano)
+    const lat = Number(mapa.latitude) || 0;
+    const arcNow = ageFloat * NAIBOD_KEY;
 
-    const dirAscLon = norm360(calculo.angulos.asc.lon + ageFloat * chaveNaibod);
-    const dirMcLon = norm360(calculo.angulos.mc.lon + ageFloat * chaveNaibod);
+    const ascSph = eclipticToSpherical(calculo.angulos.asc.lon, lat);
+    const mcSph = eclipticToSpherical(calculo.angulos.mc.lon, lat);
+
+    const dirAscLon = invertObliqueAscensionToLon(norm360(ascSph.oa + arcNow), lat);
+    const dirMcLon = invertRightAscensionToLon(norm360(mcSph.ra + arcNow));
+
     const ascDirPos = decomposeLon(dirAscLon);
     const mcDirPos = decomposeLon(dirMcLon);
     const divisor = getEgyptianTermRulerAt(dirAscLon);
     const divisorNatal = calculo.planetas[divisor];
 
-    // Contatos do ASC e MC dirigidos com planetas natais (janela de -3 a +5 anos)
     const aspectDefs = [
         { deg: 0, nome: "Conjunção" },
         { deg: 60, nome: "Sextil" },
@@ -263,35 +341,51 @@ function calculatePrimaryDirections(calculo, mapa, refDate = new Date()) {
     ];
 
     const eventos = [];
-    for (const [pontoNome, baseLon] of [["Ascendente Dirigido", calculo.angulos.asc.lon], ["Meio do Céu Dirigido", calculo.angulos.mc.lon]]) {
-        for (const p of Object.values(calculo.planetas)) {
-            for (const asp of aspectDefs) {
-                for (const dir of asp.deg === 0 || asp.deg === 180 ? [1] : [-1, 1]) {
-                    const targetLon = norm360(p.lon + dir * asp.deg);
-                    const arc = norm360(targetLon - baseLon);
-                    const idadeEvento = arc / chaveNaibod;
-                    if (idadeEvento >= Math.max(0, ageFloat - 3) && idadeEvento <= ageFloat + 5) {
-                        const dtEv = addYearsExact(birthDate, idadeEvento);
-                        eventos.push({
-                            ponto: pontoNome,
-                            aspecto: asp.nome,
-                            planeta: p.nome,
-                            idade: Number(idadeEvento.toFixed(1)),
-                            dataAprox: fmtDateBR(dtEv),
-                            status: idadeEvento < ageFloat - 0.35 ? "passado" : idadeEvento <= ageFloat + 0.35 ? "ativo" : "futuro",
-                            texto: `${pontoNome} em ${asp.nome.toLowerCase()} com ${p.nome} natal (Casa ${p.house}): ativa ${HOUSE_THEMES_SHORT[p.house]}.`
-                        });
-                    }
+    for (const p of Object.values(calculo.planetas)) {
+        for (const asp of aspectDefs) {
+            for (const dir of asp.deg === 0 || asp.deg === 180 ? [1] : [-1, 1]) {
+                const targetLon = norm360(p.lon + dir * asp.deg);
+                const tSph = eclipticToSpherical(targetLon, lat);
+
+                // 1. Ascendente Dirigido (por Ascensão Oblíqua)
+                const arcAsc = norm360(tSph.oa - ascSph.oa);
+                const idadeAsc = arcAsc / NAIBOD_KEY;
+                if (idadeAsc >= Math.max(0, ageFloat - 3) && idadeAsc <= ageFloat + 5) {
+                    const dtEv = addYearsExact(birthDate, idadeAsc);
+                    eventos.push({
+                        ponto: "Ascendente Dirigido",
+                        aspecto: asp.nome,
+                        planeta: p.nome,
+                        idade: Number(idadeAsc.toFixed(1)),
+                        dataAprox: fmtDateBR(dtEv),
+                        status: idadeAsc < ageFloat - 0.35 ? "passado" : idadeAsc <= ageFloat + 0.35 ? "ativo" : "futuro",
+                        texto: `Ascendente Dirigido em ${asp.nome.toLowerCase()} com ${p.nome} natal (Casa ${p.house}): ativa ${HOUSE_THEMES_SHORT[p.house]}.`
+                    });
+                }
+
+                // 2. Meio do Céu Dirigido (por Ascensão Reta)
+                const arcMc = norm360(tSph.ra - mcSph.ra);
+                const idadeMc = arcMc / NAIBOD_KEY;
+                if (idadeMc >= Math.max(0, ageFloat - 3) && idadeMc <= ageFloat + 5) {
+                    const dtEv = addYearsExact(birthDate, idadeMc);
+                    eventos.push({
+                        ponto: "Meio do Céu Dirigido",
+                        aspecto: asp.nome,
+                        planeta: p.nome,
+                        idade: Number(idadeMc.toFixed(1)),
+                        dataAprox: fmtDateBR(dtEv),
+                        status: idadeMc < ageFloat - 0.35 ? "passado" : idadeMc <= ageFloat + 0.35 ? "ativo" : "futuro",
+                        texto: `Meio do Céu Dirigido em ${asp.nome.toLowerCase()} com ${p.nome} natal (Casa ${p.house}): ativa ${HOUSE_THEMES_SHORT[p.house]}.`
+                    });
                 }
             }
         }
     }
 
-    // Linha do tempo dos Divisores (Termos Egípcios atravessados pelo ASC dirigido)
     const mudancasDivisor = [];
     let prevDiv = getEgyptianTermRulerAt(calculo.angulos.asc.lon);
     for (let yr = 1; yr <= 75; yr++) {
-        const lonYr = norm360(calculo.angulos.asc.lon + yr * chaveNaibod);
+        const lonYr = invertObliqueAscensionToLon(norm360(ascSph.oa + yr * NAIBOD_KEY), lat);
         const curDiv = getEgyptianTermRulerAt(lonYr);
         if (curDiv !== prevDiv) {
             const dtChange = addYearsExact(birthDate, yr);
@@ -307,12 +401,12 @@ function calculatePrimaryDirections(calculo, mapa, refDate = new Date()) {
     }
 
     return {
-        explicacaoTecnica: `As Direções (Tasyīr — Al-Bīrūnī e Abū Maʿshar) avançam os pontos vitais da carta (especialmente Ascendente e Meio do Céu) segundo a chave clássica de ~0°59'08'' por ano. O regente do Termo Egípcio em que o Ascendente dirigido se encontra torna-se o Divisor (al-Qāsim), definindo o tom estrutural daquele bloco de anos.`,
+        explicacaoTecnica: `As Direções Primárias (Tasyīr — Al-Bīrūnī, Alcabitius e Abū Maʿshar) avançam o Ascendente por Ascensão Oblíqua e o Meio do Céu por Ascensão Reta segundo a Chave de Naibod (~0°59'08'' por ano). O regente do Termo Egípcio alcançado pelo Ascendente dirigido torna-se o Divisor (al-Qāsim), definindo o tom estrutural daquele bloco de anos.`,
         ascDirigido: ascDirPos.formatado,
         mcDirigido: mcDirPos.formatado,
         divisor,
         divisorCasaNatal: divisorNatal?.house || 1,
-        leituraAtual: `Aos ${Math.floor(ageFloat)} anos, o Ascendente dirigido alcança ${ascDirPos.formatado} (Termo Egípcio de ${divisor}), elegendo ${divisor} como Divisor (al-Qāsim) do período. No mapa natal, ${divisor} ${describePlanetInNatal(calculo, divisor)}.`,
+        leituraAtual: `Aos ${Math.floor(ageFloat)} anos, o Ascendente dirigido por Ascensão Oblíqua alcança ${ascDirPos.formatado} (Termo Egípcio de ${divisor}), elegendo ${divisor} como Divisor (al-Qāsim) do período. No mapa natal, ${divisor} ${describePlanetInNatal(calculo, divisor)}.`,
         eventos: eventos.sort((a, b) => a.idade - b.idade).slice(0, 10),
         mudancasDivisor: mudancasDivisor.slice(0, 12)
     };
@@ -400,7 +494,7 @@ function calculateProfections(calculo, mapa, refDate = new Date()) {
 }
 
 /* ==========================================================================
-   4) REVOLUÇÃO SOLAR (TAḤWĪL AL-SANA — COM POSIÇÕES COMPLETAS DO ANO)
+   4) REVOLUÇÃO SOLAR (TAḤWĪL AL-SANA — FORMATADA NO FUSO LOCAL DO MAPA)
    ========================================================================== */
 function calculateSolarReturn(calculo, mapa, profecAtual, refDate = new Date()) {
     const birthDate = parseBirthDate(mapa);
@@ -422,8 +516,14 @@ function calculateSolarReturn(calculo, mapa, profecAtual, refDate = new Date()) 
     const senhorNaSR = chartSR.planetas[senhorAnoNome];
     const ascSRNoNatal = ((chartSR.angulos.asc.signIndex - calculo.angulos.asc.signIndex + 12) % 12) + 1;
 
+    const offMin = parseOffsetMinutes(mapa.fusoHorario);
+    const localSRDate = new Date(exactSRDate.getTime() + offMin * 60000);
+    const dataFormatadaLocal = fmtLocalDateBR(exactSRDate, mapa.fusoHorario);
+    const anoLocal = localSRDate.getUTCFullYear();
+
     const planetasSR = Object.values(chartSR.planetas).map((p) => ({
         nome: p.nome,
+        lon: p.lon,
         formatado: p.formatado,
         casaSR: p.house,
         casaNoNatal: ((p.signIndex - calculo.angulos.asc.signIndex + 12) % 12) + 1,
@@ -433,12 +533,12 @@ function calculateSolarReturn(calculo, mapa, profecAtual, refDate = new Date()) 
 
     const explicacaoTecnica = `A Revolução Solar (Taḥwīl al-Sana — Abū Maʿshar) levanta a carta do retorno exato do Sol ao grau natal. Deve ser lida em conjunto com a Profecção Anual: avalia-se a força do Senhor do Ano na carta anual e qual Casa do mapa natal ascende no horizonte da Revolução.`;
 
-    const sinteseIntegrada = `A Profecção ativa a Casa ${profecAtual.casa} (${profecAtual.signo}) sob comando de ${senhorAnoNome}. Na Revolução Solar de ${exactSRDate.getUTCFullYear()}, ${senhorAnoNome} ocupa a Casa ${senhorNaSR?.house || 1} em ${senhorNaSR?.signo || ""} (${senhorNaSR?.dignidades?.join(", ") || "Peregrino"}${senhorNaSR?.retrograde ? ", Retrógrado" : ""}), enquanto o Ascendente anual (${chartSR.angulos.asc.formatado}) traz os temas da Casa ${ascSRNoNatal} natal (${HOUSE_THEMES_SHORT[ascSRNoNatal]}) ao centro do ano.`;
+    const sinteseIntegrada = `A Profecção ativa a Casa ${profecAtual.casa} (${profecAtual.signo}) sob comando de ${senhorAnoNome}. Na Revolução Solar de ${anoLocal}, ${senhorAnoNome} ocupa a Casa ${senhorNaSR?.house || 1} em ${senhorNaSR?.signo || ""} (${senhorNaSR?.dignidades?.join(", ") || "Peregrino"}${senhorNaSR?.retrograde ? ", Retrógrado" : ""}), enquanto o Ascendente anual (${chartSR.angulos.asc.formatado}) traz os temas da Casa ${ascSRNoNatal} natal (${HOUSE_THEMES_SHORT[ascSRNoNatal]}) ao centro do ano.`;
 
     return {
-        ano: exactSRDate.getUTCFullYear(),
+        ano: anoLocal,
         dataExataUtc: exactSRDate.toISOString(),
-        dataFormatada: fmtDateBR(exactSRDate),
+        dataFormatada: dataFormatadaLocal,
         ascendenteSR: chartSR.angulos.asc.formatado,
         mcSR: chartSR.angulos.mc.formatado,
         ascSRNaCasaNatal: ascSRNoNatal,
@@ -455,7 +555,7 @@ function calculateSolarReturn(calculo, mapa, profecAtual, refDate = new Date()) 
         planetasSR,
         explicacaoTecnica,
         sinteseIntegrada,
-        leitura: `A Revolução Solar de ${exactSRDate.getUTCFullYear()} (${fmtDateBR(exactSRDate)}) traz o Ascendente em ${chartSR.angulos.asc.formatado}, projetando os assuntos da Casa ${ascSRNoNatal} natal (${HOUSE_THEMES_SHORT[ascSRNoNatal]}). O Senhor do Ano (${senhorAnoNome}) encontra-se na Casa ${senhorNaSR?.house || 1} em ${senhorNaSR?.signo || ""} (${senhorNaSR?.dignidades?.join(", ") || "Peregrino"}).`
+        leitura: `A Revolução Solar de ${anoLocal} (${dataFormatadaLocal}) traz o Ascendente em ${chartSR.angulos.asc.formatado}, projetando os assuntos da Casa ${ascSRNoNatal} natal (${HOUSE_THEMES_SHORT[ascSRNoNatal]}). O Senhor do Ano (${senhorAnoNome}) encontra-se na Casa ${senhorNaSR?.house || 1} em ${senhorNaSR?.signo || ""} (${senhorNaSR?.dignidades?.join(", ") || "Peregrino"}).`
     };
 }
 
@@ -480,7 +580,7 @@ function calculatePlanetaryReturns(calculo, mapa, refDate = new Date()) {
         return {
             ciclo: `${n}º Retorno de Saturno`,
             idadeAprox: Math.round((dt - birthDate) / MS_PER_YEAR),
-            dataAprox: fmtDateBR(dt),
+            dataAprox: fmtLocalDateBR(dt, mapa.fusoHorario),
             passado: dt < refDate,
             descricao: satDesc[i]
         };
@@ -492,7 +592,7 @@ function calculatePlanetaryReturns(calculo, mapa, refDate = new Date()) {
         return {
             ciclo: `${n}º Retorno de Júpiter`,
             idadeAprox: Math.round((dt - birthDate) / MS_PER_YEAR),
-            dataAprox: fmtDateBR(dt),
+            dataAprox: fmtLocalDateBR(dt, mapa.fusoHorario),
             passado: dt < refDate
         };
     });

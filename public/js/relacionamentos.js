@@ -42,13 +42,13 @@ window.RelacionamentosUI = (() => {
             const res = await fetch(url);
             if (!res.ok) {
                 const errText = await res.text().catch(() => "");
-                console.error("[RelacionamentosUI] Falha HTTP na sinastria:", res.status, errText);
+                console.error("[RelacionamentosUI] Falha HTTP no Teste de Vínculo:", res.status, errText);
                 local.sinDados = null;
             } else {
                 local.sinDados = await res.json();
             }
         } catch (err) {
-            console.error("[RelacionamentosUI] Erro na sinastria:", err);
+            console.error("[RelacionamentosUI] Erro no Teste de Vínculo:", err);
             local.sinDados = null;
         }
         local.loading = false;
@@ -82,8 +82,8 @@ window.RelacionamentosUI = (() => {
         ${bars}
       </svg>
       <div style="display:flex; gap:14px; justify-content:center; font-size:0.78rem; margin-top:6px; flex-wrap:wrap;">
-        <span><span style="display:inline-block; width:10px; height:10px; border-radius:2px; background:#e11d48; margin-right:5px;"></span>Paixão / Eros &amp; Encontros</span>
-        <span><span style="display:inline-block; width:10px; height:10px; border-radius:2px; background:#c99b42; margin-right:5px;"></span>Compromisso / Casamento</span>
+        <span><span style="display:inline-block; width:10px; height:10px; border-radius:2px; background:#e11d48; margin-right:5px;"></span>Paixão / Eros (química, paquera e encontros)</span>
+        <span><span style="display:inline-block; width:10px; height:10px; border-radius:2px; background:#c99b42; margin-right:5px;"></span>Casamento (definição, estabilidade e compromisso)</span>
         <span class="muted">(Clique em qualquer mês para inspecionar os dias exatos)</span>
       </div>`;
     }
@@ -103,7 +103,6 @@ window.RelacionamentosUI = (() => {
         const t5 = dr.tecnica5_revolucaoSolarLotes;
 
         return `
-      <!-- SÍNTESE UNIFICADA + 3 LOTES ESSENCIAIS -->
       <section class="card col-12">
         <div class="card-header">
           <div>
@@ -149,7 +148,6 @@ window.RelacionamentosUI = (() => {
         </details>
       </section>
 
-      <!-- TÉCNICA 1: PROFECÇÃO ANUAL E MENSAL DOS LOTES (ABŪ MAʿSHAR) -->
       <section class="card col-12">
         <div class="card-header">
           <div>
@@ -217,7 +215,6 @@ window.RelacionamentosUI = (() => {
         </div>
       </section>
 
-      <!-- TÉCNICA 2: PROFECÇÃO DA CASA 7 & TRANSFERÊNCIA (VETTIUS VALENS) -->
       <section class="card col-12">
         <div class="card-header">
           <div>
@@ -266,17 +263,17 @@ window.RelacionamentosUI = (() => {
         </div>
       </section>
 
-      <!-- TÉCNICA 3: TASYĪR (DIREÇÕES DOS LOTES) & TERMOS EGÍPCIOS -->
       <section class="card col-12">
         <div class="card-header">
           <div>
-            <span class="kicker">TÉCNICA 3 · AL-BĪRŪNĪ &amp; ʿUMAR AL-ṬABARĪ · ~1°/ANO (ASCENSÃO / NAIBOD)</span>
+            <span class="kicker">TÉCNICA 3 · AL-BĪRŪNĪ &amp; ʿUMAR AL-ṬABARĪ · ASCENSÃO OBLÍQUA (NAIBOD)</span>
             <h2 class="serif-title">Distribuição (Tasyīr) dos Lotes &amp; Regentes dos Termos Egípcios</h2>
           </div>
         </div>
 
         <div class="guide-note module-intro-box">
           <strong>Fundamento e Método:</strong> ${t3.introducao}
+          <div style="margin-top:4px; font-size:0.8rem;"><em>Na prática:</em> o <strong>Divisor (Termo Egípcio)</strong> é o planeta que dá o "clima" de fundo da sua vida afetiva durante aquela faixa de anos; quando o termo troca, muda também o tipo de experiência amorosa.</div>
         </div>
 
         <div class="qe-grid-3" style="margin-bottom:16px;">
@@ -308,7 +305,6 @@ window.RelacionamentosUI = (() => {
         </div>
       </section>
 
-      <!-- TÉCNICA 4: LIBERAÇÃO ZODIACAL A PARTIR DO LOTE DE EROS -->
       <section class="card col-12">
         <div class="card-header">
           <div>
@@ -322,6 +318,7 @@ window.RelacionamentosUI = (() => {
 
         <div class="guide-note module-intro-box">
           <strong>Fundamento e Método:</strong> ${t4.introducao}
+          <div style="margin-top:4px; font-size:0.8rem;"><em>Legenda rápida:</em> <strong>★ Pico</strong> = fase de maior movimento e visibilidade afetiva (a Casa 10 da Fortuna marca o <em>Pico Máximo / Culminação</em>) · <strong>⚡ Afrouxamento do Vínculo (LB)</strong> = ponto de virada de capítulo na história amorosa.</div>
         </div>
 
         <div class="qe-grid-3" style="margin-bottom:14px;">
@@ -407,7 +404,6 @@ window.RelacionamentosUI = (() => {
         </details>
       </section>
 
-      <!-- TÉCNICA 5: REVOLUÇÃO SOLAR SOBRE OS LOTES PROFECTADOS (ABŪ MAʿSHAR) -->
       <section class="card col-12">
         <div class="card-header">
           <div>
@@ -466,26 +462,23 @@ window.RelacionamentosUI = (() => {
         const t4A = drA.tecnica4_liberacaoEros, t4B = drB.tecnica4_liberacaoEros;
         const t5A = drA.tecnica5_revolucaoSolarLotes, t5B = drB.tecnica5_revolucaoSolarLotes;
 
-        // Unifica contatos de Tasyīr de A e B em ordem cronológica por ano civil
         const tasyirBilateral = [
             ...(t3A.contatos || []).map((c) => ({ ...c, mapaNome: nA, badgeMapa: "Mapa A" })),
             ...(t3B.contatos || []).map((c) => ({ ...c, mapaNome: nB, badgeMapa: "Mapa B" }))
         ].sort((x, y) => (x.anoAprox - y.anoAprox) || (x.idade - y.idade));
 
-        // Alinha ciclo de 12 anos de Valens por ano civil (ano inicial do período)
         const valensMapA = new Map((t2A.ciclo12Anos || []).map((y) => [Number(String(y.periodo).slice(0, 4)), y]));
         const valensMapB = new Map((t2B.ciclo12Anos || []).map((y) => [Number(String(y.periodo).slice(0, 4)), y]));
         const anosValens = [...new Set([...valensMapA.keys(), ...valensMapB.keys()])].sort((a, b) => a - b);
 
         return `
-      <!-- 0. SÍNTESE COMPARATIVA UNIFICADA DAS 5 TÉCNICAS (A × B) -->
       <section class="card col-12">
         <div class="card-header">
           <div>
             <span class="kicker">LEITURA COMPARATIVA INTEGRADA · ${nA.toUpperCase()} (${drA.mapa.idadeAtual}A · ${drA.mapa.seita.toUpperCase()}) × ${nB.toUpperCase()} (${drB.mapa.idadeAtual}A · ${drB.mapa.seita.toUpperCase()})</span>
             <h2 class="serif-title">Síntese Comparativa Unificada das 5 Técnicas no Momento Atual</h2>
           </div>
-          <span class="pill pill-ok">Termômetro Natal: ${sin.termometro.score}% · ${sin.termometro.classificacao}</span>
+          <span class="pill pill-ok">Teste de Vínculo: ${sin.termometro.score}% · ${sin.termometro.classificacao}</span>
         </div>
 
         <div class="guide-note module-intro-box" style="margin-bottom:14px;">
@@ -547,7 +540,6 @@ window.RelacionamentosUI = (() => {
         </details>
       </section>
 
-      <!-- TÉCNICA 1 COMPARATIVA: PROFECÇÃO ANUAL E MENSAL DOS LOTES (ABŪ MAʿSHAR · A × B) -->
       <section class="card col-12">
         <div class="card-header">
           <div>
@@ -654,7 +646,6 @@ window.RelacionamentosUI = (() => {
         </div>
       </section>
 
-      <!-- TÉCNICA 2 COMPARATIVA: PROFECÇÃO DA CASA 7 & TRANSFERÊNCIA (VETTIUS VALENS · A × B) -->
       <section class="card col-12">
         <div class="card-header">
           <div>
@@ -729,11 +720,10 @@ window.RelacionamentosUI = (() => {
         </div>
       </section>
 
-      <!-- TÉCNICA 3 COMPARATIVA: TASYĪR (DIREÇÕES DOS LOTES) & TERMOS EGÍPCIOS (A × B) -->
       <section class="card col-12">
         <div class="card-header">
           <div>
-            <span class="kicker">TÉCNICA 3 COMPARATIVA · AL-BĪRŪNĪ &amp; ʿUMAR AL-ṬABARĪ · ~1°/ANO</span>
+            <span class="kicker">TÉCNICA 3 COMPARATIVA · AL-BĪRŪNĪ &amp; ʿUMAR AL-ṬABARĪ · ASCENSÃO OBLÍQUA</span>
             <h2 class="serif-title">Distribuição (Tasyīr) dos Lotes &amp; Termos Egípcios (${nA} × ${nB})</h2>
           </div>
         </div>
@@ -784,7 +774,6 @@ window.RelacionamentosUI = (() => {
         </div>
       </section>
 
-      <!-- TÉCNICA 4 COMPARATIVA: LIBERAÇÃO ZODIACAL A PARTIR DO LOTE DE EROS (VALENS · A × B) -->
       <section class="card col-12">
         <div class="card-header">
           <div>
@@ -877,7 +866,6 @@ window.RelacionamentosUI = (() => {
         </div>
       </section>
 
-      <!-- TÉCNICA 5 COMPARATIVA: REVOLUÇÃO SOLAR SOBRE OS LOTES PROFECTADOS (ABŪ MAʿSHAR · A × B) -->
       <section class="card col-12">
         <div class="card-header">
           <div>
@@ -1047,11 +1035,13 @@ window.RelacionamentosUI = (() => {
         <div class="qe-grid-2">
           <div class="qe-card" style="background:var(--bg-elevated);">
             <h4>Dodecatemórias (Natureza Oculta do Par)</h4>
+            <p class="muted" style="font-size:0.76rem; margin-top:2px;">Revelam nuances discretas e traços íntimos do parceiro que ficam nas entrelinhas do signo principal.</p>
             <p style="font-size:0.83rem; margin-top:4px;">• <strong>12ª Parte do Descendente:</strong> ${pn.tecnicasOcultas.dodecatemoriaCasa7.formatado} (Regente ${pn.tecnicasOcultas.dodecatemoriaCasa7.regente})</p>
             <p style="font-size:0.83rem; margin-top:5px;">• <strong>12ª Parte de Vênus:</strong> ${pn.tecnicasOcultas.dodecatemoriaVenus.formatado} (Regente ${pn.tecnicasOcultas.dodecatemoriaVenus.regente})</p>
           </div>
           <div class="qe-card" style="background:var(--bg-elevated);">
             <h4>Antiscia, Contra-Antiscia &amp; Estrelas Fixas</h4>
+            <p class="muted" style="font-size:0.76rem; margin-top:2px;">Antiscia indica afinidades de bastidores por simetria de luz solar; Estrelas Fixas marcam contatos de forte destaque simbólico.</p>
             ${pn.tecnicasOcultas.antiscia.length ? pn.tecnicasOcultas.antiscia.slice(0, 3).map((a) => `<p style="font-size:0.81rem; margin-top:3px;">• ${a.texto}</p>`).join("") : `<p class="muted" style="font-size:0.81rem;">Sem contatos partil de Antiscia aos pontos afetivos.</p>`}
             ${pn.tecnicasOcultas.estrelasFixas.length ? pn.tecnicasOcultas.estrelasFixas.slice(0, 3).map((s) => `<p style="font-size:0.81rem; margin-top:4px;">★ <strong>${s.estrela}</strong> ☌ ${s.ponto} (${s.orb}°): ${s.natureza}</p>`).join("") : ""}
           </div>
@@ -1129,12 +1119,12 @@ window.RelacionamentosUI = (() => {
     }
 
     /* ==========================================================================
-       SUB-ABA 3: COMPARAR DOIS MAPAS (SINASTRIA & SINCRONIA)
+       SUB-ABA 3: COMPARAR DOIS MAPAS (TESTE DE VÍNCULO & SINCRONIA)
        ========================================================================== */
     function renderSinastriaHTML() {
         const outros = local.mapas.filter((m) => m.id !== local.mapaId);
         if (!outros.length) {
-            return `<section class="card col-12"><p class="muted">Cadastre pelo menos mais um mapa natal para usar o Comparador de Sinastria e Sincronia de Encontros.</p></section>`;
+            return `<section class="card col-12"><p class="muted">Cadastre pelo menos mais um mapa natal para usar o Comparador de Teste de Vínculo e Sincronia de Encontros.</p></section>`;
         }
 
         const d = local.sinDados;
@@ -1154,7 +1144,7 @@ window.RelacionamentosUI = (() => {
             </select>
           </div>
           <div class="field">
-            <button type="button" class="btn btn-primary" id="btn-rel-calc-sinastria">⚖ Calcular Sinastria &amp; Sincronia</button>
+            <button type="button" class="btn btn-primary" id="btn-rel-calc-sinastria">⚖ Calcular Teste de Vínculo &amp; Sincronia</button>
           </div>
         </div>
       </section>
@@ -1171,7 +1161,7 @@ window.RelacionamentosUI = (() => {
 
           ${d.sinteseSinastriaUnificada ? `
             <div class="interp-item" style="margin-bottom:14px;">
-              <strong>Síntese Integrada da Sinastria &amp; Convergência</strong>
+              <strong>Síntese Integrada do Teste de Vínculo &amp; Convergência</strong>
               <p style="margin-top:4px; color:var(--text-primary);">${d.sinteseSinastriaUnificada}</p>
             </div>` : ""}
 
@@ -1215,14 +1205,17 @@ window.RelacionamentosUI = (() => {
             </div>` : ""}
 
           <div class="interp-list" style="margin-bottom:16px;">
-            ${d.termometro.testemunhos.length ? d.termometro.testemunhos.map((t) => `
+            ${d.termometro.testemunhos.length ? d.termometro.testemunhos.map((t) => {
+              const isAjuste = String(t.peso || "").startsWith("-") || String(t.peso || "").startsWith("−");
+              return `
               <div class="aspect-row" style="align-items:flex-start;">
                 <div>
-                  <span class="pill">${t.categoria}</span> <strong>${t.titulo}</strong>
+                  <span class="pill ${isAjuste ? "pill-warn" : ""}">${t.categoria}</span> <strong>${t.titulo}</strong>
                   <div class="muted" style="font-size:0.79rem; margin-top:2px;">${t.detalhe}</div>
                 </div>
-                <span class="pill pill-ok">${t.peso}</span>
-              </div>`).join("") : `<p class="muted">Sem cruzamentos estreitos de eixo 1–7, lotes ou recepção mútua.</p>`}
+                <span class="pill ${isAjuste ? "pill-warn" : "pill-ok"}">${t.peso}</span>
+              </div>`;
+            }).join("") : `<p class="muted">Sem cruzamentos estreitos de eixo 1–7, ângulos, lotes ou recepção mútua.</p>`}
           </div>
 
           <h3 class="qe-heading">Ressonância Direta: Mesmos Graus, Signos e Lotes (${resEst?.totalRessonancias || 0})</h3>
@@ -1288,18 +1281,20 @@ window.RelacionamentosUI = (() => {
                 </div>
 
                 <div class="guide-note" style="color:var(--text-primary); margin-bottom:10px; font-size:0.8rem;">
-                  <strong>Como ler esta linha do tempo:</strong>
-                  <div style="margin-top:3px;">• <strong>Pontos Idênticos (A × B):</strong> Momento raro em que o mesmo ponto de ambos converge no mesmo grau por direção direta/conversa (janela de 60 dias).</div>
-                  <div style="margin-top:2px;">• <strong>Direções Primárias Cruzadas (Naibod):</strong> Quando um ponto dirigido de um mapa (~1°/ano) atinge o grau natal de um ponto afetivo do outro.</div>
-                  <div style="margin-top:2px;">• <strong>Profecções Coincidentes:</strong> Intervalo de dias entre aniversários em que ambos partilham o mesmo Senhor do Ano ou ativam mutuamente a Casa 7 e o Lote do Casamento.</div>
+                  <strong>Como ler esta linha do tempo (Técnicas Clássicas + Recurso Geométrico):</strong>
+                  <div style="margin-top:3px;">• <strong>Profecções Coincidentes (Clássica):</strong> Intervalo real entre aniversários em que ambos partilham o mesmo Senhor do Ano ou ativam mutuamente a Casa 7, a Fortuna e o Lote do Casamento.</div>
+                  <div style="margin-top:2px;">• <strong>Firdaria Coincidente (Clássica Árabe):</strong> Anos em que os grandes ciclos planetários (Firdāriyāt) de ambos ativam simultaneamente Vênus, Júpiter ou os Regentes da Casa 7.</div>
+                  <div style="margin-top:2px;">• <strong>Direções Primárias Cruzadas (OA/RA · Naibod):</strong> Extensão comparativa por arco equatorial primário quando um ponto dirigido de um mapa atinge um ponto afetivo natal do outro.</div>
+                  <div style="margin-top:2px;">• <strong>Convergência Geométrica (Arcos A × B):</strong> Recurso complementar que sinaliza quando o mesmo ponto de ambos converge no mesmo grau por arco direto/converso (janela de 60 dias).</div>
                 </div>
 
                 <div style="display:flex; gap:5px; flex-wrap:wrap; margin-bottom:10px;">
                   ${[
                             ["todos", "Todos os Contatos"],
-                            ["encontro_identico", "Pontos Idênticos (A × B)"],
-                            ["direcao_cruzada", "Direções Primárias Cruzadas"],
-                            ["profeccao_coincidente", "Profecções Coincidentes"]
+                            ["profeccao_coincidente", "Profecções Coincidentes"],
+                            ["firdaria_coincidente", "Firdaria Coincidente"],
+                            ["direcao_cruzada", "Direções Primárias (OA/RA)"],
+                            ["encontro_identico", "Convergência Geométrica (A × B)"]
                         ].map(([k, lbl]) => `<button type="button" class="btn btn-sm ${local.histTipoFiltro === k ? "btn-primary" : "btn-ghost"}" data-sin-htipo="${k}">${lbl}</button>`).join("")}
                 </div>
 
@@ -1314,7 +1309,7 @@ window.RelacionamentosUI = (() => {
                             <div class="muted" style="font-size:0.74rem; margin-top:2px;">${ev.periodoDias || "—"}</div>
                           </td>
                           <td style="min-width:150px;">
-                            <span class="pill ${ev.tipo === "encontro_identico" ? "pill-ok" : ""}">${ev.badge}</span>
+                            <span class="pill ${["profeccao_coincidente", "firdaria_coincidente", "encontro_identico"].includes(ev.tipo) ? "pill-ok" : ""}">${ev.badge}</span>
                             <div class="muted" style="font-size:0.74rem; margin-top:3px;">${ev.idades}</div>
                           </td>
                           <td style="font-size:0.8rem;">
@@ -1384,6 +1379,7 @@ window.RelacionamentosUI = (() => {
                       <summary style="cursor:pointer; font-size:0.77rem; color:var(--accent-strong); font-weight:600;">
                         ⏱ Profecções Diárias (60h) — ${destaques.length} ${destaques.length === 1 ? "janela de destaque" : "janelas de destaque"}
                       </summary>
+                      <div class="muted" style="font-size:0.73rem; margin-top:4px;">Regra de Abū Maʿshar: cada mês profectado de 30 dias divide-se em 12 signos de 2,5 dias (60 horas) a partir da hora natal.</div>
                       <div class="table-wrap" style="margin-top:6px; max-height:240px; overflow:auto;">
                         <table class="data-table" style="font-size:0.74rem;">
                           <thead>
@@ -1410,7 +1406,7 @@ window.RelacionamentosUI = (() => {
               </div>`;
                 }).join("")}
           </div>
-        </section>` : `<section class="card col-12"><p class="muted">Selecione o segundo mapa acima e clique em <strong>Calcular Sinastria &amp; Sincronia</strong>.</p></section>`}
+        </section>` : `<section class="card col-12"><p class="muted">Selecione o segundo mapa acima e clique em <strong>Calcular Teste de Vínculo &amp; Sincronia</strong>.</p></section>`}
     `;
     }
 
@@ -1424,7 +1420,7 @@ window.RelacionamentosUI = (() => {
             <div class="subtabs">
               <button type="button" class="btn btn-sm ${local.subMode === "direcoes_romance" ? "btn-primary" : "btn-ghost"}" data-rel-mode="direcoes_romance">Direções no Tempo para Romance</button>
               <button type="button" class="btn btn-sm ${local.subMode === "radar" ? "btn-primary" : "btn-ghost"}" data-rel-mode="radar">Radar de Encontros &amp; Promessa Natal</button>
-              <button type="button" class="btn btn-sm ${local.subMode === "sinastria" ? "btn-primary" : "btn-ghost"}" data-rel-mode="sinastria">Comparar Dois Mapas (Sinastria)</button>
+              <button type="button" class="btn btn-sm ${local.subMode === "sinastria" ? "btn-primary" : "btn-ghost"}" data-rel-mode="sinastria">Comparar Dois Mapas (Teste de Vínculo)</button>
             </div>
             <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
               <label for="rel-data-ref" style="font-size:0.8rem;">Data de referência:</label>

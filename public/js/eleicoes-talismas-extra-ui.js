@@ -39,7 +39,9 @@ window.EleicoesTalismasExtraUI = (() => {
     mansaoBuscaFase: "qualquer",
     mansaoBuscaAngulo: "qualquer",
     mansaoBuscaOrdem: "proximo",
+    mansaoBuscaSomenteAptas: false,
     mansaoResultados: null,
+    mansaoPrecePedido: "",
     // Estado Validador Manual de Data/Hora (Mansões Lunares)
     mansaoValDataHora: getLocalDateTimeInputValue(),
     mansaoValNum: "auto",
@@ -76,6 +78,68 @@ window.EleicoesTalismasExtraUI = (() => {
     return url
       ? `<img src="${url}" alt="Mansão #${num} ${nome}" class="mansion-img" onerror="this.style.display='none'" />`
       : "";
+  }
+
+  function getInscriptionPlacementHint(categoria, natureza) {
+    if (categoria === "corte" || natureza === "Naḥs") {
+      return "Nas costas / verso da figura (tradição do Picatrix para corte, blindagem e afastamento).";
+    }
+    if (categoria === "autoridade") {
+      return "Na cabeça / topo da figura (tradição do Picatrix para honra, prestígio, estudos e aprovação).";
+    }
+    if (categoria === "amor" || categoria === "prosperidade") {
+      return "No peito / centro da figura (tradição do Picatrix para união, afeto, amizade e atração de bens).";
+    }
+    return "No peito / centro da figura (ou no verso, se o foco for proteção defensiva).";
+  }
+
+  function formatDefaultPedido(sadText = "") {
+    const clean = String(sadText || "").trim().replace(/\.$/, "");
+    if (!clean) return "alcançar o propósito justo desta obra";
+    return clean.charAt(0).toLowerCase() + clean.slice(1);
+  }
+
+  function buildDynamicPrayerPlainText(mansaoNum, mansaoNome, anjo, pedidoTexto) {
+    const pedidoFinal = (pedidoTexto || "").trim() || "alcançar o propósito justo desta obra";
+    return [
+      "Ó Deus Altíssimo, Criador dos céus, das estrelas e dos tempos, que dispuseste o curso da Lua pelas suas vinte e oito mansões com sabedoria e medida: peço-Te que abençoes e vivifiques esta obra feita no tempo propício.",
+      "",
+      `E tu, ó nobre espírito e anjo ${anjo || "da Mansão"}, regente da ${mansaoNum}ª Mansão (${mansaoNome}), eu te saúdo e invoco com respeito nesta hora em que a Lua percorre a tua morada. Por meio desta imagem e deste aroma, digna-te a infundir neste talismã a virtude celeste da tua Mansão, para que ele me auxilie em ${pedidoFinal}.`,
+      "",
+      "Que isso se realize com paz, justiça, clareza e sem dano a ninguém. Assim seja."
+    ].join("\n");
+  }
+
+  function escapeHtml(str = "") {
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  async function copyTextWithFeedback(text, btnEl) {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+      }
+      if (btnEl) {
+        const orig = btnEl.textContent;
+        btnEl.textContent = "✓ Prece copiada!";
+        setTimeout(() => { btnEl.textContent = orig; }, 1800);
+      }
+    } catch (_) {
+      alert("Não foi possível copiar automaticamente. Selecione o texto da prece e copie com Ctrl+C.");
+    }
   }
 
   function exportMansionICS(ev) {
@@ -144,11 +208,13 @@ window.EleicoesTalismasExtraUI = (() => {
     const faseEl = document.getElementById("tm-mansao-fase");
     const angEl = document.getElementById("tm-mansao-angulo");
     const ordEl = document.getElementById("tm-mansao-ordem");
+    const aptasEl = document.getElementById("tm-mansao-somente-aptas");
     if (numEl) local.mansaoBuscaNum = Number(numEl.value) || 6;
     if (diasEl) local.mansaoBuscaDias = Number(diasEl.value) || 28;
     if (faseEl) local.mansaoBuscaFase = faseEl.value;
     if (angEl) local.mansaoBuscaAngulo = angEl.value;
     if (ordEl) local.mansaoBuscaOrdem = ordEl.value;
+    if (aptasEl) local.mansaoBuscaSomenteAptas = Boolean(aptasEl.checked);
   }
 
   function syncMansaoValInputsFromDOM() {
@@ -399,7 +465,8 @@ window.EleicoesTalismasExtraUI = (() => {
           dias: local.mansaoBuscaDias,
           faseLua: local.mansaoBuscaFase,
           angulo: local.mansaoBuscaAngulo,
-          ordenarPor: local.mansaoBuscaOrdem
+          ordenarPor: local.mansaoBuscaOrdem,
+          somenteAptas: local.mansaoBuscaSomenteAptas
         })
       });
       local.mansaoResultados = res.ok ? await res.json() : [];
@@ -457,34 +524,101 @@ window.EleicoesTalismasExtraUI = (() => {
       return `<span class="pill">Mista</span>`;
     };
 
+    const pedidoAtivo = local.mansaoPrecePedido.trim() || formatDefaultPedido(mansaoSel?.sad);
+    const valMansaoObj = valRes ? mansoes.find((m) => Number(m.numero) === Number(valRes.mansaoNum)) : null;
+
     host.innerHTML = `
       <div id="tal-mansoes-root" style="display:contents;">
-        <!-- 1. GUIA DIDÁTICO COMPLETO DAS 28 MANSÕES LUNARES -->
+        <!-- 1. GUIA DIDÁTICO COMPLETO, HIERARQUIA DE CRITÉRIOS & PRÁTICA ACESSÍVEL -->
         <section class="card col-12">
           <div class="card-header">
             <div>
-              <span class="kicker">MANĀZIL AL-QAMAR · GHĀYAT AL-ḤAKĪM (PICATRIX, LIVROS I &amp; IV)</span>
-              <h2 class="serif-title">Doutrina e Uso Prático dos Talismãs das 28 Mansões Lunares</h2>
+              <span class="kicker">MANĀZIL AL-QAMAR · PICATRIX (LIVROS I &amp; IV) · AL-BĪRŪNĪ · AGRIPPA · WARNOCK</span>
+              <h2 class="serif-title">Doutrina, Critérios e Prática Acessível dos Talismãs das 28 Mansões Lunares</h2>
             </div>
           </div>
+
           <div class="guide-note module-intro-box">
             <strong>Por que as 28 Mansões Lunares são tão utilizadas na tradição árabe?</strong>
-            Enquanto talismãs planetários e estelares exigem condições raras (planeta em domicílio/exaltação no ASC/MC), a Lua percorre todas as <strong>28 Mansões (12°51'26" cada)</strong> uma vez por mês (≈ 27,3 dias). Isso oferece oportunidades frequentes e extremamente especializadas para objetivos cotidianos concretos — amor, proteção do lar, comércio, estudos, viagens e cura.
+            Enquanto talismãs planetários e estelares exigem configurações raras, a Lua percorre todas as <strong>28 Mansões (12°51'26" cada, iniciando em 0° Áries tropical)</strong> uma vez por mês (≈ 27,3 dias). O momento eletivo e a consagração importam mais do que o custo do material: uma eleição limpa em papel ou prece supera um metal caro feito em horário afligido.
           </div>
-          <div class="qe-grid-3">
+
+          <div class="qe-grid-3" style="margin-bottom:12px;">
             <div class="qe-card" style="background:var(--bg-elevated);">
               <h4>1. Critérios de Eleição da Mansão</h4>
-              <p>A Lua deve estar <strong>dentro da faixa tropical da Mansão</strong>, livre de combustão (&gt; 12° do Sol), livre de curso vazio e sem conjunção, quadratura ou oposição de Marte ou Saturno. Posições angulares (Casa 1 ou 10) ou sucedentes (11, 5) dão força máxima ao talismã.</p>
+              <p>A Lua deve estar <strong>dentro da Mansão</strong> (com &gt; 1° de margem), em curso, livre de combustão (&gt; 12° do Sol), sem aflição de Marte/Saturno/Nodo Sul, com boa velocidade (<em>Cursus Lunae</em>) e ângulos principais (ASC/MC) limpos.</p>
             </div>
             <div class="qe-card" style="background:var(--bg-elevated);">
               <h4>2. Fase Lunar &amp; Intenção</h4>
-              <p>Para <strong>atrair, unir, prosperar ou proteger</strong> (mansões <em>Saʿd</em> como #6 al-Hanʿa, #17 al-Iklīl ou #24 Saʿd al-Suʿūd), prefira <strong>Lua Crescente</strong>. Para <strong>cortar, afastar ou curar</strong> (como #4, #22 ou #23), a <strong>Lua Minguante</strong> potencializa a limpeza.</p>
+              <p>Para <strong>atrair, unir, prosperar ou proteger</strong> (mansões <em>Saʿd</em> como #6 al-Hanʿa, #17 al-Iklīl ou #24 Saʿd al-Suʿūd), prefira <strong>Lua Crescente</strong>. Para <strong>cortar, afastar ou curar</strong> (#4, #22, #23), a <strong>Lua Minguante</strong> potencializa a limpeza.</p>
             </div>
             <div class="qe-card" style="background:var(--bg-elevated);">
-              <h4>3. Preparo &amp; Consagração (Picatrix)</h4>
-              <p>Prepare previamente o suporte (prata, cobre, cera branca ou pergaminho limpo), a figura tradicional indicada para a Mansão e o incenso (sufumigação). No horário eleito, grave ou trace o selo e o nome do anjo da Mansão, passe pela fumaça do incenso e declare o propósito com clareza.</p>
+              <h4>3. Preparo &amp; Consagração</h4>
+              <p>Deixe suporte, rascunho da figura e incenso prontos antes da janela. No horário eleito, acenda o incenso, finalize os traços, inscreva o nome do anjo e o pedido, passe o objeto pela fumaça e recite a prece com clareza.</p>
             </div>
           </div>
+
+          <!-- HIERARQUIA DE CRITÉRIOS: O QUE INVALIDA VS. O QUE PERMITE PROSSEGUIR -->
+          <details class="interp-item" style="margin-bottom:10px;">
+            <summary style="cursor:pointer; font-weight:700; font-size:0.86rem; color:var(--accent-strong); list-style:none; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+              <span>⚖ Hierarquia de Critérios: o que invalida o talismã vs. quando pode prosseguir</span>
+              <span class="pill">Abrir tabela ▾</span>
+            </summary>
+            <p class="muted" style="font-size:0.81rem; margin:8px 0 10px;">Nenhum céu é 100% perfeito. Separe os <strong>impedimentos fatais</strong> (adiar) das <strong>ressalvas moderadas</strong> (aceitáveis em papel ou prece).</p>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th style="width:18%;">Nível</th>
+                    <th style="width:52%;">Critérios Clássicos (Picatrix · Thābit · Bonatti)</th>
+                    <th style="width:30%;">Conduta Prática</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><span class="pill pill-warn">🔴 Fatal (Invalida)</span></td>
+                    <td style="font-size:0.8rem;">Lua fora da Mansão ou no último 1° (&lt; ~1h45 para sair) · Lua Fora de Curso (VoC) · Lua Combusta (&lt; 12° do Sol, exceto Cazimi) · Lua em conjunção/quadratura/oposição (≤ 5°) a Marte ou Saturno · Lua conjunta ao Nodo Sul (≤ 5°) · Marte, Saturno ou Nodo Sul no ASC/MC · Via Combusta (salvo Spica ou Mansões #16/#17).</td>
+                    <td style="font-size:0.8rem;"><strong>Não confeccionar.</strong> Aguarde a próxima passagem lunar (novo ciclo a cada ~27,3 dias).</td>
+                  </tr>
+                  <tr>
+                    <td><span class="pill">🟡 Ressalva Moderada</span></td>
+                    <td style="font-size:0.8rem;">Fase lunar oposta à ideal · Lua em casa sucedente/cadente em vez de ASC/MC · Lua lenta (&lt; 12°/dia, tende a atrasar o efeito) · Lua em Queda/Exílio quando inerente à Mansão (#17–#19 e #21–#23) · Regente do ASC enfraquecido · Hora planetária neutra.</td>
+                    <td style="font-size:0.8rem;"><strong>Pode prosseguir</strong> com consciência em <strong>talismãs de papel, cera ou prece</strong>. Para metal/joia permanente, aguarde janela mais limpa.</td>
+                  </tr>
+                  <tr>
+                    <td><span class="pill pill-ok">🟢 Fatores de Força</span></td>
+                    <td style="font-size:0.8rem;">Lua angular no ASC ou MC · Lua rápida (≥ 13,5°/dia) e fase alinhada · Próximo aspecto aplicativo harmônico a Vênus/Júpiter · Regente do ASC forte e direto · Hora de Lua, Vênus ou Júpiter · Boa ponte com o Mapa Natal.</td>
+                    <td style="font-size:0.8rem;"><strong>Janela excelente (≥ 75%).</strong> Efeito mais duradouro e perceptível; ideal inclusive para suportes permanentes.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </details>
+
+          <!-- GUIA DE ACESSIBILIDADE: OBJETOS, PASSO A PASSO E MANUTENÇÃO -->
+          <details class="interp-item" style="margin-bottom:0;">
+            <summary style="cursor:pointer; font-weight:700; font-size:0.86rem; color:var(--accent-strong); list-style:none; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+              <span>🕯 Guia Prático Acessível: Objetos Possíveis, Passo a Passo &amp; Manutenção Mensal</span>
+              <span class="pill">Abrir guia ▾</span>
+            </summary>
+            <div class="qe-grid-2" style="margin-top:10px;">
+              <div class="qe-card" style="background:var(--bg-card);">
+                <h4>5 Níveis de Suporte (do mais acessível ao permanente)</h4>
+                <p style="font-size:0.8rem; margin-top:4px; color:var(--text-primary);">• <strong>Nível 1 — Prece / Petição Pura:</strong> Sem objeto; apenas incenso e oração em voz alta no horário eleito. Válido e imediato (duração ~1 ciclo lunar).</p>
+                <p style="font-size:0.8rem; margin-top:4px; color:var(--text-primary);">• <strong>Nível 2 — Papel de algodão ou cartão firme:</strong> Desenhe à mão ou imprima a figura, finalize o nome do anjo e o pedido na hora eleita e guarde na carteira, mesa ou altar.</p>
+                <p style="font-size:0.8rem; margin-top:4px; color:var(--text-primary);">• <strong>Nível 3 — Cera branca ou vela consagrada:</strong> Muito citado no Picatrix (ex.: #6 al-Hanʿa); risque o símbolo/anjo com palito ou estilete e envolva em tecido branco.</p>
+                <p style="font-size:0.8rem; margin-top:4px; color:var(--text-primary);">• <strong>Nível 4 — Madeira natural, argila ou pedra lisa:</strong> Desenho ou pintura com caneta permanente/tinta no horário eleito.</p>
+                <p style="font-size:0.8rem; margin-top:4px; color:var(--text-primary);">• <strong>Nível 5 — Metal ou Joia (prata, cobre, latão):</strong> Medalha lisa (<em>blank</em>) gravada com caneta gravadora ou ponteiro metálico para uso de longo prazo.</p>
+              </div>
+              <div class="qe-card" style="background:var(--bg-card);">
+                <h4>Roteiro de Execução, Posição na Figura &amp; Renovação</h4>
+                <p style="font-size:0.8rem; margin-top:4px; color:var(--text-primary);"><strong>Antes da hora:</strong> Higienize mãos/rosto, deixe a mesa limpa, separe o suporte e o incenso (<strong>olíbano puro</strong> ou <strong>sândalo</strong> funcionam como coringas para mansões benéficas) e deixe o rascunho pronto se o desenho for complexo.</p>
+                <p style="font-size:0.8rem; margin-top:4px; color:var(--text-primary);"><strong>Onde inscrever o pedido (Picatrix):</strong> no <strong>peito/centro</strong> para amor, amizade e prosperidade; na <strong>cabeça/topo</strong> para honra, estudos e autoridade; nas <strong>costas/verso</strong> para corte ou defesa.</p>
+                <p style="font-size:0.8rem; margin-top:4px; color:var(--text-primary);"><strong>Durante a janela:</strong> Acenda o incenso, conclua o desenho + nome do anjo + pedido, passe o objeto pela fumaça (sem queimar) e recite a prece dinâmica abaixo em voz audível.</p>
+                <p style="font-size:0.8rem; margin-top:4px; color:var(--text-primary);"><strong>Manutenção mensal:</strong> Nos meses seguintes, quando a Lua retornar à mesma Mansão, passe o talismã pela fumaça por 2 minutos para renovar o vínculo. Ao encerrar um talismã de papel, agradeça e descarte respeitosamente (queimando ou enterrando).</p>
+              </div>
+            </div>
+          </details>
         </section>
 
         <!-- 2. MANSÃO NO CÉU AGORA -->
@@ -504,7 +638,7 @@ window.EleicoesTalismasExtraUI = (() => {
             ${getMansionImgHTML(agora.mansao.numero, agora.mansao.nome)}
             <div style="flex:1; min-width:0;">
               <p style="font-size:0.86rem; color:var(--text-primary);">
-                <strong>Lua:</strong> ${agora.avaliacao.posicaoLua} (${agora.avaliacao.faseLua}) ·
+                <strong>Lua:</strong> ${agora.avaliacao.posicaoLua} (${agora.avaliacao.faseLua}${agora.avaliacao.velLua ? ` · ${agora.avaliacao.velLua}°/dia` : ""}) ·
                 <strong>Faixa:</strong> ${agora.mansao.faixaTropical} ·
                 <strong>Anjo:</strong> ${agora.mansao.anjo} ·
                 <strong>Hora:</strong> ${agora.avaliacao.horaRegente}
@@ -531,7 +665,7 @@ window.EleicoesTalismasExtraUI = (() => {
 
           <div class="guide-note module-intro-box">
             <strong>Já tem uma data e hora em mente?</strong>
-            Informe o horário desejado abaixo para verificar automaticamente em qual das 28 Mansões a Lua se encontra e se o instante está qualificado para talismã (ou selecione uma Mansão específica para conferir se o horário bate com ela).
+            Informe o horário desejado abaixo para verificar automaticamente em qual das 28 Mansões a Lua se encontra e se o instante está qualificado segundo os critérios clássicos (velocidade lunar, Via Combusta, dignidade, Regente do ASC, limpeza dos ângulos, margem de borda e Nodo Sul).
           </div>
 
           <div class="form-grid form-grid-3" style="margin-bottom:14px; align-items:end;">
@@ -561,7 +695,7 @@ window.EleicoesTalismasExtraUI = (() => {
                   <div>
                     <strong style="font-size:0.98rem;">${valRes.dataLocal} · Mansão ${valRes.mansao} (${valRes.traducao})</strong>
                     <div class="muted" style="font-size:0.8rem; margin-top:2px;">
-                      Lua ${valRes.posicaoLua} (${valRes.faseLua}) · ASC ${valRes.ascFormatado} · MC ${valRes.mcFormatado} · Hora ${valRes.horaRegente}
+                      Lua ${valRes.posicaoLua} (${valRes.faseLua}${valRes.velLua ? ` · ${valRes.velLua}°/dia` : ""}) · ASC ${valRes.ascFormatado} · MC ${valRes.mcFormatado} · Hora ${valRes.horaRegente}
                     </div>
                   </div>
                 </div>
@@ -590,17 +724,30 @@ window.EleicoesTalismasExtraUI = (() => {
                 <div style="font-size:0.82rem; line-height:1.52;">
                   <p style="margin:0; color:var(--text-primary);"><strong>Anjo:</strong> ${valRes.anjo} · <strong>Faixa:</strong> ${valRes.faixaTropical} · <strong>Incenso:</strong> ${valRes.incenso} · <strong>Material:</strong> ${valRes.material}</p>
                   <p style="margin-top:4px; color:var(--text-primary);"><strong>Imagem (Picatrix):</strong> ${valRes.imagemPicatrix}</p>
+                  <p style="margin-top:4px; color:var(--text-primary);"><strong>Onde inscrever o pedido:</strong> ${getInscriptionPlacementHint(valMansaoObj?.categoria, valRes.natureza)}</p>
                   <p style="margin-top:4px;"><strong style="color:var(--success);">Favorece (Saʿd):</strong> ${valRes.proposito} · <strong style="color:var(--danger);">Evitar (Naḥs):</strong> ${valRes.nahs}</p>
                 </div>
               </div>
+
+              <details style="margin-top:10px; padding-top:8px; border-top:1px dashed var(--border);">
+                <summary style="cursor:pointer; font-size:0.82rem; font-weight:700; color:var(--accent-strong);">🙏 Abrir Prece Dinâmica para ${valRes.mansao} (Anjo ${valRes.anjo}) ▾</summary>
+                <div style="margin-top:8px; padding:12px 14px; background:var(--bg-card); border-radius:10px; border-left:3px solid var(--accent); font-size:0.83rem; line-height:1.62; color:var(--text-primary);">
+                  <p style="margin:0;"><em>"Ó Deus Altíssimo, Criador dos céus, das estrelas e dos tempos, que dispuseste o curso da Lua pelas suas vinte e oito mansões com sabedoria e medida: peço-Te que abençoes e vivifiques esta obra feita no tempo propício."</em></p>
+                  <p style="margin:8px 0 0;"><em>"E tu, ó nobre espírito e anjo <strong>${escapeHtml(valRes.anjo)}</strong>, regente da <strong>${valRes.mansaoNum}ª Mansão (${escapeHtml(valMansaoObj?.nome || valRes.mansao)})</strong>, eu te saúdo e invoco com respeito nesta hora em que a Lua percorre a tua morada. Por meio desta imagem e deste aroma, digna-te a infundir neste talismã a virtude celeste da tua Mansão, para que ele me auxilie em <strong>${escapeHtml(local.mansaoPrecePedido.trim() || formatDefaultPedido(valRes.proposito))}</strong>."</em></p>
+                  <p style="margin:8px 0 0;"><em>"Que isso se realize com paz, justiça, clareza e sem dano a ninguém. Assim seja."</em></p>
+                  <div style="margin-top:10px;">
+                    <button type="button" class="btn btn-sm btn-ghost" id="btn-tm-copy-prece-val">📋 Copiar Prece</button>
+                  </div>
+                </div>
+              </details>
             </div>` : ""}
         </section>
 
-        <!-- 4. BUSCADOR COMPLETO DE JANELAS POR MANSÃO -->
+        <!-- 4. BUSCADOR COMPLETO DE JANELAS POR MANSÃO + PRECE DINÂMICA -->
         <section class="card col-12" id="tm-buscador-section">
           <div class="card-header">
             <div>
-              <span class="kicker">ELEIÇÃO POR MANSÃO LUNAR · VARREDURA DE 28 A 90 DIAS</span>
+              <span class="kicker">ELEIÇÃO POR MANSÃO LUNAR · VARREDURA FINA (20 EM 20 MIN) DE 28 A 90 DIAS</span>
               <h2 class="serif-title">Buscador de Janelas Talismânicas por Mansão</h2>
             </div>
           </div>
@@ -639,8 +786,14 @@ window.EleicoesTalismasExtraUI = (() => {
               <label for="tm-mansao-ordem">Ordenar por</label>
               <select id="tm-mansao-ordem">
                 <option value="proximo" ${local.mansaoBuscaOrdem === "proximo" ? "selected" : ""}>Mais próximo</option>
-                <option value="qualidade" ${local.mansaoBuscaOrdem === "qualidade" ? "selected" : ""}>Melhor pontuação</option>
+                <option value="qualidade" ${local.mansaoBuscaOrdem === "qualidade" ? "selected" : ""}>Melhor pontuação (Aptas primeiro)</option>
               </select>
+            </div>
+            <div class="field field-full">
+              <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:0.84rem; color:var(--text-primary);">
+                <input type="checkbox" id="tm-mansao-somente-aptas" ${local.mansaoBuscaSomenteAptas ? "checked" : ""} />
+                <span>Somente <strong>✓ Aptas para Talismã</strong> (rigor Picatrix — exibe apenas horários livres de impedimentos fatais e com pontuação ≥ 68%)</span>
+              </label>
             </div>
             <div class="field field-full">
               <button type="button" class="btn btn-primary" id="btn-tm-buscar">🌙 Buscar Janelas da Mansão Selecionada</button>
@@ -658,18 +811,38 @@ window.EleicoesTalismasExtraUI = (() => {
                 <div style="font-size:0.83rem; line-height:1.55;">
                   <p style="color:var(--text-primary); margin:0;"><strong>Anjo Regente:</strong> ${mansaoSel.anjo} · <strong>Incenso / Sufumigação:</strong> ${mansaoSel.incenso} · <strong>Suporte / Material:</strong> ${mansaoSel.material}</p>
                   <p style="color:var(--text-primary); margin-top:4px;"><strong>Imagem Tradicional (Picatrix):</strong> ${mansaoSel.imagemPicatrix}</p>
+                  <p style="color:var(--text-primary); margin-top:4px;"><strong>Onde inscrever o pedido:</strong> ${getInscriptionPlacementHint(mansaoSel.categoria, mansaoSel.natureza)}</p>
                   <p style="color:var(--text-primary); margin-top:4px;"><strong>Uso Prático:</strong> ${mansaoSel.usoPratico}</p>
                   <p style="margin-top:4px;"><strong style="color:var(--success);">Favorece (Saʿd):</strong> ${mansaoSel.sad} · <strong style="color:var(--danger);">Evitar (Naḥs):</strong> ${mansaoSel.nahs}</p>
                 </div>
               </div>
+
+              <!-- PRECE DINÂMICA AUTOMÁTICA PARA A MANSÃO SELECIONADA -->
+              <div style="margin-top:12px; padding:12px 14px; background:var(--bg-card); border:1px solid var(--border); border-left:3.5px solid var(--accent); border-radius:10px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+                  <strong style="color:var(--accent-strong); font-size:0.88rem;">🙏 Prece Tradicional Dinâmica — ${mansaoSel.numero}ª Mansão (${mansaoSel.nome}) · Anjo ${mansaoSel.anjo}</strong>
+                  <button type="button" class="btn btn-sm btn-ghost" id="btn-tm-copy-prece">📋 Copiar Prece</button>
+                </div>
+
+                <div class="field" style="margin-bottom:10px;">
+                  <label for="tm-prece-pedido">Personalizar o pedido concreto na prece (opcional — atualiza em tempo real):</label>
+                  <input type="text" id="tm-prece-pedido" value="${escapeHtml(local.mansaoPrecePedido)}" placeholder="Ex.: ${escapeHtml(formatDefaultPedido(mansaoSel.sad))}" />
+                </div>
+
+                <div style="font-size:0.83rem; line-height:1.64; color:var(--text-primary); font-style:italic;">
+                  <p style="margin:0;">"Ó Deus Altíssimo, Criador dos céus, das estrelas e dos tempos, que dispuseste o curso da Lua pelas suas vinte e oito mansões com sabedoria e medida: peço-Te que abençoes e vivifiques esta obra feita no tempo propício."</p>
+                  <p style="margin:8px 0 0;">"E tu, ó nobre espírito e anjo <strong style="font-style:normal; color:var(--accent-strong);">${escapeHtml(mansaoSel.anjo)}</strong>, regente da <strong style="font-style:normal; color:var(--accent-strong);">${mansaoSel.numero}ª Mansão (${escapeHtml(mansaoSel.nome)})</strong>, eu te saúdo e invoco com respeito nesta hora em que a Lua percorre a tua morada. Por meio desta imagem e deste aroma, digna-te a infundir neste talismã a virtude celeste da tua Mansão, para que ele me auxilie em <strong id="tm-prece-pedido-span" style="font-style:normal; color:var(--accent-strong);">${escapeHtml(pedidoAtivo)}</strong>."</p>
+                  <p style="margin:8px 0 0;">"Que isso se realize com paz, justiça, clareza e sem dano a ninguém. Assim seja."</p>
+                </div>
+              </div>
             </div>` : ""}
 
-          ${local.loadingMansaoBusca ? `<p class="muted">Calculando trânsitos lunares, dignidades, horas planetárias e ponte natal...</p>` : ""}
+          ${local.loadingMansaoBusca ? `<p class="muted">Varrendo cada passagem lunar de 20 em 20 minutos para encontrar os picos exatos de ASC/MC e Hora Planetária...</p>` : ""}
 
           ${Array.isArray(local.mansaoResultados) ? `
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:6px;">
               <span class="pill pill-ok">${local.mansaoResultados.length} ${local.mansaoResultados.length === 1 ? "janela qualificada encontrada" : "janelas qualificadas encontradas"}</span>
-              <span class="muted" style="font-size:0.78rem;">Cada cartão inclui critérios de pontuação, ponte com o Mapa Natal e exportação para Agenda (.ics)</span>
+              <span class="muted" style="font-size:0.78rem;">Cada cartão inclui os 6 critérios clássicos, ponte com o Mapa Natal e exportação para Agenda (.ics)</span>
             </div>
             ${local.mansaoResultados.length ? `
               <div class="election-results-grid">
@@ -684,7 +857,7 @@ window.EleicoesTalismasExtraUI = (() => {
                             <span class="pill ${ev.aptoTalisma ? "pill-ok" : ""}">${ev.statusLabel}</span>
                           </div>
                           <div class="muted" style="font-size:0.8rem; margin-top:3px;">
-                            Lua ${ev.posicaoLua} (${ev.faseLua}) · ASC ${ev.ascFormatado} · Hora ${ev.horaRegente}
+                            Lua ${ev.posicaoLua} (${ev.faseLua}${ev.velLua ? ` · ${ev.velLua}°/dia` : ""}) · ASC ${ev.ascFormatado} · Hora ${ev.horaRegente}
                           </div>
                         </div>
                       </div>
@@ -699,7 +872,7 @@ window.EleicoesTalismasExtraUI = (() => {
                       <button type="button" class="btn btn-sm btn-ghost" data-tm-ics-idx="${idx}">📥 Agenda (.ics)</button>
                     </div>
                   </div>`).join("")}
-              </div>` : `<div class="guide-note" style="margin:0;">Nenhuma janela atendeu a todos os filtros neste intervalo. Tente ampliar o período para 60 ou 90 dias ou deixar a Fase/Ângulo em "Qualquer".</div>`}
+              </div>` : `<div class="guide-note" style="margin:0;">Nenhuma janela atendeu a todos os filtros neste intervalo. Tente ampliar o período para 60 ou 90 dias, relaxar a Fase/Ângulo${local.mansaoBuscaSomenteAptas ? ` ou desmarcar "Somente ✓ Aptas para Talismã" para ver também opções para Eleição/Prece` : ""}.</div>`}
           ` : `<p class="muted" style="font-size:0.84rem;">Selecione uma Mansão acima (ou clique em qualquer uma no catálogo abaixo) e aperte em <strong>Buscar Janelas da Mansão Selecionada</strong>.</p>`}
         </section>
 
@@ -778,6 +951,7 @@ window.EleicoesTalismasExtraUI = (() => {
       else if (e.target.id === "tm-mansao-fase") local.mansaoBuscaFase = e.target.value;
       else if (e.target.id === "tm-mansao-angulo") local.mansaoBuscaAngulo = e.target.value;
       else if (e.target.id === "tm-mansao-ordem") local.mansaoBuscaOrdem = e.target.value;
+      else if (e.target.id === "tm-mansao-somente-aptas") local.mansaoBuscaSomenteAptas = Boolean(e.target.checked);
       else if (e.target.id === "tm-val-datahora") local.mansaoValDataHora = e.target.value;
       else if (e.target.id === "tm-val-num") local.mansaoValNum = e.target.value;
     });
@@ -786,6 +960,15 @@ window.EleicoesTalismasExtraUI = (() => {
       if (e.target.id === "elx-datahora") local.elxDataHora = e.target.value;
       else if (e.target.id === "talx-datahora") local.talDataHora = e.target.value;
       else if (e.target.id === "tm-val-datahora") local.mansaoValDataHora = e.target.value;
+      else if (e.target.id === "tm-prece-pedido") {
+        local.mansaoPrecePedido = e.target.value;
+        const mansoes = local.mansoesCatalogo?.mansoes || [];
+        const mansaoSel = mansoes.find((m) => Number(m.numero) === Number(local.mansaoBuscaNum)) || mansoes[5];
+        const span = document.getElementById("tm-prece-pedido-span");
+        if (span) {
+          span.textContent = local.mansaoPrecePedido.trim() || formatDefaultPedido(mansaoSel?.sad);
+        }
+      }
     });
 
     document.addEventListener("click", async (e) => {
@@ -817,6 +1000,27 @@ window.EleicoesTalismasExtraUI = (() => {
 
       if (e.target.id === "btn-tm-val-ics" && local.mansaoValRes) {
         exportMansionICS(local.mansaoValRes);
+        return;
+      }
+
+      if (e.target.id === "btn-tm-copy-prece") {
+        const mansoes = local.mansoesCatalogo?.mansoes || [];
+        const mansaoSel = mansoes.find((m) => Number(m.numero) === Number(local.mansaoBuscaNum)) || mansoes[5];
+        if (mansaoSel) {
+          const pedido = local.mansaoPrecePedido.trim() || formatDefaultPedido(mansaoSel.sad);
+          const texto = buildDynamicPrayerPlainText(mansaoSel.numero, mansaoSel.nome, mansaoSel.anjo, pedido);
+          copyTextWithFeedback(texto, e.target);
+        }
+        return;
+      }
+
+      if (e.target.id === "btn-tm-copy-prece-val" && local.mansaoValRes) {
+        const v = local.mansaoValRes;
+        const mansoes = local.mansoesCatalogo?.mansoes || [];
+        const mObj = mansoes.find((m) => Number(m.numero) === Number(v.mansaoNum));
+        const pedido = local.mansaoPrecePedido.trim() || formatDefaultPedido(v.proposito);
+        const texto = buildDynamicPrayerPlainText(v.mansaoNum, mObj?.nome || v.mansao, v.anjo, pedido);
+        copyTextWithFeedback(texto, e.target);
         return;
       }
 

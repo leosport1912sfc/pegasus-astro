@@ -42,6 +42,15 @@ function getSignName(lon) {
     return SIGNS[Math.floor(norm360(lon) / 30)].nome;
 }
 
+function parseFormattedLon(str) {
+    if (!str) return null;
+    const m = String(str).match(/([A-Za-zÀ-ÿ]+)\s+(\d{1,2})°(\d{2})'/);
+    if (!m) return null;
+    const idx = SIGNS.findIndex((s) => s.nome.toLowerCase() === m[1].toLowerCase());
+    if (idx === -1) return null;
+    return norm360(idx * 30 + Number(m[2]) + Number(m[3]) / 60);
+}
+
 function fmtIsoToBR(isoStr) {
     if (!isoStr || !/^\d{4}-\d{2}-\d{2}/.test(isoStr)) return isoStr || "—";
     const [y, m, d] = isoStr.slice(0, 10).split("-");
@@ -69,7 +78,8 @@ function calcMultipleProfections(calculo, idade) {
 
     const fortuna = (calculo.partes || []).find((p) => String(p.nome || "").toLowerCase().includes("fortuna")) || calculo.partes?.[0];
     const espirito = (calculo.partes || []).find((p) => String(p.nome || "").toLowerCase().includes("espírito") || String(p.nome || "").toLowerCase().includes("espirito")) || calculo.partes?.[1];
-    const casamento = (calculo.partes || []).find((p) => String(p.nome || "").toLowerCase().includes("casamento"))
+    const casamento = (calculo.partes || []).find((p) => String(p.nome || "").toLowerCase().includes("hermes"))
+        || (calculo.partes || []).find((p) => String(p.nome || "").toLowerCase().includes("casamento"))
         || { lon: norm360(ascLon + dscLon - calculo.planetas.Vênus.lon) };
 
     const profectar = (lonBase, titulo, tema, focoUso) => {
@@ -114,7 +124,7 @@ function calcMultipleProfections(calculo, idade) {
     };
 }
 
-/* 2. Motor de Duplo e Triplo Testemunho + Alerta de Seita RS vs Natal */
+/* 2. Motor de Duplo e Triplo Testemunho + Alerta de Seita RS vs Natal + Sobreposições RS */
 function calcConvergenceAndSR(calculo, profMult) {
     const counts = {};
     const addVote = (planeta, fonte) => {
@@ -137,7 +147,6 @@ function calcConvergenceAndSR(calculo, profMult) {
     addVote(profMult.casamento.regente, "Profecção do Casamento");
 
     const rs = calculo.revolucaoSolar || null;
-    const ascSignIdx = calculo.angulos.asc.signIndex;
     const sobreposicoesRS = [];
     let alertaSeitaRS = null;
 
@@ -183,12 +192,13 @@ function calcConvergenceAndSR(calculo, profMult) {
         ];
 
         for (const pr of planetasRS) {
-            if (pr.lon === undefined) continue;
+            const prLon = pr.lon !== undefined ? norm360(pr.lon) : parseFormattedLon(pr.formatado);
+            if (prLon === null) continue;
             if ([1, 10, 7, 4].includes(Number(pr.casaSR))) {
                 addVote(pr.nome, `Angular na RS (Casa ${pr.casaSR})`);
             }
             for (const pn of pontosNataisChave) {
-                const diff = angularDiff(pr.lon, pn.lon);
+                const diff = angularDiff(prLon, pn.lon);
                 if (diff <= 3.0) {
                     sobreposicoesRS.push({
                         destaque: true,
@@ -366,7 +376,7 @@ function calcZodiacalReleasingForLot(lotSignIdx, fortuneSignIdx, ascSignIdx, bir
         while (cur < endMs - 60000 && steps < 28) {
             let lb = false;
             if (steps === 12) {
-                idx = (parentSignIdx + 6) % 12; // Loosing of the Bond (salto para o oposto)
+                idx = (parentSignIdx + 6) % 12;
                 lb = true;
             }
             const sNome = SIGNS[idx].nome;
@@ -498,7 +508,6 @@ function buildPrevisoesExtra(calculo, mapa, refDate = new Date()) {
 
     const mesesDinamicos = enrichDynamic12Months(calculo.proximos12Meses, calculo, refDate);
 
-    // Síntese Narrativa Sequencial para o Leitor
     const fAtivo = calculo.firdaria?.ativo?.planeta || "—";
     const fSub = calculo.firdaria?.subAtivo?.subRegente || "";
     const topSelo = conv.selosTestemunho[0];

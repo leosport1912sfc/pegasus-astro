@@ -133,7 +133,7 @@ const DAEMON_CORRESPONDENCES = {
     Saturno: { metal: "Chumbo", pedra: "Ônix ou obsidiana", cor: "Preto e índigo escuro", incenso: "Mirra e benjoim", quadrado: "3×3 (constante 15)" }
 };
 
-/* Mediedades clássicas (Al-Bīrūnī / Abū Maʿshar) e velocidade média para Aplic./Separ. */
+/* Mediedades clássicas (Al-Bīrūnī / Abū Maʿshar) e velocidade média como fallback */
 const MOIETIES = { Sol: 7.5, Lua: 6, Saturno: 4.5, Júpiter: 4.5, Marte: 4, Vênus: 3.5, Mercúrio: 3.5 };
 const MEAN_SPEED = { Lua: 13.17, Mercúrio: 1.38, Vênus: 1.2, Sol: 0.985, Marte: 0.52, Júpiter: 0.083, Saturno: 0.033 };
 
@@ -191,6 +191,13 @@ function computeQualityAndElementDistribution(calculo) {
     };
 }
 
+function getEffectiveSpeed(planet) {
+    if (typeof planet?.speed === "number" && Number.isFinite(planet.speed)) {
+        return planet.speed;
+    }
+    return (MEAN_SPEED[planet?.nome] || 0.5) * (planet?.retrograde ? -1 : 1);
+}
+
 function isAspectApplying(lon1, speed1, lon2, speed2, aspectAngle) {
     const diffNow = (() => {
         let d = Math.abs(norm360(lon1) - norm360(lon2));
@@ -210,7 +217,7 @@ function buildAspectsAndReceptions(calculo) {
     const planets = Object.values(calculo.planetas);
     const lista = [];
 
-    // 1. Planeta ↔ Planeta
+    // 1. Planeta ↔ Planeta (usa velocidade real p.speed para Aplic./Separ.)
     for (let i = 0; i < planets.length; i++) {
         for (let j = i + 1; j < planets.length; j++) {
             const p1 = planets[i];
@@ -222,8 +229,8 @@ function buildAspectsAndReceptions(calculo) {
             for (const asp of ASPECT_INFO) {
                 const orb = Math.abs(diff - asp.angle);
                 if (orb <= maxOrb) {
-                    const s1 = (MEAN_SPEED[p1.nome] || 0.5) * (p1.retrograde ? -1 : 1);
-                    const s2 = (MEAN_SPEED[p2.nome] || 0.5) * (p2.retrograde ? -1 : 1);
+                    const s1 = getEffectiveSpeed(p1);
+                    const s2 = getEffectiveSpeed(p2);
                     const applying = isAspectApplying(p1.lon, s1, p2.lon, s2, asp.angle);
                     const partil = orb <= 1.0;
 
@@ -277,7 +284,7 @@ function buildAspectsAndReceptions(calculo) {
                 const maxOrb = asp.angle === 0 ? Math.max(mediedadePlaneta, 5.0) : mediedadePlaneta;
                 const orb = Math.abs(diff - asp.angle);
                 if (orb <= maxOrb) {
-                    const s1 = (MEAN_SPEED[p.nome] || 0.5) * (p.retrograde ? -1 : 1);
+                    const s1 = getEffectiveSpeed(p);
                     const applying = isAspectApplying(p.lon, s1, ang.lon, 0, asp.angle);
                     const partil = orb <= 1.0;
 
@@ -339,7 +346,7 @@ function enrichFixedStarHits(hits) {
     });
 }
 
-function enrichChartWithTexts(calculo, mapa, refDate = new Date()) {
+function enrichChartWithTexts(calculo, mapa, refDate = new Date(), options = {}) {
     const isFem = mapa.sexo === "feminino";
     const nativoArtigo = isFem ? "uma nativa" : "um nativo";
     const ascMeta = getSignMeta(calculo.angulos.asc.signIndex);
@@ -418,7 +425,7 @@ function enrichChartWithTexts(calculo, mapa, refDate = new Date()) {
         const house = ((pt.signIndex - calculo.angulos.asc.signIndex + 12) % 12) + 1;
         const sMeta = getSignMeta(pt.signIndex);
         const disp = calculo.planetas[sMeta.regente];
-        const pInfo = PART_TEXTS[pt.nome] || { formula: "", texto: "" };
+        const pInfo = PART_TEXTS[pt.nome] || { formula: pt.formula || "", texto: "" };
 
         let textoSignoExtra = "";
         let isIncreasingDegree = false;
@@ -431,7 +438,7 @@ function enrichChartWithTexts(calculo, mapa, refDate = new Date()) {
             grausCrescentes = fortInfo.grausCrescentes;
         } else if (pt.nome === "Eros" && EROS_IN_SIGNS[pt.signo]) {
             textoSignoExtra = ` ${EROS_IN_SIGNS[pt.signo]}`;
-        } else if (pt.nome === "Casamento" && MARRIAGE_IN_SIGNS[pt.signo]) {
+        } else if (String(pt.nome || "").startsWith("Casamento") && MARRIAGE_IN_SIGNS[pt.signo]) {
             textoSignoExtra = ` ${MARRIAGE_IN_SIGNS[pt.signo]}`;
         }
 
@@ -440,10 +447,10 @@ function enrichChartWithTexts(calculo, mapa, refDate = new Date()) {
             house,
             regente: sMeta.regente,
             regenteCasa: disp?.house || 1,
-            formula: pInfo.formula,
+            formula: pt.formula || pInfo.formula,
             isIncreasingDegree,
             grausCrescentes,
-            texto: `${pInfo.texto} Cai na Casa ${house} em ${pt.signo}, sob regência de ${sMeta.regente} (Casa ${disp?.house || 1}), conectando ${HOUSE_META[house].tema.split(",")[0]} a ${HOUSE_META[disp?.house || 1].tema.split(",")[0]}.${textoSignoExtra}`
+            texto: `${pInfo.texto} Cai na Casa ${house} em ${pt.signo}, sob regência de ${sMeta.regente} (Casa ${disp?.house || 1}), conectando ${HOUSE_META[house].tema.split(",")[0]} a ${HOUSE_META[disp?.house || 1].tema.split(",")[0]}.${textoSignoExtra}`.trim()
         };
     });
 
@@ -520,7 +527,7 @@ function enrichChartWithTexts(calculo, mapa, refDate = new Date()) {
         partes: "As Partes Árabes são pontos sensíveis calculados pela distância entre dois planetas projetada a partir do Ascendente, com inversão por Seita. Elas funcionam como lentes de precisão sobre temas como prosperidade, vocação, desejo, casamento e conquistas.",
         cap6: "Os aspectos ptolemaicos revelam como os planetas cooperam ou se contrastam na natividade — tanto entre si quanto ao projetar raios sobre o Ascendente e o Meio do Céu pela mediedade clássica. Avaliamos aqui a orbe, o movimento aplicativo ou separativo, a direção (Dextro/Sinistro) e a presença de Recepção.",
         cap7: "Este capítulo integra os principais testemunhos clássicos sobre três pilares da vida prática: os relacionamentos afetivos e parcerias (Casa 7, seu regente, Vênus e os Lotes de Eros e do Casamento), a vocação e carreira (Meio do Céu, Almuten e Lote do Espírito) e as raízes familiares e patrimônio imóvel (Casa 4 e seu regente).",
-        cap8: "Na astrologia árabe e medieval, a análise da aparência física e da constituição corporal é feita por meio de um conjunto específico de testemunhos ligados à Casa 1, ao Temperamento e aos Planetas que afetam o corpo. Já para questões de Saúde, as partes do corpo que merecem mais atenção são aquelas ligadas ao Ascendente, à Lua e à Sexta Casa. Para manter o vigor, convém equilibrar e os excessos contrários ao seu temperamento e pontos vitais do mapa.",
+        cap8: "Na astrologia árabe e medieval, a análise da aparência física e da constituição corporal é feita por meio de um conjunto específico de testemunhos ligados à Casa 1, ao Temperamento e aos Planetas que afetam o corpo. Já para questões de Saúde, as partes do corpo que merecem mais atenção são aquelas ligadas ao Ascendente, à Lua e à Sexta Casa. Para manter o vigor, convém equilibrar os excessos contrários ao seu temperamento e pontos vitais do mapa.",
         cap9: "Além das camadas visíveis do mapa, a tradição árabe preservou três instrumentos sutis de refinamento: a Mansão Lunar natal (Manāzil al-Qamar), a Natureza Perfeita ou Daemon (Ghāyat al-Ḥakīm) e o diálogo entre as Duodécimas Partes e as Faces Caldeias de cada planeta."
     };
 
@@ -534,17 +541,18 @@ function enrichChartWithTexts(calculo, mapa, refDate = new Date()) {
     const textoTemperamento = `A soma das qualidades elementares aponta Quente (${calculo.temperamento.contagem.quente}), Frio (${calculo.temperamento.contagem.frio}), Úmido (${calculo.temperamento.contagem.umido}) e Seco (${calculo.temperamento.contagem.seco}), resultando no temperamento ${calculo.temperamento.principal}.`;
 
     const erosSignoTxt = EROS_IN_SIGNS[partesEnriched[3]?.signo] || "";
-    const casamSignoTxt = MARRIAGE_IN_SIGNS[partesEnriched[6]?.signo] || "";
+    const casamPart = partesEnriched.find((pt) => String(pt.nome || "").startsWith("Casamento")) || partesEnriched[6];
+    const casamSignoTxt = MARRIAGE_IN_SIGNS[casamPart?.signo] || "";
     const ven = calculo.planetas.Vênus;
 
     const capitulo7 = {
-        relacionamentos: `A Sétima Casa abre-se em ${dscMeta.nome} (${dscMeta.elemento}, ${dscMeta.qualidade}), governada por ${dscRuler.nome} na Casa ${dscRuler.house} em ${dscRuler.signo} (${dscRuler.dignidades.join(", ")}). Esse eixo descreve um perfil de parceria marcado por ${dscMeta.resumo}, vinculando a vida a dois diretamente aos assuntos de ${HOUSE_META[dscRuler.house].tema}. Somam-se a esse quadro Vênus em ${ven.signo} (Casa ${ven.house}), o Lote de Eros em ${partesEnriched[3].formatado} (Casa ${partesEnriched[3].house}) e o Lote do Casamento em ${partesEnriched[6].formatado} (Casa ${partesEnriched[6].house}). ${erosSignoTxt} ${casamSignoTxt}`,
+        relacionamentos: `A Sétima Casa abre-se em ${dscMeta.nome} (${dscMeta.elemento}, ${dscMeta.qualidade}), governada por ${dscRuler.nome} na Casa ${dscRuler.house} em ${dscRuler.signo} (${dscRuler.dignidades.join(", ")}). Esse eixo descreve um perfil de parceria marcado por ${dscMeta.resumo}, vinculando a vida a dois diretamente aos assuntos de ${HOUSE_META[dscRuler.house].tema}. Somam-se a esse quadro Vênus em ${ven.signo} (Casa ${ven.house}), o Lote de Eros em ${partesEnriched[3].formatado} (Casa ${partesEnriched[3].house}) e o Lote do Casamento em ${casamPart.formatado} (Casa ${casamPart.house}). ${erosSignoTxt} ${casamSignoTxt}`,
         relacionamentosGuia: `O que favorece boas parcerias: vínculos construídos com lealdade comprovada no tempo, clareza de valores, respeito à sua autonomia e projetos concretos em comum — pessoas maduras que saibam dialogar sem jogos emocionais. O que convém evitar (sinais de alerta): relações marcadas por superficialidade, promessas impulsivas sem constância, disputas silenciosas de controle ou idealizações que ignoram incompatibilidades práticas no cotidiano.`,
         carreira: `O Meio do Céu culmina em ${mcMeta.nome} (${calculo.angulos.mc.formatado}), governado por ${mcRuler.nome} na Casa ${mcRuler.house} em ${mcRuler.signo} (${mcRuler.dignidades.join(", ")}). Na tradição de Abū Maʿshar e Al-Bīrūnī, a vocação verdadeira nasce do cruzamento entre o Senhor do Meio do Céu, o Lote do Espírito em ${partesEnriched[1].formatado} (Casa ${partesEnriched[1].house}) e o Almuten da Natividade (${calculo.almuten.vencedor}, na Casa ${almutenPlanet.house}). Essa combinação aponta grande potencial em ofícios ligados a ${PLANET_ROLE[mcRuler.nome].oficio}, enriquecidos pelo talento natural de ${PLANET_ROLE[calculo.almuten.vencedor].oficio}. O reconhecimento tende a consolidar-se de forma mais sólida quando você une método técnico, visão de longo prazo e boas alianças ligadas à Casa ${mcRuler.house} (${HOUSE_META[mcRuler.house].tema.split(",")[0]}).`,
         raizes: `A Quarta Casa — o Fundo do Céu em ${icMeta.nome} (${calculo.angulos.ic.formatado}) — é regida por ${icRuler.nome} na Casa ${icRuler.house} em ${icRuler.signo}. Na astrologia árabe, este setor governa a linhagem paterna, as raízes familiares, a moradia, o patrimônio imóvel e o desfecho dos grandes ciclos da vida (finis rei). A dinâmica doméstica apoia-se em ${icMeta.resumo}, conectando o lar e a construção patrimonial aos temas de ${HOUSE_META[icRuler.house].tema}. Investir em bases sólidas, preservar a paz no ambiente privado e planejar aquisições imobiliárias com prudência fortalecem diretamente toda a estrutura da carta.`
     };
 
-    // 8. Capítulo 8 — Fisionomia e Porte Físico (Tabela Didática + 5 Testemunhos + Regras de Estatura)
+    // 8. Capítulo 8 — Fisionomia e Porte Físico
     const ascTermRuler = getEgyptianTermRuler(calculo.angulos.asc.lon);
     const ascDecan = getDecanByLon(calculo.angulos.asc.lon);
     const tempProf = getTemperamentProfile(calculo.temperamento.principal);
@@ -583,7 +591,6 @@ function enrichChartWithTexts(calculo, mapa, refDate = new Date()) {
     const almPhys = PLANET_PHYS[calculo.almuten.vencedor];
     const segundoAlmuten = calculo.almuten.ranking?.[1]?.planeta || "Júpiter";
 
-    // Estatura: Orientalidade/Quadrante do Regente do ASC + Fase da Lua + Ascensão do Signo
     const diffRegSol = norm360(sun.lon - ascRuler.lon);
     const regenteOriental = ascRuler.nome === "Sol" ? true : (diffRegSol > 0 && diffRegSol < 180);
     const regenteQuadranteOriental = [10, 11, 12, 4, 5, 6].includes(ascRuler.house);
@@ -608,26 +615,23 @@ function enrichChartWithTexts(calculo, mapa, refDate = new Date()) {
     const notaMarcas = maleficosNoAscOuTenso.length
         ? ` Regra de Marcas e Cicatrizes: o contato de ${maleficosNoAscOuTenso.join(" e ")} pode deixar uma marca física, pinta ou cicatriz na região corporal regida pelo signo envolvido.`
         : " Sem maléficos (Marte ou Saturno) afligindo diretamente o grau do Ascendente, o que favorece traços mais íntegros e sem marcas acentuadas.";
-    const fisionomiaTabela = [
 
+    const fisionomiaTabela = [
         {
             dimensao: "Compleição Física e Estatura",
             testemunhos: `ASC em ${ascMeta.nome} (${fmtDegMinOnly(calculo.angulos.asc.lon)}) · Regente ${ascRuler.nome} · Lua em ${moon.signo} · Sol em ${sun.signo}`,
             leitura: `O Ascendente em ${ascMeta.nome} (Termo de ${ascTermRuler}, ${ascDecan.face}ª Face de ${ascDecan.regente}) dá o molde de base: ${ascPhys.estrutura}. Seu regente ${ascRuler.nome} traz ${regPhys.estrutura}. ${dirTxt} A Lua em ${moon.signo} (${luaPhys.estrutura}) e o temperamento ${calculo.temperamento.principal} (${tempProf.subtitulo}) modulam a leveza e o porte, enquanto o Sol em ${sun.signo} acrescenta ${solPhys.estrutura}.${notaPlanetasCasa1}`
         },
-
         {
             dimensao: "Rosto, Olhos e Expressão",
             testemunhos: `${ascMeta.nome} · ${ascRuler.nome} · Lua em ${moon.signo} · Sol em ${sun.signo}`,
             leitura: `As feições combinam ${ascPhys.rosto} (${ascMeta.nome}) com ${regPhys.rosto} (${ascRuler.nome}). O olhar une a marca do Ascendente à expressividade de ${luaPhys.rosto} (Lua) e ${solPhys.rosto} (Sol).${ascRuler.essentialScore < 0 || ascRuler.retrograde ? ` Como ${ascRuler.nome} está em condição mais exigente, os traços tendem a ser mais marcantes ou levemente assimétricos.` : ""}${notaMarcas}`
         },
-
         {
             dimensao: "Tez, Cabelos e Vitalidade",
             testemunhos: `Temperamento ${calculo.temperamento.principal} · Seita ${calculo.seita} · Almuten ${calculo.almuten.vencedor}`,
             leitura: `A tez e os cabelos seguem a assinatura de ${ascRuler.nome} e do temperamento ${calculo.temperamento.principal}: ${regPhys.tezCabelo}, com fios matizados por ${solPhys.tezCabelo}. Como Almuten da carta (${calculo.almuten.pontos} pts), ${calculo.almuten.vencedor} atua como temperador final da aparência (${almPhys.estrutura}). ${isDiurna ? `Na Seita Diurna, o Sol na Casa ${sun.house} favorece o calor vital e a resistência física` : `Na Seita Noturna, a Lua na Casa ${moon.house} sustenta o ritmo orgânico e a recuperação diária`}, com apoio de ${segundoAlmuten}.`
         }
-
     ];
 
     const capitulo8 = {
@@ -648,7 +652,6 @@ function enrichChartWithTexts(calculo, mapa, refDate = new Date()) {
         texto: `Na tradição árabe-medieval (Ghāyat al-Ḥakīm / Picatrix), a Natureza Perfeita (Daemon) vincula-se à esfera do planeta que domina os cinco lugares vitais: ${calculo.almuten.vencedor}, presidido por ${PLANET_ROLE[calculo.almuten.vencedor].anjo}. Atua como bússola interior voltada para ${PLANET_ROLE[calculo.almuten.vencedor].dominio}.`
     };
 
-    // Tríade Pessoal & Temperamento Info
     const ascGlyph = SIGN_GLYPHS[calculo.angulos.asc.signIndex];
     const sunGlyph = SIGN_GLYPHS[sun.signIndex];
     const moonGlyph = SIGN_GLYPHS[moon.signIndex];
@@ -686,7 +689,7 @@ function enrichChartWithTexts(calculo, mapa, refDate = new Date()) {
     };
 
     // 9. Técnicas Preditivas + Guia dos 4 Temas
-    const firdaria = calculateFirdaria(calculo, mapa, refDate);
+    const firdaria = calculateFirdaria(calculo, mapa, refDate, options);
     const profeccoes = calculateProfections(calculo, mapa, refDate);
     const revolucaoSolar = calculateSolarReturn(calculo, mapa, profeccoes.atual, refDate);
     const retornosPlanetarios = calculatePlanetaryReturns(calculo, mapa, refDate);

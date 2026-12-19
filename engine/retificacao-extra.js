@@ -3,10 +3,17 @@ const { calculateChartPositions, norm360, getPlanetLon, toUtcDate } = require(".
 const { analyzeTraditionalChart, SIGNS, getDignityRulersAt, decomposeLon } = require("./traditional");
 const { angularDiff } = require("./today");
 
+const OBLIQUITY_DEG = 23.4392911;
+const DEG2RAD = Math.PI / 180;
+const RAD2DEG = 180 / Math.PI;
 const NAIBOD_KEY = 0.98564733;
 const PTOLEMY_KEY = 1.0;
 
 function pad2(n) { return String(Math.floor(n)).padStart(2, "0"); }
+
+function signedDiffDeg(a, b) {
+    return ((a - b + 540) % 360) - 180;
+}
 
 function secToTimeStr(totalSec) {
     const s = ((Math.round(totalSec) % 86400) + 86400) % 86400;
@@ -23,6 +30,39 @@ function timeStrToSec(str = "12:00:00") {
 
 function degInSignDiff(d1, d2) {
     return Math.abs((norm360(d1) % 30) - (norm360(d2) % 30));
+}
+
+/* Trigonometria Esférica Clássica (Ascensão Reta, Oblíqua e Descensão Oblíqua — Alcabitius / Placidus) */
+function eclipticToSpherical(lonDeg, latDeg = 0) {
+    const lam = norm360(lonDeg) * DEG2RAD;
+    const eps = OBLIQUITY_DEG * DEG2RAD;
+    const phi = Math.max(-62, Math.min(62, Number(latDeg) || 0)) * DEG2RAD;
+
+    const ra = norm360(Math.atan2(Math.sin(lam) * Math.cos(eps), Math.cos(lam)) * RAD2DEG);
+    const dec = Math.asin(Math.max(-1, Math.min(1, Math.sin(lam) * Math.sin(eps)))) * RAD2DEG;
+    const ad = Math.asin(Math.max(-0.98, Math.min(0.98, Math.tan(phi) * Math.tan(dec * DEG2RAD)))) * RAD2DEG;
+    const oa = norm360(ra - ad);
+    const od = norm360(ra + ad);
+    return { ra, dec, ad, oa, od };
+}
+
+function invertRightAscensionToLon(targetRA) {
+    const raRad = norm360(targetRA) * DEG2RAD;
+    const eps = OBLIQUITY_DEG * DEG2RAD;
+    return norm360(Math.atan2(Math.sin(raRad), Math.cos(raRad) * Math.cos(eps)) * RAD2DEG);
+}
+
+function invertObliqueCoordToLon(targetCoord, latDeg = 0, useDescension = false) {
+    const target = norm360(targetCoord);
+    let lon = target;
+    for (let i = 0; i < 16; i++) {
+        const sph = eclipticToSpherical(lon, latDeg);
+        const cur = useDescension ? sph.od : sph.oa;
+        const err = signedDiffDeg(target, cur);
+        if (Math.abs(err) < 0.0002) break;
+        lon = norm360(lon + err * 0.7);
+    }
+    return lon;
 }
 
 /* 1. Sub-métodos Clássicos de Animodar: Ptolomeu, Al-Bīrūnī e Bonatti (Conjunção/Oposição Marte–Saturno pré-natal) */
@@ -110,7 +150,7 @@ function checkStarsAtAngles(calculo, catalogoEstrelas = [], orbeMax = 1.0) {
     return hits.sort((a, b) => a.orb - b.orb);
 }
 
-/* 3. Engenharia Reversa de Evento Biográfico (Direção Primária Inversa) */
+/* 3. Engenharia Reversa de Evento Biográfico (Direção Primária Esférica Inversa: OA/OD/RA) */
 function reverseEngineerEvent(mapa, calculo, { dataEvento, categoria, chave = "Naibod" }) {
     const dtNasc = new Date(`${mapa.dataNascimento}T12:00:00Z`);
     const dtEv = new Date(`${dataEvento}T12:00:00Z`);
@@ -118,6 +158,7 @@ function reverseEngineerEvent(mapa, calculo, { dataEvento, categoria, chave = "N
 
     const idadeExata = (dtEv.getTime() - dtNasc.getTime()) / (365.2425 * 86400000);
     const arcoEsperado = idadeExata * (chave === "Ptolomeu" ? PTOLEMY_KEY : NAIBOD_KEY);
+    const lat = Number(mapa.latitude) || 0;
 
     const mapaCat = {
         carreira: { angulo: "MC", sigs: ["Sol", "Júpiter", "Mercúrio", "Saturno", "Vênus"] },
@@ -134,6 +175,11 @@ function reverseEngineerEvent(mapa, calculo, { dataEvento, categoria, chave = "N
             : cfg.angulo === "IC" ? calculo.angulos.ic.lon
                 : calculo.angulos.asc.lon;
 
+    const atualSph = eclipticToSpherical(atualLon, lat);
+    const atualCoord = (cfg.angulo === "MC" || cfg.angulo === "IC")
+        ? atualSph.ra
+        : cfg.angulo === "DSC" ? atualSph.od : atualSph.oa;
+
     const aspectos = [[0, "Conjunção"], [60, "Sextil"], [90, "Quadratura"], [120, "Trígono"], [180, "Oposição"]];
     const baseSec = timeStrToSec(mapa.horaNascimento || "12:00:00");
     const sugestoes = [];
@@ -142,21 +188,37 @@ function reverseEngineerEvent(mapa, calculo, { dataEvento, categoria, chave = "N
         const pObj = calculo.planetas[pl];
         if (!pObj) continue;
         for (const [degAsp, nomeAsp] of aspectos) {
-            const alvo = norm360(pObj.lon + degAsp);
-            const grauNatalIdeal = norm360(alvo - arcoEsperado);
-            // Diferença face ao ângulo atual (1° de ângulo ≈ 4 minutos de tempo real = 240s)
-            let diffDeg = ((grauNatalIdeal - atualLon + 540) % 360) - 180;
-            if (Math.abs(diffDeg) <= 15) {
-                const deltaSec = Math.round(diffDeg * 240);
-                const horaSugerida = secToTimeStr(baseSec + deltaSec);
-                const posIdeal = decomposeLon(grauNatalIdeal);
-                sugestoes.push({
-                    angulo: cfg.angulo,
-                    grauNatalIdeal: posIdeal.formatado,
-                    deltaMinutos: Number((deltaSec / 60).toFixed(2)),
-                    horaSugerida,
-                    aspectoExato: `${cfg.angulo} dirigido ${nomeAsp} ${pl} aos ${idadeExata.toFixed(2)} anos`
-                });
+            const offsets = degAsp === 0 || degAsp === 180 ? [degAsp] : [degAsp, 360 - degAsp];
+            for (const off of offsets) {
+                const alvo = norm360(pObj.lon + off);
+                const alvoSph = eclipticToSpherical(alvo, lat);
+
+                let targetCoord, grauNatalIdeal;
+                if (cfg.angulo === "MC" || cfg.angulo === "IC") {
+                    targetCoord = norm360(alvoSph.ra - arcoEsperado);
+                    grauNatalIdeal = invertRightAscensionToLon(targetCoord);
+                } else if (cfg.angulo === "DSC") {
+                    targetCoord = norm360(alvoSph.od - arcoEsperado);
+                    grauNatalIdeal = invertObliqueCoordToLon(targetCoord, lat, true);
+                } else {
+                    targetCoord = norm360(alvoSph.oa - arcoEsperado);
+                    grauNatalIdeal = invertObliqueCoordToLon(targetCoord, lat, false);
+                }
+
+                // 1° de rotação equatorial (RA/OA/OD) = 239.345s de tempo civil
+                const diffCoord = signedDiffDeg(targetCoord, atualCoord);
+                if (Math.abs(diffCoord) <= 15) {
+                    const deltaSec = Math.round(diffCoord * 239.345);
+                    const horaSugerida = secToTimeStr(baseSec + deltaSec);
+                    const posIdeal = decomposeLon(grauNatalIdeal);
+                    sugestoes.push({
+                        angulo: cfg.angulo,
+                        grauNatalIdeal: posIdeal.formatado,
+                        deltaMinutos: Number((deltaSec / 60).toFixed(2)),
+                        horaSugerida,
+                        aspectoExato: `${cfg.angulo} dirigido ${nomeAsp} ${pl} aos ${idadeExata.toFixed(2)} anos`
+                    });
+                }
             }
         }
     }
@@ -169,11 +231,12 @@ function reverseEngineerEvent(mapa, calculo, { dataEvento, categoria, chave = "N
     };
 }
 
-/* 4. Zoom de Precisão em Segundos (±2 minutos, passo de 5 segundos) */
+/* 4. Zoom de Precisão em Segundos (±2 minutos, passo de 5 segundos · Direção Primária Esférica) */
 function runPrecisionZoomSeconds(mapa, horaCentro, eventosAtivos = [], subMetodo = "combinado", catalogoEstrelas = []) {
     const centerSec = timeStrToSec(horaCentro || mapa.horaNascimento || "12:00:00");
     const birthUtc = toUtcDate(mapa.dataNascimento, horaCentro || mapa.horaNascimento || "12:00:00", mapa.fusoHorario);
     const dtNasc = new Date(`${mapa.dataNascimento}T12:00:00Z`);
+    const lat = Number(mapa.latitude) || 0;
     const candidatos = [];
 
     for (let offset = -120; offset <= 120; offset += 5) {
@@ -191,7 +254,10 @@ function runPrecisionZoomSeconds(mapa, horaCentro, eventosAtivos = [], subMetodo
         const estrelasAng = checkStarsAtAngles(calc, catalogoEstrelas, 1.0);
         const bonusEstrelas = Math.min(20, estrelasAng.length * 10);
 
-        // Avalia precisão de Direção Primária sobre eventos ativos
+        const ascSph = eclipticToSpherical(calc.angulos.asc.lon, lat);
+        const mcSph = eclipticToSpherical(calc.angulos.mc.lon, lat);
+
+        // Avalia precisão de Direção Primária por Ascensão Oblíqua (ASC) e Ascensão Reta (MC)
         let evScoreSum = 0;
         const evAudit = [];
         for (const ev of eventosAtivos) {
@@ -199,8 +265,8 @@ function runPrecisionZoomSeconds(mapa, horaCentro, eventosAtivos = [], subMetodo
             const dtEv = new Date(`${ev.data}T12:00:00Z`);
             const idade = (dtEv.getTime() - dtNasc.getTime()) / (365.2425 * 86400000);
             const arco = idade * NAIBOD_KEY;
-            const ascDir = norm360(calc.angulos.asc.lon + arco);
-            const mcDir = norm360(calc.angulos.mc.lon + arco);
+            const ascDir = invertObliqueCoordToLon(norm360(ascSph.oa + arco), lat, false);
+            const mcDir = invertRightAscensionToLon(norm360(mcSph.ra + arco));
             let minErr = 99;
             for (const p of Object.values(calc.planetas)) {
                 for (const ang of [0, 60, 90, 120, 180]) {
@@ -235,7 +301,6 @@ function runPrecisionZoomSeconds(mapa, horaCentro, eventosAtivos = [], subMetodo
     candidatos.sort((a, b) => b.scoreTotal - a.scoreTotal);
     const melhor = candidatos[0];
 
-    // Auditoria de outliers no melhor horário
     const confirmados = (melhor?.evAudit || []).filter((e) => e.score >= 60);
     const divergentes = (melhor?.evAudit || []).filter((e) => e.score < 60).map((e) => ({
         evento: e.descricao,

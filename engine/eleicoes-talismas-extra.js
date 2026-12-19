@@ -333,6 +333,36 @@ function getHouseSI(ascLon, lon) {
     return ((Math.floor(norm360(lon) / 30) - Math.floor(norm360(ascLon) / 30) + 12) % 12) + 1;
 }
 
+/* Verificação de Angularidade Real ao grau exato do ASC/MC/DSC/IC (além de Signos Inteiros) */
+function getRealAngularity(lon, ascLon, mcLon, { primaryOrb = 8.0, secondaryOrb = 6.0 } = {}) {
+    const dscLon = norm360(ascLon + 180);
+    const icLon = norm360(mcLon + 180);
+    const checks = [
+        { angulo: "ASC", principal: true, dist: angularDiff(lon, ascLon), orbMax: primaryOrb },
+        { angulo: "MC", principal: true, dist: angularDiff(lon, mcLon), orbMax: primaryOrb },
+        { angulo: "DSC", principal: false, dist: angularDiff(lon, dscLon), orbMax: secondaryOrb },
+        { angulo: "IC", principal: false, dist: angularDiff(lon, icLon), orbMax: secondaryOrb }
+    ].filter((c) => c.dist <= c.orbMax);
+
+    if (!checks.length) return null;
+    checks.sort((a, b) => a.dist - b.dist);
+    return {
+        angulo: checks[0].angulo,
+        principal: checks[0].principal,
+        orb: Number(checks[0].dist.toFixed(1))
+    };
+}
+
+/* Velocidade real da Lua em graus/dia (Cursus Lunae) */
+function calcLunarSpeedDegPerDay(dateUtc) {
+    const tPrev = Astronomy.MakeTime(new Date(dateUtc.getTime() - 6 * 3600000));
+    const tNext = Astronomy.MakeTime(new Date(dateUtc.getTime() + 6 * 3600000));
+    const lPrev = getPlanetLon("Moon", tPrev);
+    const lNext = getPlanetLon("Moon", tNext);
+    const delta12h = norm360(lNext - lPrev);
+    return Number((delta12h * 2).toFixed(2));
+}
+
 function toLocalParts(dateObj, fusoStr = "-03:00") {
     const m = String(fusoStr || "-03:00").match(/^([+-])(\d{2}):(\d{2})$/);
     const offMin = m ? (m[1] === "+" ? 1 : -1) * (Number(m[2]) * 60 + Number(m[3])) : -180;
@@ -435,6 +465,7 @@ function evaluateElectionMoon(raw, objetivoCfg) {
         distSol: Number(distSol.toFixed(1)),
         voidOfCourse,
         inViaCombusta: inViaCombusta && !nearSpica,
+        nearSpica,
         mansao: { numero: mansao.numero, nome: mansao.nome, sad: mansao.sad },
         proximoAspecto: apps[0] || null,
         verdes, amarelos, vermelhos
@@ -448,6 +479,7 @@ function auditElectionMoment(dateUtc, mapa, calculoNatal, { objetivo = "negocios
     const cfg = OBJECTIVES_CONFIG[objetivo] || OBJECTIVES_CONFIG.negocios;
     const { raw, ph, parts } = getMomentChart(dateUtc, mapa);
     const ascLon = raw.angles.asc;
+    const mcLon = raw.angles.mc;
     const ascSignIdx = Math.floor(ascLon / 30);
     const regAscNome = SIGNS[ascSignIdx].regente;
     const regAsc = raw.planets[regAscNome];
@@ -472,28 +504,39 @@ function auditElectionMoment(dateUtc, mapa, calculoNatal, { objetivo = "negocios
         verdes.push(`Regente do ASC (${regAscNome}) direto e livre de debilidade maior.`);
     }
 
+    // Regra 3: Significador Natural (angular real ao grau do ASC/MC ou boa casa em Signos Inteiros)
     const casaSig = getHouseSI(ascLon, sigNat.lon);
-    if ([1, 10, 7, 4, 11, 5, 2].includes(casaSig)) {
+    const angRealSig = getRealAngularity(sigNat.lon, ascLon, mcLon, { primaryOrb: 8.0, secondaryOrb: 6.0 });
+    if (angRealSig?.principal) {
+        score += 15;
+        verdes.push(`Significador natural (${cfg.significador}) angular real no grau do ${angRealSig.angulo} (${angRealSig.orb}° · Casa ${casaSig}).`);
+    } else if ([1, 10, 7, 4, 11, 5, 2].includes(casaSig)) {
         score += 12;
         verdes.push(`Significador natural (${cfg.significador}) bem colocado na Casa ${casaSig}.`);
     } else {
         amarelos.push(`Significador natural (${cfg.significador}) na Casa ${casaSig} (cadente/inativa).`);
     }
 
+    // Regra 4: Limpeza dos Ângulos (Signos Inteiros 1/4/7/10 + conjunção real ≤ 6° aos graus ASC/MC/DSC/IC)
     const angulosSujos = [];
     for (const malNome of ["Marte", "Saturno"]) {
         if (malNome === cfg.significador) continue;
         const cMal = getHouseSI(ascLon, raw.planets[malNome].lon);
-        if ([1, 4, 7, 10].includes(cMal)) angulosSujos.push(`${malNome} na Casa ${cMal}`);
+        const angMal = getRealAngularity(raw.planets[malNome].lon, ascLon, mcLon, { primaryOrb: 6.0, secondaryOrb: 5.0 });
+        if (angMal) angulosSujos.push(`${malNome} no grau do ${angMal.angulo} (${angMal.orb}°)`);
+        else if ([1, 4, 7, 10].includes(cMal)) angulosSujos.push(`${malNome} na Casa ${cMal}`);
     }
     const cNs = getHouseSI(ascLon, raw.nodes.south);
-    if ([1, 4, 7, 10].includes(cNs)) angulosSujos.push(`Nodo Sul na Casa ${cNs}`);
+    const angNs = getRealAngularity(raw.nodes.south, ascLon, mcLon, { primaryOrb: 6.0, secondaryOrb: 5.0 });
+    if (angNs) angulosSujos.push(`Nodo Sul no grau do ${angNs.angulo} (${angNs.orb}°)`);
+    else if ([1, 4, 7, 10].includes(cNs)) angulosSujos.push(`Nodo Sul na Casa ${cNs}`);
+
     if (angulosSujos.length) {
         score -= 14;
         vermelhos.push(`Ângulos afligidos: ${angulosSujos.join(", ")}.`);
     } else {
         score += 12;
-        verdes.push("Os 4 ângulos estão livres de Marte, Saturno e Nodo Sul.");
+        verdes.push("Os 4 ângulos (graus ASC/MC/DSC/IC e casas angulares) estão livres de Marte, Saturno e Nodo Sul.");
     }
 
     const diffSenhores = angularDiff(regAsc.lon, regCasaAssunto.lon);
@@ -548,7 +591,7 @@ function auditElectionMoment(dateUtc, mapa, calculoNatal, { objetivo = "negocios
         score,
         statusGeral,
         ascFormatado: decomposeLon(ascLon).formatado,
-        mcFormatado: decomposeLon(raw.angles.mc).formatado,
+        mcFormatado: decomposeLon(mcLon).formatado,
         horaPlanetaria: {
             regenteDia: ph.regenteDia,
             regenteHora: horaReg,
@@ -591,8 +634,10 @@ function validatePlanetaryTalismanMoment(dateUtc, mapa, planetaAlvo = "Vênus") 
     const { raw, ph, parts } = getMomentChart(dateUtc, mapa);
     const pObj = raw.planets[planetaAlvo];
     const ascLon = raw.angles.asc;
+    const mcLon = raw.angles.mc;
     const sigIdx = Math.floor(pObj.lon / 30);
     const casaAlvo = getHouseSI(ascLon, pObj.lon);
+    const angReal = getRealAngularity(pObj.lon, ascLon, mcLon, { primaryOrb: 8.0, secondaryOrb: 6.0 });
     const distSol = planetaAlvo === "Sol" ? 99 : angularDiff(pObj.lon, raw.planets.Sol.lon);
     const luaInfo = evaluateElectionMoon(raw, { faseIdeal: "crescente" });
 
@@ -636,12 +681,16 @@ function validatePlanetaryTalismanMoment(dateUtc, mapa, planetaAlvo = "Vênus") 
         impedimentos.push(`${planetaAlvo} peregrino em ${SIGNS[sigIdx].nome} (Picatrix exige dignidade essencial).`);
     }
 
-    if ([1, 10].includes(casaAlvo)) {
+    // Posição Angular: verifica grau real do ASC/MC (≤ 8°) além de Signos Inteiros
+    if (angReal?.principal) {
         score += 25;
-        pontosFortes.push(`${planetaAlvo} angular na Casa ${casaAlvo} (subindo ou culminando).`);
-    } else if ([11, 5, 7, 4].includes(casaAlvo)) {
+        pontosFortes.push(`${planetaAlvo} angular real junto ao grau do ${angReal.angulo} (${angReal.orb}° · Casa ${casaAlvo} SI).`);
+    } else if ([1, 10].includes(casaAlvo)) {
+        score += 22;
+        pontosFortes.push(`${planetaAlvo} angular na Casa ${casaAlvo} de Signos Inteiros.`);
+    } else if (angReal || [11, 5, 7, 4].includes(casaAlvo)) {
         score += 10;
-        pontosFortes.push(`${planetaAlvo} na Casa ${casaAlvo} (aceitável, inferior às Casas 1 e 10).`);
+        pontosFortes.push(`${planetaAlvo} na Casa ${casaAlvo}${angReal ? ` (${angReal.angulo} ${angReal.orb}°)` : ""} (aceitável, inferior ao ASC/MC).`);
     } else {
         impedimentos.push(`${planetaAlvo} na Casa ${casaAlvo} (cadente/inativa para talismãs).`);
     }
@@ -666,7 +715,7 @@ function validatePlanetaryTalismanMoment(dateUtc, mapa, planetaAlvo = "Vênus") 
         scoreTalismanico: impedimentos.length === 0 ? Math.min(100, score) : Math.min(40, score),
         planeta: planetaAlvo,
         dataLocal: `${parts.dataNascimento} ${parts.horaNascimento.slice(0, 5)}`,
-        posicao: `${decomposeLon(pObj.lon).formatado} (Casa ${casaAlvo})`,
+        posicao: `${decomposeLon(pObj.lon).formatado} (Casa ${casaAlvo}${angReal ? ` · ${angReal.angulo} ${angReal.orb}°` : ""})`,
         horaPlanetaria: `${ph.currentHour.planeta} (${ph.currentHour.inicio}–${ph.currentHour.fim})`,
         pontosFortes,
         impedimentosFatais: impedimentos,
@@ -677,6 +726,8 @@ function validatePlanetaryTalismanMoment(dateUtc, mapa, planetaAlvo = "Vênus") 
 
 /* ==========================================================================
    PARTE 3: MÓDULO COMPLETO DE TALISMÃS DAS 28 MANSÕES LUNARES (MANĀZIL AL-QAMAR)
+   Incorpora angularidade real ao grau do ASC/MC + os 6 critérios clássicos
+   + busca calibrada em 2 estágios (passo fino de 20 minutos)
    ========================================================================== */
 function evaluateMansionWindow(dateUtc, mapa, calculoNatal, mansaoObj) {
     const { raw, ph, parts } = getMomentChart(dateUtc, mapa);
@@ -684,57 +735,128 @@ function evaluateMansionWindow(dateUtc, mapa, calculoNatal, mansaoObj) {
     const ascLon = raw.angles.asc;
     const mcLon = raw.angles.mc;
     const casaLua = getHouseSI(ascLon, luaLon);
+    const angularidadeReal = getRealAngularity(luaLon, ascLon, mcLon, { primaryOrb: 8.0, secondaryOrb: 6.0 });
     const luaInfo = evaluateElectionMoon(raw, { faseIdeal: mansaoObj.faseRecomendada });
+    const velLua = calcLunarSpeedDegPerDay(dateUtc);
 
     const fatores = [];
     const alertas = [];
-    let score = 45;
+    let score = 20;
 
-    if (casaLua === 1 || casaLua === 10) {
-        score += 24;
-        fatores.push(`Lua angular na Casa ${casaLua} (${casaLua === 1 ? "ascendendo" : "culminando"}) — máxima força talismânica (+24)`);
+    // 1. Casa / Angularidade Real da Lua (grau exato ASC/MC + Signos Inteiros)
+    if (angularidadeReal?.principal) {
+        score += 20;
+        fatores.push(`Lua angular real no grau do ${angularidadeReal.angulo} (${angularidadeReal.orb}° · Casa ${casaLua} SI) — máxima força talismânica (+20)`);
+    } else if (casaLua === 1 || casaLua === 10) {
+        score += 16;
+        fatores.push(`Lua angular na Casa ${casaLua} de Signos Inteiros (${casaLua === 1 ? "ascendendo" : "culminando"}) (+16)`);
+    } else if (angularidadeReal) {
+        score += 12;
+        fatores.push(`Lua no grau do ${angularidadeReal.angulo} (${angularidadeReal.orb}° · Casa ${casaLua} SI) (+12)`);
     } else if ([11, 5, 7, 4].includes(casaLua)) {
-        score += 14;
-        fatores.push(`Lua bem posicionada na Casa ${casaLua} (+14)`);
+        score += 10;
+        fatores.push(`Lua bem posicionada na Casa ${casaLua} (+10)`);
     } else {
         score -= 12;
         alertas.push(`Lua na Casa ${casaLua} (cadente/menos ativa para consagração)`);
     }
 
+    // 2. Fase Lunar compatível com a Mansão
     const faseOk = (mansaoObj.faseRecomendada === "crescente" && luaInfo.fase === "Crescente")
         || (mansaoObj.faseRecomendada === "minguante" && luaInfo.fase === "Minguante");
     if (faseOk) {
-        score += 12;
-        fatores.push(`Lua ${luaInfo.fase} alinhada à natureza desta Mansão (+12)`);
+        score += 10;
+        fatores.push(`Lua ${luaInfo.fase} alinhada à natureza desta Mansão (+10)`);
     } else {
         alertas.push(`Lua ${luaInfo.fase} (esta Mansão prefere fase ${mansaoObj.faseRecomendada})`);
     }
 
-    if (luaInfo.distSol <= 12.0 && luaInfo.distSol > 0.28) {
-        score -= 22;
-        alertas.push(`Lua muito próxima do Sol / Combusta (${luaInfo.distSol}°)`);
-    } else {
+    // 3. [CRITÉRIO CLÁSSICO 1] Velocidade real da Lua (Cursus Lunae — média clássica ~13°10'/dia)
+    if (velLua >= 13.17) {
         score += 8;
-        fatores.push(`Lua livre da combustão solar (${luaInfo.distSol}°) (+8)`);
+        fatores.push(`Lua rápida em curso (${velLua}°/dia ≥ 13°10') — acelera e fortalece o talismã (+8)`);
+    } else if (velLua >= 12.0) {
+        score += 4;
+        fatores.push(`Lua em velocidade média (${velLua}°/dia) (+4)`);
+    } else {
+        score -= 12;
+        alertas.push(`Lua lenta em curso (${velLua}°/dia < 12°/dia) — enfraquece e atrasa o efeito talismânico`);
     }
 
-    if (luaInfo.voidOfCourse) {
-        score -= 25;
-        alertas.push("Lua Fora de Curso (Void of Course)");
-    } else if (luaInfo.proximoAspecto) {
-        const px = luaInfo.proximoAspecto;
-        if (["Júpiter", "Vênus"].includes(px.planeta) && [0, 60, 120].includes(px.angulo)) {
-            score += 14;
-            fatores.push(`Lua aplicando aspecto harmônico (${px.angulo}°) a ${px.planeta} (+14)`);
-        } else if (["Marte", "Saturno"].includes(px.planeta) && [0, 90, 180].includes(px.angulo)) {
-            score -= 16;
-            alertas.push(`Lua aplicando aspecto tenso (${px.angulo}°) a ${px.planeta}`);
+    // 4. [CRITÉRIO CLÁSSICO 2] Via Combusta (15° Libra – 15° Escorpião) com exceção Spica / Mansões 16-17
+    let viaCombustaFatal = false;
+    if (luaInfo.nearSpica) {
+        score += 10;
+        fatores.push("Lua em conjunção protetora com Spica (~23°50' Libra), anulando a Via Combusta (+10)");
+    } else if (luaInfo.inViaCombusta) {
+        if (mansaoObj.numero === 16 || mansaoObj.numero === 17) {
+            score -= 6;
+            alertas.push("Lua na Via Combusta (faixa natural desta Mansão — exige cautela extra e uso defensivo)");
         } else {
-            score += 6;
-            fatores.push(`Lua em curso aplicando ${px.angulo}° a ${px.planeta} (+6)`);
+            score -= 22;
+            viaCombustaFatal = true;
+            alertas.push("Lua na Via Combusta (15° Libra – 15° Escorpião) — impedimento clássico de instabilidade");
         }
     }
 
+    // 5. [CRITÉRIO CLÁSSICO 3] Dignidade Essencial da Lua
+    const luaSignIdx = Math.floor(luaLon / 30);
+    const luaDig = getDignityRulersAt(luaLon, raw.isDiurnal);
+    const luaEmQuedaOuExilio = QUEDAS[luaSignIdx] === "Lua" || EXILIOS[luaSignIdx] === "Lua";
+    const mansaoNaturalmenteDebil = [17, 18, 19, 21, 22, 23].includes(mansaoObj.numero);
+    if (luaDig.domicilio === "Lua" || luaDig.exaltacao === "Lua") {
+        score += 10;
+        fatores.push(`Lua com dignidade essencial maior (${luaDig.domicilio === "Lua" ? "Domicílio" : "Exaltação"} em ${SIGNS[luaSignIdx].nome}) (+10)`);
+    } else if (luaEmQuedaOuExilio) {
+        if (mansaoNaturalmenteDebil) {
+            score -= 4;
+            alertas.push(`Lua em ${QUEDAS[luaSignIdx] === "Lua" ? "Queda" : "Exílio"} (${SIGNS[luaSignIdx].nome}, inerente a esta Mansão — compensar com boa casa e sem maléficos)`);
+        } else {
+            score -= 12;
+            alertas.push(`Lua debilitada em ${QUEDAS[luaSignIdx] === "Lua" ? "Queda" : "Exílio"} (${SIGNS[luaSignIdx].nome})`);
+        }
+    } else if (luaDig.triplicidade === "Lua" || luaDig.termo === "Lua" || luaDig.face === "Lua") {
+        score += 4;
+        fatores.push(`Lua com dignidade menor em ${SIGNS[luaSignIdx].nome} (+4)`);
+    }
+
+    // 6. Livre de Combustão / Cazimi
+    const luaCombusta = luaInfo.distSol <= 12.0 && luaInfo.distSol > 0.28;
+    if (luaInfo.distSol <= 0.28) {
+        score += 14;
+        fatores.push("Lua em Cazimi (coração do Sol) — fortalecimento raro (+14)");
+    } else if (luaCombusta) {
+        score -= 22;
+        alertas.push(`Lua muito próxima do Sol / Combusta (${luaInfo.distSol}°)`);
+    } else {
+        score += 5;
+        fatores.push(`Lua livre da combustão solar (${luaInfo.distSol}°) (+5)`);
+    }
+
+    // 7. Void of Course & Próximo Aspecto Aplicativo
+    if (luaInfo.voidOfCourse) {
+        score -= 25;
+        alertas.push("Lua Fora de Curso (Void of Course) — impede a concretização do talismã");
+    } else if (luaInfo.proximoAspecto) {
+        const px = luaInfo.proximoAspecto;
+        if (["Júpiter", "Vênus"].includes(px.planeta) && [0, 60, 120].includes(px.angulo)) {
+            score += 10;
+            fatores.push(`Lua aplicando aspecto harmônico (${px.angulo}°) a ${px.planeta} (+10)`);
+        } else if (["Marte", "Saturno"].includes(px.planeta) && [0, 90, 180].includes(px.angulo)) {
+            if (mansaoObj.natureza === "Naḥs") {
+                score -= 6;
+                alertas.push(`Lua aplicando ${px.angulo}° a ${px.planeta} (atenção redobrada mesmo em Mansão severa)`);
+            } else {
+                score -= 14;
+                alertas.push(`Lua aplicando aspecto tenso (${px.angulo}°) a ${px.planeta}`);
+            }
+        } else {
+            score += 4;
+            fatores.push(`Lua em curso aplicando ${px.angulo}° a ${px.planeta} (+4)`);
+        }
+    }
+
+    // 8. Aspectos exatos de Marte/Saturno à Lua
     const tensoMal = [];
     for (const mN of ["Marte", "Saturno"]) {
         const d = angularDiff(luaLon, raw.planets[mN].lon);
@@ -742,35 +864,127 @@ function evaluateMansionWindow(dateUtc, mapa, calculoNatal, mansaoObj) {
         if (asp !== undefined) tensoMal.push(`${mN} (${asp}°)`);
     }
     if (tensoMal.length) {
-        score -= 24;
-        alertas.push(`Aflição direta de maléficos: ${tensoMal.join(", ")}`);
+        score -= 22;
+        alertas.push(`Aflição direta de maléficos sobre a Lua: ${tensoMal.join(", ")}`);
     } else {
-        score += 10;
-        fatores.push("Livre de conjunção, quadratura ou oposição de Marte e Saturno (+10)");
+        score += 8;
+        fatores.push("Lua livre de conjunção, quadratura ou oposição de Marte e Saturno (+8)");
     }
 
+    // 9. [CRITÉRIO CLÁSSICO 4] Regente do Ascendente (Senhor da Casa 1 — o portador/operador)
+    const ascSignIdx = Math.floor(ascLon / 30);
+    const regAscNome = SIGNS[ascSignIdx].regente;
+    const regAsc = raw.planets[regAscNome];
+    const distRegAscSol = regAscNome === "Sol" ? 99 : angularDiff(regAsc.lon, raw.planets.Sol.lon);
+    const regAscSig = Math.floor(regAsc.lon / 30);
+    const regAscDeb = QUEDAS[regAscSig] === regAscNome || EXILIOS[regAscSig] === regAscNome;
+    const regAscCombusto = regAscNome !== "Sol" && distRegAscSol <= 8.5 && distRegAscSol > 0.28;
+    const regAscMotivos = [];
+    if (regAsc.retrograde && !["Sol", "Lua"].includes(regAscNome)) regAscMotivos.push("retrógrado");
+    if (regAscCombusto) regAscMotivos.push("combusto");
+    if (regAscDeb) regAscMotivos.push(QUEDAS[regAscSig] === regAscNome ? "em queda" : "em exílio");
+
+    if (regAscMotivos.length) {
+        score -= 12;
+        alertas.push(`Regente do Ascendente (${regAscNome}) enfraquecido (${regAscMotivos.join(", ")}) — reduz a aderência ao portador`);
+    } else {
+        score += 7;
+        fatores.push(`Regente do Ascendente (${regAscNome}) direto e livre de debilidade maior — protege o portador (+7)`);
+    }
+
+    // 10. [CRITÉRIO CLÁSSICO 5] Limpeza dos Ângulos Principais (grau exato ASC/MC ≤ 6° + Casas 1/10 SI)
+    const angulosPrincipaisSujos = [];
+    const angulosSecundariosSujos = [];
+    for (const malNome of ["Marte", "Saturno"]) {
+        const cMal = getHouseSI(ascLon, raw.planets[malNome].lon);
+        const angMal = getRealAngularity(raw.planets[malNome].lon, ascLon, mcLon, { primaryOrb: 6.0, secondaryOrb: 5.0 });
+        if (angMal?.principal) angulosPrincipaisSujos.push(`${malNome} no grau do ${angMal.angulo} (${angMal.orb}°)`);
+        else if (cMal === 1 || cMal === 10) angulosPrincipaisSujos.push(`${malNome} na Casa ${cMal}`);
+        else if (angMal) angulosSecundariosSujos.push(`${malNome} no grau do ${angMal.angulo} (${angMal.orb}°)`);
+        else if (cMal === 4 || cMal === 7) angulosSecundariosSujos.push(`${malNome} na Casa ${cMal}`);
+    }
+    const cNs = getHouseSI(ascLon, raw.nodes.south);
+    const angNs = getRealAngularity(raw.nodes.south, ascLon, mcLon, { primaryOrb: 6.0, secondaryOrb: 5.0 });
+    if (angNs?.principal) angulosPrincipaisSujos.push(`Nodo Sul no grau do ${angNs.angulo} (${angNs.orb}°)`);
+    else if (cNs === 1 || cNs === 10) angulosPrincipaisSujos.push(`Nodo Sul na Casa ${cNs}`);
+    else if (angNs) angulosSecundariosSujos.push(`Nodo Sul no grau do ${angNs.angulo} (${angNs.orb}°)`);
+    else if (cNs === 4 || cNs === 7) angulosSecundariosSujos.push(`Nodo Sul na Casa ${cNs}`);
+
+    if (angulosPrincipaisSujos.length) {
+        score -= 18;
+        alertas.push(`Ângulos principais (ASC/MC) afligidos por ${angulosPrincipaisSujos.join(", ")} — contamina o talismã`);
+    } else {
+        score += 7;
+        fatores.push("Ângulos principais (graus ASC/MC e Casas 1/10) livres de Marte, Saturno e Nodo Sul (+7)");
+        if (angulosSecundariosSujos.length) {
+            score -= 5;
+            alertas.push(`Atenção: ${angulosSecundariosSujos.join(", ")} em ângulo secundário (DSC/IC ou Casa 4/7)`);
+        }
+    }
+
+    // 11. [CRITÉRIO CLÁSSICO 6] Margem Segura de Borda da Mansão + Nodo Sul conjunto à Lua
+    const degRemaining = Math.max(0, mansaoObj.endLon - luaLon);
+    const horasRestantes = Number(((degRemaining / (velLua || 13.176)) * 24).toFixed(1));
+    const bordaCritica = degRemaining < 1.0;
+    if (bordaCritica) {
+        score -= 14;
+        alertas.push(`Lua no último 1° da Mansão (~${horasRestantes}h para sair) — risco de o ritual invadir a Mansão seguinte`);
+    } else if (degRemaining >= 2.0) {
+        score += 3;
+        fatores.push(`Margem segura dentro da Mansão (~${horasRestantes}h disponíveis antes da troca) (+3)`);
+    }
+
+    const distNodoSulLua = angularDiff(luaLon, raw.nodes.south);
+    const conjNodoSul = distNodoSulLua <= 5.0;
+    if (conjNodoSul) {
+        score -= 18;
+        alertas.push(`Lua conjunta ao Nodo Sul (${distNodoSulLua.toFixed(1)}°) — impedimento clássico de esvaziamento`);
+    } else {
+        score += 3;
+        fatores.push("Lua livre de conjunção ao Nodo Sul (+3)");
+    }
+
+    // 12. Hora Planetária benéfica / lunar
     const horaP = ph.currentHour.planeta;
     if (["Lua", "Vênus", "Júpiter"].includes(horaP)) {
-        score += 8;
-        fatores.push(`Hora Planetária favorável de ${horaP} (${ph.currentHour.inicio}–${ph.currentHour.fim}) (+8)`);
+        score += 6;
+        fatores.push(`Hora Planetária favorável de ${horaP} (${ph.currentHour.inicio}–${ph.currentHour.fim}) (+6)`);
     }
 
+    // 13. Ponte com o Mapa Natal (Radix)
     let ponteNatal = "";
     if (calculoNatal) {
         const casaNoNatal = getHouseSI(calculoNatal.angulos.asc.lon, luaLon);
+        const casaAscNoNatal = getHouseSI(calculoNatal.angulos.asc.lon, ascLon);
         ponteNatal = `A Lua nesta Mansão ilumina a sua Casa ${casaNoNatal} natal`;
         const conjBen = ["Vênus", "Júpiter", "Lua", "Sol"].find((p) => angularDiff(luaLon, calculoNatal.planetas[p].lon) <= 4.0);
         if (conjBen) {
-            score += 6;
+            score += 5;
             ponteNatal += ` e toca diretamente ${conjBen} do seu mapa natal!`;
         } else {
             ponteNatal += ".";
         }
+        if ([6, 8, 12].includes(casaAscNoNatal)) {
+            score -= 6;
+            alertas.push(`Ascendente da eleição cai na Casa ${casaAscNoNatal} natal (evitar 6/8/12 quando possível)`);
+        }
     }
 
     score = Math.max(0, Math.min(100, score));
-    const aptoTalisma = score >= 70 && !luaInfo.voidOfCourse && tensoMal.length === 0 && luaInfo.distSol > 12.0;
-    const statusLabel = aptoTalisma ? "✓ Apto para Talismã" : score >= 55 ? "Bom para Eleição / Prece" : "Não Qualificado";
+    const impedimentoFatal = luaInfo.voidOfCourse
+        || tensoMal.length > 0
+        || luaCombusta
+        || viaCombustaFatal
+        || conjNodoSul
+        || bordaCritica
+        || angulosPrincipaisSujos.length > 0;
+
+    const aptoTalisma = score >= 68 && !impedimentoFatal;
+    const statusLabel = aptoTalisma
+        ? "✓ Apto para Talismã"
+        : (score >= 55 && !luaInfo.voidOfCourse && !luaCombusta)
+            ? "Bom para Eleição / Prece"
+            : "Não Qualificado";
 
     return {
         dataIso: dateUtc.toISOString(),
@@ -787,14 +1001,19 @@ function evaluateMansionWindow(dateUtc, mapa, calculoNatal, mansaoObj) {
         incenso: mansaoObj.incenso,
         material: mansaoObj.material,
         usoPratico: mansaoObj.usoPratico,
-        posicaoLua: `${decomposeLon(luaLon).formatado} (Casa ${casaLua})`,
+        posicaoLua: `${decomposeLon(luaLon).formatado} (Casa ${casaLua}${angularidadeReal ? ` · ${angularidadeReal.angulo} ${angularidadeReal.orb}°` : ""})`,
+        angularidadeReal,
+        velLua,
+        horasRestantes,
         casaLua,
         ascFormatado: decomposeLon(ascLon).formatado,
         mcFormatado: decomposeLon(mcLon).formatado,
+        regenteAsc: regAscNome,
         faseLua: luaInfo.fase,
         horaRegente: `${horaP} (${ph.currentHour.inicio}–${ph.currentHour.fim})`,
         diaRegente: ph.regenteDia,
         score,
+        impedimentoFatal,
         aptoTalisma,
         statusLabel,
         fatores,
@@ -850,14 +1069,12 @@ function getCurrentLunarMansionStatus(mapa, calculoNatal = null, refDate = new D
     const mIdx = Math.floor(luaLon / MANSION_SPAN);
     const mansao = LUNAR_MANSIONS_FULL[mIdx] || LUNAR_MANSIONS_FULL[0];
     const aval = evaluateMansionWindow(refDate, mapa, calculoNatal, mansao);
-    const degRemaining = Math.max(0, mansao.endLon - luaLon);
-    const horasRestantes = Number(((degRemaining / 13.176) * 24).toFixed(1));
 
     return {
         agoraLocal: `${parts.dataNascimento} ${parts.horaNascimento.slice(0, 5)}`,
         mansao,
         avaliacao: aval,
-        horasRestantes,
+        horasRestantes: aval.horasRestantes,
         proximaMansao: LUNAR_MANSIONS_FULL[(mIdx + 1) % 28]
     };
 }
@@ -869,6 +1086,19 @@ function getMansoesCatalogAndNow(mapa, calculoNatal = null) {
     };
 }
 
+/* Comparador de qualidade: prioriza ✓ Apto para Talismã, depois maior score, depois menos alertas */
+function compareMansionQuality(a, b) {
+    const aptoDiff = (b.aptoTalisma ? 1 : 0) - (a.aptoTalisma ? 1 : 0);
+    if (aptoDiff !== 0) return aptoDiff;
+    if (b.score !== a.score) return b.score - a.score;
+    const alDiff = (a.alertas?.length || 0) - (b.alertas?.length || 0);
+    if (alDiff !== 0) return alDiff;
+    return new Date(a.dataIso) - new Date(b.dataIso);
+}
+
+/* Buscador Calibrado em 2 Estágios:
+   1) Localiza os blocos de passagem da Lua pela Mansão (passo rápido de 2h)
+   2) Varre cada passagem em passo fino de 20 minutos para capturar ASC/MC exatos e a melhor Hora Planetária */
 function searchMansionTalismanWindows(mapa, optsOrNum = 6, diasFallback = 28, calculoNatal = null) {
     const opts = typeof optsOrNum === "object" && optsOrNum !== null
         ? optsOrNum
@@ -879,51 +1109,74 @@ function searchMansionTalismanWindows(mapa, optsOrNum = 6, diasFallback = 28, ca
     const faseFiltro = opts.faseLua || "qualquer";
     const anguloFiltro = opts.angulo || "qualquer";
     const ordenarPor = opts.ordenarPor || "proximo";
+    const somenteAptas = Boolean(opts.somenteAptas);
     const mansaoObj = LUNAR_MANSIONS_FULL[targetNum - 1];
 
-    const start = new Date();
-    const candidatos = [];
+    const startMs = Date.now();
+    const endMs = startMs + totalDias * 24 * 3600000;
 
-    for (let h = 0; h < totalDias * 24; h += 2) {
-        const dt = new Date(start.getTime() + h * 3600000);
-        const tm = Astronomy.MakeTime(dt);
-        const luaLonFast = getPlanetLon("Moon", tm);
+    // Estágio 1: detectar intervalos contínuos em que a Lua passa pela Mansão desejada
+    const intervalos = [];
+    for (let t = startMs; t <= endMs; t += 2 * 3600000) {
+        const luaLonFast = getPlanetLon("Moon", Astronomy.MakeTime(new Date(t)));
         const mNum = Math.floor(luaLonFast / MANSION_SPAN) + 1;
         if (mNum !== targetNum) continue;
+        const winStart = Math.max(startMs, t - 2 * 3600000);
+        const winEnd = Math.min(endMs, t + 2 * 3600000);
+        if (intervalos.length && winStart <= intervalos[intervalos.length - 1].end) {
+            intervalos[intervalos.length - 1].end = Math.max(intervalos[intervalos.length - 1].end, winEnd);
+        } else {
+            intervalos.push({ start: winStart, end: winEnd });
+        }
+    }
 
-        const ev = evaluateMansionWindow(dt, mapa, calculoNatal, mansaoObj);
+    // Estágio 2: varredura fina de 20 em 20 minutos dentro de cada passagem detectada
+    const candidatos = [];
+    const STEP_MS = 20 * 60000;
+    for (const bloco of intervalos) {
+        for (let t = bloco.start; t <= bloco.end; t += STEP_MS) {
+            const dt = new Date(t);
+            const luaLonFast = getPlanetLon("Moon", Astronomy.MakeTime(dt));
+            const mNum = Math.floor(luaLonFast / MANSION_SPAN) + 1;
+            if (mNum !== targetNum) continue;
 
-        if (faseFiltro === "crescente" && ev.faseLua !== "Crescente") continue;
-        if (faseFiltro === "minguante" && ev.faseLua !== "Minguante") continue;
+            const ev = evaluateMansionWindow(dt, mapa, calculoNatal, mansaoObj);
 
-        if (anguloFiltro === "asc" && ev.casaLua !== 1) continue;
-        if (anguloFiltro === "mc" && ev.casaLua !== 10) continue;
-        if (anguloFiltro === "angular" && ![1, 10, 7, 4].includes(ev.casaLua)) continue;
-        if (anguloFiltro === "qualquer" && ![1, 10, 11, 5, 7, 4].includes(ev.casaLua)) continue;
+            if (somenteAptas && !ev.aptoTalisma) continue;
+            if (ev.statusLabel === "Não Qualificado") continue;
 
-        if (ev.score < 50) continue;
-        candidatos.push(ev);
+            if (faseFiltro === "crescente" && ev.faseLua !== "Crescente") continue;
+            if (faseFiltro === "minguante" && ev.faseLua !== "Minguante") continue;
+
+            const isAsc = ev.casaLua === 1 || ev.angularidadeReal?.angulo === "ASC";
+            const isMc = ev.casaLua === 10 || ev.angularidadeReal?.angulo === "MC";
+            const isAngular = [1, 10, 7, 4].includes(ev.casaLua) || Boolean(ev.angularidadeReal);
+
+            if (anguloFiltro === "asc" && !isAsc) continue;
+            if (anguloFiltro === "mc" && !isMc) continue;
+            if (anguloFiltro === "angular" && !isAngular) continue;
+            if (anguloFiltro === "qualquer" && ![1, 10, 11, 5, 7, 4].includes(ev.casaLua) && !ev.angularidadeReal) continue;
+
+            candidatos.push(ev);
+        }
+    }
+
+    // Deduplicação inteligente em blocos de 4h: sempre preserva o melhor minuto do bloco
+    const candidatosPorQualidade = [...candidatos].sort(compareMansionQuality);
+    const dedup = [];
+    for (const c of candidatosPorQualidade) {
+        const ms = new Date(c.dataIso).getTime();
+        const clash = dedup.some((x) => Math.abs(new Date(x.dataIso).getTime() - ms) < 4 * 3600000);
+        if (!clash) dedup.push(c);
     }
 
     if (ordenarPor === "qualidade") {
-        candidatos.sort((a, b) => b.score - a.score || new Date(a.dataIso) - new Date(b.dataIso));
+        dedup.sort(compareMansionQuality);
     } else {
-        candidatos.sort((a, b) => new Date(a.dataIso) - new Date(b.dataIso));
+        dedup.sort((a, b) => new Date(a.dataIso) - new Date(b.dataIso));
     }
 
-    const filtrados = [];
-    for (const c of candidatos) {
-        const ms = new Date(c.dataIso).getTime();
-        const clashIdx = filtrados.findIndex((x) => Math.abs(new Date(x.dataIso).getTime() - ms) < 4 * 3600000);
-        if (clashIdx === -1) {
-            filtrados.push(c);
-        } else if (c.score > filtrados[clashIdx].score) {
-            filtrados[clashIdx] = c;
-        }
-        if (filtrados.length >= 16) break;
-    }
-
-    return filtrados;
+    return dedup.slice(0, 18);
 }
 
 function getTalismanRitualSheet(planeta = "Vênus") {

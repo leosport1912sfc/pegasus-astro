@@ -390,7 +390,7 @@ function getPointInfo(nome, calculo) {
 }
 
 /* ==========================================================================
-   LOTES DE ENCONTROS, ROMANCE E CASAMENTO + DODECATEMÓRIA + NODOS
+   LOTES DE ENCONTROS, ROMANCE E CASAMENTO + DODECATEMÓRIA + NODOS (UNIFICADOS)
    ========================================================================== */
 function syncMarriageAndErosLots(calculo, mapa) {
     const ascLon = norm360(calculo.angulos.asc.lon);
@@ -452,16 +452,28 @@ function syncMarriageAndErosLots(calculo, mapa) {
     const sexo = String(mapa?.sexo || "nao_informado").toLowerCase();
     const lotesRelacionamento = [];
 
-    const casValensLon = isDiurna ? (ascLon + dscLon - venLon) : (ascLon + venLon - dscLon);
+    // 1. Casamento (Árabe): ASC + DSC − Vênus (Dia e Noite · sem inversão)
+    lotesRelacionamento.push(buildLotObj(
+        "Casamento (Árabe)",
+        "Sahm al-Tazwīj",
+        ascLon + dscLon - venLon,
+        "ASC + Cúspide VII − Vênus (Dia e Noite · sem inversão)",
+        "casamento",
+        "Lote do Casamento (Árabe): mede a distância de Vênus até a Cúspide da Casa 7 sem inversão noturna, servindo como ponto direto de união formal."
+    ));
+
+    // 2. Casamento (Vettius Valens, Livro II): Vênus − Júpiter (inverte por seita)
+    const casValensLon = isDiurna ? (ascLon + venLon - jupLon) : (ascLon + jupLon - venLon);
     lotesRelacionamento.push(buildLotObj(
         "Casamento (Valens)",
         "Sahm al-Tazwīj (Wālīs)",
         casValensLon,
-        isDiurna ? "ASC + Cúspide VII − Vênus (Diurno)" : "ASC + Vênus − Cúspide VII (Noturno)",
+        isDiurna ? "ASC + Vênus − Júpiter (Diurno)" : "ASC + Júpiter − Vênus (Noturno)",
         "casamento",
-        "Lote do Casamento (Valens): mede a distância entre Vênus e a Casa 7, servindo como gatilho preciso de união formal e confirmação dupla em profecções e direções."
+        "Lote do Casamento (Vettius Valens, Livro II): conecta os dois benéficos (Vênus e Júpiter) para avaliar harmonia conjugal, suporte mútuo e formalização duradoura."
     ));
 
+    // 3. Lotes de Casamento por Gênero (Hermes / Abū Maʿshar · sem inversão)
     if (sexo === "masculino") {
         lotesRelacionamento.push(buildLotObj(
             "Casamento (Homens · Hermes)",
@@ -492,6 +504,7 @@ function syncMarriageAndErosLots(calculo, mapa) {
         );
     }
 
+    // 4. União / Encontro (Abū Maʿshar 7.2): Vênus − Sol (inverte à noite)
     const uniaoLon = isDiurna ? (ascLon + venLon - solLon) : (ascLon + solLon - venLon);
     lotesRelacionamento.push(buildLotObj(
         "União / Encontro (Abū Maʿshar 7.2)",
@@ -502,6 +515,7 @@ function syncMarriageAndErosLots(calculo, mapa) {
         "Lote da União e do Encontro (Abū Maʿshar 7.2): mostra o ato de se unir, o primeiro encontro marcante e o início de um namoro ou laço afetivo."
     ));
 
+    // 5. Eros (Paulo de Alexandria): Vênus − Espírito (inverte à noite)
     const erosLon = isDiurna ? (ascLon + venLon - espiritoLon) : (ascLon + espiritoLon - venLon);
     lotesRelacionamento.push(buildLotObj(
         "Eros",
@@ -512,26 +526,28 @@ function syncMarriageAndErosLots(calculo, mapa) {
         "Lote Hermético de Eros: revela o desejo, a atração mútua e os envolvimentos afetivos que precedem ou definem um relacionamento."
     ));
 
-    const amorPrazerLon = isDiurna ? (ascLon + venLon - fortunaLon) : (ascLon + fortunaLon - venLon);
+    // 6. Amor e Prazer (Abū Maʿshar 5.3 / Valens / Bonatti): Espírito − Fortuna (inverte à noite)
+    const amorPrazerLon = isDiurna ? (ascLon + espiritoLon - fortunaLon) : (ascLon + fortunaLon - espiritoLon);
     lotesRelacionamento.push(buildLotObj(
         "Amor e Prazer (Abū Maʿshar 5.3)",
         "Sahm al-Maḥabba wa-l-Ladhdha",
         amorPrazerLon,
-        isDiurna ? "ASC + Vênus − Fortuna (Diurno)" : "ASC + Fortuna − Vênus (Noturno)",
+        isDiurna ? "ASC + Espírito − Fortuna (Diurno)" : "ASC + Fortuna − Espírito (Noturno)",
         "romance",
-        "Lote do Amor e Prazer (Casa 5 · Abū Maʿshar 5.3): distingue-se do contrato matrimonial ao mostrar paixão, romance, namoro e contentamento afetivo mútuo."
+        "Lote do Amor e Prazer (Casa 5 · Abū Maʿshar 5.3 / Bonatti): conecta o eixo Espírito–Fortuna para mostrar romance, deleite, namoro e harmonia afetiva."
     ));
 
-    const facilidadeLon = isDiurna ? (ascLon + venLon - luaLon) : (ascLon + luaLon - venLon);
+    // 7. Facilidade no Casamento (Abū Maʿshar 7.4): ASC + Lua − Vênus (sem inversão)
     lotesRelacionamento.push(buildLotObj(
         "Facilidade no Casamento (Abū Maʿshar 7.4)",
         "Sahm Taysīr al-Tazwīj",
-        facilidadeLon,
-        isDiurna ? "ASC + Vênus − Lua (Diurno)" : "ASC + Lua − Vênus (Noturno)",
+        ascLon + luaLon - venLon,
+        "ASC + Lua − Vênus (Dia e Noite · sem inversão)",
         "encontro",
-        "Lote da Facilidade no Casamento (Abū Maʿshar 7.4): indica a fluidez para encontrar um par e engatar relação; ativado por benéficos, abre portas para conhecer alguém."
+        "Lote da Facilidade no Casamento (Abū Maʿshar 7.4): indica a fluidez e o desimpedimento para encontrar um par e avançar ao compromisso."
     ));
 
+    // 8. Núpcias / Celebração (Al-Bīrūnī): Júpiter − Vênus (inverte à noite)
     const nupciasLon = isDiurna ? (ascLon + jupLon - venLon) : (ascLon + venLon - jupLon);
     lotesRelacionamento.push(buildLotObj(
         "Núpcias / Celebração (Al-Bīrūnī)",
@@ -700,8 +716,11 @@ function buildRelationshipTimingAnalysis(calculo, mapa, refDate = new Date(), ta
             const dscSRLon = norm360(ascSRLon + 180);
             const sexo = String(mapa?.sexo || "nao_informado").toLowerCase();
             const srSpecs = [
-                { nome: "Casamento (Valens) na RS", lon: isDiurnaSR ? norm360(ascSRLon + dscSRLon - venSR) : norm360(ascSRLon + venSR - dscSRLon) }
+                { nome: "Casamento (Árabe) na RS", lon: norm360(ascSRLon + dscSRLon - venSR) }
             ];
+            if (jupSR !== null) {
+                srSpecs.push({ nome: "Casamento (Valens) na RS", lon: isDiurnaSR ? norm360(ascSRLon + venSR - jupSR) : norm360(ascSRLon + jupSR - venSR) });
+            }
             if (sexo === "masculino" && satSR !== null) srSpecs.push({ nome: "Casamento (Homens · Hermes) na RS", lon: norm360(ascSRLon + venSR - satSR) });
             else if (sexo === "feminino") {
                 if (marSR !== null && luaSR !== null) srSpecs.push({ nome: "Casamento (Mulheres · Valens) na RS", lon: norm360(ascSRLon + marSR - luaSR) });

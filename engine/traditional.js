@@ -223,16 +223,19 @@ function evaluatePlanet(planet, sunLon, ascSignIndex, isDiurnal) {
         houseScore += 2;
     }
 
+    /* Condições Solares padronizadas (Al-Bīrūnī / Abū Maʿshar / Lilly):
+       Cazimi ≤ 17' · Combusto ≤ 8°30' (Lua ≤ 12°) · Sob os Raios ≤ 15° (17° para Lua) */
     let solarCondition = "Livre";
     if (planet.nome !== "Sol") {
         let dist = Math.abs(planet.lon - sunLon);
         if (dist > 180) dist = 360 - dist;
-        const combustLimit = planet.nome === "Lua" ? 8.5 : ["Mercúrio", "Vênus"].includes(planet.nome) ? 11 : planet.nome === "Marte" ? 11.5 : 12;
+        const combustLimit = planet.nome === "Lua" ? 12.0 : 8.5;
+        const raysLimit = planet.nome === "Lua" ? 17.0 : 15.0;
         const inChariot = rulers.domicilio === planet.nome || rulers.exaltacao === planet.nome;
 
         if (dist <= 17 / 60) solarCondition = "Cazimi";
         else if (dist <= combustLimit) solarCondition = inChariot ? "Combusto (em sua carruagem)" : "Combusto";
-        else if (dist <= 17) solarCondition = inChariot ? "Sob os raios (em sua carruagem)" : "Sob os raios";
+        else if (dist <= raysLimit) solarCondition = inChariot ? "Sob os raios (em sua carruagem)" : "Sob os raios";
     }
 
     const pitted = PITTED_DEGREES[pos.signIndex].includes(pos.ordinalDeg);
@@ -310,26 +313,35 @@ function calcArabicParts(asc, planets, isDiurnal, options = {}) {
             lotCategory: "romance",
             formula: isDiurnal ? "ASC + Vênus − Espírito (Diurno)" : "ASC + Espírito − Vênus (Noturno)"
         }),
-        enrichLot(part(planets.Vênus.lon, fortuna.lon), {
+        // Lote do Amor e Prazer (Abū Maʿshar 5.3 / Valens / Bonatti): Espírito − Fortuna (inverte à noite)
+        enrichLot(part(espirito.lon, fortuna.lon), {
             nome: "Amor e Prazer (Abū Maʿshar 5.3)",
             arabe: "Sahm al-Maḥabba wa-l-Ladhdha",
             isRelationshipLot: true,
             lotCategory: "romance",
-            formula: isDiurnal ? "ASC + Vênus − Fortuna (Diurno)" : "ASC + Fortuna − Vênus (Noturno)"
+            formula: isDiurnal ? "ASC + Espírito − Fortuna (Diurno)" : "ASC + Fortuna − Espírito (Noturno)"
         }),
         enrichLot(part(planets.Júpiter.lon, espirito.lon), { nome: "Vitória", arabe: "Sahm al-Ghalaba" }),
         enrichLot(part(fortuna.lon, planets.Mercúrio.lon), { nome: "Necessidade", arabe: "Sahm al-Ḍarūra" }),
-        // 1. Lote do Casamento (Valens · Fórmula Geral com Cúspide da Casa 7 · inverte à noite)
-        enrichLot(part(dsc, planets.Vênus.lon), {
+        // 1. Lote do Casamento Geral (Árabe: ASC + DSC − Vênus, sem inversão)
+        enrichLot(fixedPart(dsc, planets.Vênus.lon), {
+            nome: "Casamento (Árabe)",
+            arabe: "Sahm al-Tazwīj",
+            isRelationshipLot: true,
+            lotCategory: "casamento",
+            formula: "ASC + Cúspide VII − Vênus (Dia e Noite · sem inversão)"
+        }),
+        // 2. Lote do Casamento Geral (Vettius Valens, Livro II: Vênus − Júpiter, inverte por seita)
+        enrichLot(part(planets.Vênus.lon, planets.Júpiter.lon), {
             nome: "Casamento (Valens)",
             arabe: "Sahm al-Tazwīj (Wālīs)",
             isRelationshipLot: true,
             lotCategory: "casamento",
-            formula: isDiurnal ? "ASC + Cúspide VII − Vênus (Diurno)" : "ASC + Vênus − Cúspide VII (Noturno)"
+            formula: isDiurnal ? "ASC + Vênus − Júpiter (Diurno)" : "ASC + Júpiter − Vênus (Noturno)"
         })
     ];
 
-    // 2. Lotes Específicos por Gênero (Tradição Persa/Árabe · sem inversão noturna)
+    // 3. Lotes Específicos por Gênero (Tradição Persa/Árabe · sem inversão noturna)
     if (sexo === "masculino") {
         partes.push(
             enrichLot(fixedPart(planets.Vênus.lon, planets.Saturno.lon), {
@@ -359,7 +371,7 @@ function calcArabicParts(asc, planets, isDiurnal, options = {}) {
         );
     }
 
-    // 3. Lotes Específicos para Encontros, Facilidade e Celebração (Abū Maʿshar & Al-Bīrūnī)
+    // 4. Lotes Específicos para Encontros, Facilidade e Celebração (Abū Maʿshar & Al-Bīrūnī)
     partes.push(
         enrichLot(part(planets.Vênus.lon, planets.Sol.lon), {
             nome: "União / Encontro (Abū Maʿshar 7.2)",
@@ -368,12 +380,13 @@ function calcArabicParts(asc, planets, isDiurnal, options = {}) {
             lotCategory: "encontro",
             formula: isDiurnal ? "ASC + Vênus − Sol (Diurno)" : "ASC + Sol − Vênus (Noturno)"
         }),
-        enrichLot(part(planets.Vênus.lon, planets.Lua.lon), {
+        // Facilidade no Casamento (Abū Maʿshar 7.4): ASC + Lua − Vênus (sem inversão)
+        enrichLot(fixedPart(planets.Lua.lon, planets.Vênus.lon), {
             nome: "Facilidade no Casamento (Abū Maʿshar 7.4)",
             arabe: "Sahm Taysīr al-Tazwīj",
             isRelationshipLot: true,
             lotCategory: "encontro",
-            formula: isDiurnal ? "ASC + Vênus − Lua (Diurno)" : "ASC + Lua − Vênus (Noturno)"
+            formula: "ASC + Lua − Vênus (Dia e Noite · sem inversão)"
         }),
         enrichLot(part(planets.Júpiter.lon, planets.Vênus.lon), {
             nome: "Núpcias / Celebração (Al-Bīrūnī)",
@@ -464,7 +477,6 @@ function calcChartConditions(raw, evaluatedPlanets, partes, ascPos, isDiurnal) {
     const fortunas = [];
     const cautelas = [];
 
-    // 1. Planetas Angulares e em Júbilo
     const angulares = list.filter((p) => [1, 4, 7, 10].includes(p.house));
     if (angulares.length) {
         fortunas.push({
@@ -480,7 +492,6 @@ function calcChartConditions(raw, evaluatedPlanets, partes, ascPos, isDiurnal) {
         });
     }
 
-    // 2. Planetas em Hayz
     const emHayz = [];
     for (const p of list) {
         const diffSun = norm360(sunLon - p.lon);
@@ -500,7 +511,6 @@ function calcChartConditions(raw, evaluatedPlanets, partes, ascPos, isDiurnal) {
         });
     }
 
-    // 3. Regente do Signo Lunar
     const lua = evaluatedPlanets.Lua;
     const regLuaNome = SIGNS[lua.signIndex].regente;
     const regLua = evaluatedPlanets[regLuaNome];
@@ -512,7 +522,6 @@ function calcChartConditions(raw, evaluatedPlanets, partes, ascPos, isDiurnal) {
         });
     }
 
-    // 4. Lote da Fortuna em Aversão ao Ascendente (Casas 2, 6, 8, 12)
     const fortuna = partes[0];
     const fortHouse = ((fortuna.signIndex - ascPos.signIndex + 12) % 12) + 1;
     if ([2, 6, 8, 12].includes(fortHouse)) {
@@ -527,7 +536,6 @@ function calcChartConditions(raw, evaluatedPlanets, partes, ascPos, isDiurnal) {
         });
     }
 
-    // 5. Regentes da Casa 8 e Casa 12
     const c12Sign = SIGNS[(ascPos.signIndex + 11) % 12];
     const reg12 = evaluatedPlanets[c12Sign.regente];
     if (reg12) {
@@ -537,7 +545,6 @@ function calcChartConditions(raw, evaluatedPlanets, partes, ascPos, isDiurnal) {
         });
     }
 
-    // 6. Graus Poços (al-Ḥufar) e Condições Solares / Retrógrados
     const emPoco = list.filter((p) => p.pitted);
     if (emPoco.length) {
         cautelas.push({
@@ -557,7 +564,6 @@ function calcChartConditions(raw, evaluatedPlanets, partes, ascPos, isDiurnal) {
         });
     }
 
-    // 7. Rejeição / Aborrecimento Mútuo (al-Waḥsha)
     const rejeicoesMutuas = [];
     for (let i = 0; i < list.length; i++) {
         for (let j = i + 1; j < list.length; j++) {

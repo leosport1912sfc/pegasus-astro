@@ -64,17 +64,22 @@ function calcClassicalLots(ascLon, planets, diurnal, sexo = "nao_informado") {
     const espirito = diurnal
         ? norm360(ascLon + planets.Sol - planets.Lua)
         : norm360(ascLon + planets.Lua - planets.Sol);
-    // Lote de Eros (Paulus Alexandrinus / Vettius Valens)
+    // Lote Hermético de Eros (Paulo de Alexandria)
     const eros = diurnal
         ? norm360(ascLon + planets.Vênus - espirito)
         : norm360(ascLon + espirito - planets.Vênus);
-    // Lote do Casamento (Hermes / Abū Maʿshar por sexo + fórmula geral Asc + Dsc - Vênus)
+    // Lote do Casamento (Hermes / Abū Maʿshar 7.1 e 7.6 — sem inversão)
     const casamentoHermes = sexo === "feminino"
         ? norm360(ascLon + planets.Saturno - planets.Vênus)
         : norm360(ascLon + planets.Vênus - planets.Saturno);
+    // Lote do Casamento Geral (Árabe: ASC + DSC - Vênus, sem inversão)
     const casamentoGeral = norm360(ascLon + dscLon - planets.Vênus);
+    // Lote do Casamento Geral (Vettius Valens, Livro II: Vênus - Júpiter, inverte por seita)
+    const casamentoValens = diurnal
+        ? norm360(ascLon + planets.Vênus - planets.Júpiter)
+        : norm360(ascLon + planets.Júpiter - planets.Vênus);
 
-    return { fortuna, espirito, eros, casamentoHermes, casamentoGeral };
+    return { fortuna, espirito, eros, casamentoHermes, casamentoGeral, casamentoValens };
 }
 
 /* ==========================================================================
@@ -87,7 +92,6 @@ function calcDistributionsByTerms(startLon, birthDate, refDate, latDeg, arcKey =
     const startSph = calcSphericalCoords(startLon, latDeg);
     const baseOA = startSph.oa;
 
-    // Constrói a linha do tempo percorrendo os Termos Egípcios nos próximos 85 graus
     const timeline = [];
     let curLon = norm360(startLon);
     let curAge = 0;
@@ -133,7 +137,6 @@ function calcDistributionsByTerms(startLon, birthDate, refDate, latDeg, arcKey =
 }
 
 function calcTriplicityLordsOfLife(diurnal, planets, ascLon) {
-    // Doroteu de Sidon & Abū Maʿshar: Triplicidades do Luminar da Seita (Sol diurno / Lua noturna)
     const lumNome = diurnal ? "Sol" : "Lua";
     const lumLon = planets[lumNome];
     const elem = SIGN_ELEMENT[Math.floor(lumLon / 30)];
@@ -157,9 +160,10 @@ function calcTriplicityLordsOfLife(diurnal, planets, ascLon) {
 }
 
 /* ==========================================================================
-   2. LIBERAÇÃO ZODIACAL (APHESIS — VETTIUS VALENS · FORTUNA, ESPÍRITO E EROS)
+   2. LIBERAÇÃO ZODIACAL (APHESIS — VETTIUS VALENS)
+   Picos (1º, 4º, 7º, 10º) sempre medidos a partir do Lote da Fortuna!
    ========================================================================== */
-function calcZodiacalReleasingFull(lotLon, ascSignIdx, birthDate, refDate) {
+function calcZodiacalReleasingFull(lotLon, fortuneSignIdx, ascSignIdx, birthDate, refDate) {
     const lotSignIdx = Math.floor(norm360(lotLon) / 30);
     const birthMs = birthDate.getTime();
     const targetDays = Math.max(0, (refDate.getTime() - birthMs) / 86400000);
@@ -171,11 +175,11 @@ function calcZodiacalReleasingFull(lotLon, ascSignIdx, birthDate, refDate) {
     let nivel2DoAtivo = [];
 
     for (let i = 0; i < 16 && accL1 < 95 * 365.2422; i++) {
-        const durL1 = VALENS_SIGN_YEARS[s1] * 360; // ano egípcio clássico de 360 dias (Valens)
+        const durL1 = VALENS_SIGN_YEARS[s1] * 360;
         const startD = accL1;
         const endD = accL1 + durL1;
         const ativo = targetDays >= startD && targetDays < endD;
-        const fromLot = ((s1 - lotSignIdx + 12) % 12) + 1;
+        const fromFortune = ((s1 - fortuneSignIdx + 12) % 12) + 1;
         const casaNatal = ((s1 - ascSignIdx + 12) % 12) + 1;
 
         const itemL1 = {
@@ -183,7 +187,8 @@ function calcZodiacalReleasingFull(lotLon, ascSignIdx, birthDate, refDate) {
             regente: SIGNS[s1].regente,
             anos: VALENS_SIGN_YEARS[s1],
             casaNatal,
-            pico: [1, 4, 7, 10].includes(fromLot),
+            casaFortuna: fromFortune,
+            pico: [1, 4, 7, 10].includes(fromFortune),
             inicio: fmtBR(addDaysIso(birthMs, startD)),
             fim: fmtBR(addDaysIso(birthMs, endD)),
             ativo
@@ -200,7 +205,7 @@ function calcZodiacalReleasingFull(lotLon, ascSignIdx, birthDate, refDate) {
                 const st2 = startD + accL2;
                 const en2 = Math.min(endD, st2 + durL2);
                 const ativo2 = targetDays >= st2 && targetDays < en2;
-                const fromLot2 = ((s2 - lotSignIdx + 12) % 12) + 1;
+                const fromFortune2 = ((s2 - fortuneSignIdx + 12) % 12) + 1;
                 const casa2 = ((s2 - ascSignIdx + 12) % 12) + 1;
 
                 nivel2DoAtivo.push({
@@ -208,7 +213,8 @@ function calcZodiacalReleasingFull(lotLon, ascSignIdx, birthDate, refDate) {
                     regente: SIGNS[s2].regente,
                     meses: VALENS_SIGN_YEARS[s2],
                     casaNatal: casa2,
-                    pico: [1, 4, 7, 10].includes(fromLot2),
+                    casaFortuna: fromFortune2,
+                    pico: [1, 4, 7, 10].includes(fromFortune2),
                     afrouxamento: loosing,
                     inicio: fmtBR(addDaysIso(birthMs, st2)),
                     fim: fmtBR(addDaysIso(birthMs, en2)),
@@ -243,10 +249,9 @@ function calcZodiacalReleasingFull(lotLon, ascSignIdx, birthDate, refDate) {
 function calcDecennials(planets, diurnal, birthDate, refDate) {
     const birthMs = birthDate.getTime();
     const daysPerMonth = 365.2422 / 12;
-    const totalCycleDays = 129 * daysPerMonth; // 10 anos e 9 meses
+    const totalCycleDays = 129 * daysPerMonth;
     const targetDays = Math.max(0, (refDate.getTime() - birthMs) / 86400000);
 
-    // Ordena os 7 planetas pela longitude zodiacal a partir do Luminar da Seita
     const startPlanet = diurnal ? "Sol" : "Lua";
     const startLon = planets[startPlanet];
     const order = Object.entries(planets)
@@ -318,7 +323,6 @@ function calcSolarReturnDistribution(mapa, birthDate, refDate, natalPlanets, nat
     const srAscSignIdx = Math.floor(srAng.asc / 30);
     const natalAscSignIdx = Math.floor(natalAscLon / 30);
 
-    // Lotes Anuais calculados dentro da Revolução Solar
     const srLots = calcClassicalLots(srAng.asc, srPlanets, srDiurnal, mapa.sexo);
     const checarLote = (nome, srLon, natLon) => {
         const casaSR = ((Math.floor(srLon / 30) - srAscSignIdx + 12) % 12) + 1;
@@ -347,7 +351,6 @@ function calcSolarReturnDistribution(mapa, birthDate, refDate, natalPlanets, nat
         checarLote("Lote de Eros", srLots.eros, natalLots.eros)
     ];
 
-    // Distribuição dos 12 meses solares pelos Termos Egípcios avançando 30° no ano a partir do ASC da RS
     const srMs = srDate.getTime();
     const refMs = refDate.getTime();
     const monthsDist = [];
@@ -420,7 +423,6 @@ function calcMultiPointProfections(natalAscLon, natalPlanets, natalLots, diurnal
         const casaAnual = ((anualSignIdx - ascSignIdx + 12) % 12) + 1;
         const casaMensal = ((mensalSignIdx - ascSignIdx + 12) % 12) + 1;
 
-        // Detecta encontros importantes (quando o ponto profectado cai no signo de Vênus, Regente 7, ASC ou Casa 7)
         const contatos = [];
         if (casaAnual === 1) contatos.push("Atinge o Ascendente");
         if (casaAnual === 7) contatos.push("Atinge a Casa 7 (Parcerias)");
@@ -446,7 +448,7 @@ function calcMultiPointProfections(natalAscLon, natalPlanets, natalLots, diurnal
 }
 
 /* ==========================================================================
-   6. DIREÇÕES PRIMÁRIAS EXPANDIDAS (PTOLOMEU / NAIBOD · DIRETO & CONVERSO)
+   6. DIREÇÕES PRIMÁRIAS EXPANDIDAS (OA para ASC · OD para DSC · RA para MC/Planetas)
    ========================================================================== */
 function calcExpandedPrimaryDirections(natalAscLon, natalMcLon, natalPlanets, natalLots, mapa, birthDate, refDate, arcKey = "ptolemy") {
     const arcPerYear = arcKey === "naibod" ? 0.985647 : 1.0;
@@ -455,56 +457,66 @@ function calcExpandedPrimaryDirections(natalAscLon, natalMcLon, natalPlanets, na
     const ascSignIdx = Math.floor(natalAscLon / 30);
     const r7Nome = SIGNS[(ascSignIdx + 6) % 12].regente;
 
+    const getCoord = (lon, mode) => {
+        const sph = calcSphericalCoords(lon, mapa.latitude);
+        if (mode === "oa") return sph.oa;
+        if (mode === "od") return norm360(2 * sph.ra - sph.oa); // OD = RA + AD = 2*RA - OA
+        return sph.ra;
+    };
+
     const significators = [
-        { nome: "ASC", lon: natalAscLon, useOA: true },
-        { nome: "MC", lon: natalMcLon, useOA: false },
-        { nome: "DSC (Casa 7)", lon: norm360(natalAscLon + 180), useOA: true },
-        { nome: "Vênus", lon: natalPlanets.Vênus, useOA: false },
-        { nome: `Regente 7 (${r7Nome})`, lon: natalPlanets[r7Nome], useOA: false },
-        { nome: "Sol", lon: natalPlanets.Sol, useOA: false },
-        { nome: "Lua", lon: natalPlanets.Lua, useOA: false },
-        { nome: "Lote do Casamento", lon: natalLots.casamentoHermes, useOA: true }
+        { nome: "ASC", lon: natalAscLon, mode: "oa" },
+        { nome: "MC", lon: natalMcLon, mode: "ra" },
+        { nome: "DSC (Casa 7)", lon: norm360(natalAscLon + 180), mode: "od" },
+        { nome: "Vênus", lon: natalPlanets.Vênus, mode: "ra" },
+        { nome: `Regente 7 (${r7Nome})`, lon: natalPlanets[r7Nome], mode: "ra" },
+        { nome: "Sol", lon: natalPlanets.Sol, mode: "ra" },
+        { nome: "Lua", lon: natalPlanets.Lua, mode: "ra" },
+        { nome: "Lote do Casamento", lon: natalLots.casamentoHermes, mode: "oa" }
     ];
 
     const contatos = [];
     for (const sig of significators) {
-        const sSph = calcSphericalCoords(sig.lon, mapa.latitude);
-        const sCoord = sig.useOA ? sSph.oa : sSph.ra;
+        const sCoord = getCoord(sig.lon, sig.mode);
 
         for (const [promNome, promLon] of Object.entries(natalPlanets)) {
             if (sig.nome === promNome) continue;
-            const pSph = calcSphericalCoords(promLon, mapa.latitude);
-            const pCoord = sig.useOA ? pSph.oa : pSph.ra;
 
             for (const asp of PTOLEMAIC_ASPECTS) {
-                // Movimento Direto
-                const arcDir = norm360(pCoord - sCoord - asp.deg);
-                const ageDir = arcDir / arcPerYear;
-                if (ageDir >= Math.max(0, ageNow - 3) && ageDir <= ageNow + 5) {
-                    contatos.push({
-                        movimento: "Direto",
-                        significador: sig.nome,
-                        aspecto: `${asp.glyph} ${asp.nome}`,
-                        promissor: promNome,
-                        idade: Number(ageDir.toFixed(2)),
-                        dataAprox: fmtBR(addDaysIso(birthMs, ageDir * 365.2422)),
-                        ativo: Math.abs(ageDir - ageNow) <= 0.75
-                    });
-                }
+                const offsets = asp.deg === 0 || asp.deg === 180 ? [asp.deg] : [asp.deg, 360 - asp.deg];
+                for (const off of offsets) {
+                    const targetLon = norm360(promLon + off);
+                    const pCoord = getCoord(targetLon, sig.mode);
 
-                // Movimento Converso
-                const arcConv = norm360(sCoord - pCoord - asp.deg);
-                const ageConv = arcConv / arcPerYear;
-                if (ageConv >= Math.max(0, ageNow - 2.5) && ageConv <= ageNow + 4 && [0, 60, 120, 180].includes(asp.deg)) {
-                    contatos.push({
-                        movimento: "Converso",
-                        significador: sig.nome,
-                        aspecto: `${asp.glyph} ${asp.nome}`,
-                        promissor: promNome,
-                        idade: Number(ageConv.toFixed(2)),
-                        dataAprox: fmtBR(addDaysIso(birthMs, ageConv * 365.2422)),
-                        ativo: Math.abs(ageConv - ageNow) <= 0.75
-                    });
+                    // Movimento Direto
+                    const arcDir = norm360(pCoord - sCoord);
+                    const ageDir = arcDir / arcPerYear;
+                    if (ageDir >= Math.max(0, ageNow - 3) && ageDir <= ageNow + 5) {
+                        contatos.push({
+                            movimento: "Direto",
+                            significador: sig.nome,
+                            aspecto: `${asp.glyph} ${asp.nome}`,
+                            promissor: promNome,
+                            idade: Number(ageDir.toFixed(2)),
+                            dataAprox: fmtBR(addDaysIso(birthMs, ageDir * 365.2422)),
+                            ativo: Math.abs(ageDir - ageNow) <= 0.75
+                        });
+                    }
+
+                    // Movimento Converso
+                    const arcConv = norm360(sCoord - pCoord);
+                    const ageConv = arcConv / arcPerYear;
+                    if (ageConv >= Math.max(0, ageNow - 2.5) && ageConv <= ageNow + 4 && [0, 60, 120, 180].includes(asp.deg)) {
+                        contatos.push({
+                            movimento: "Converso",
+                            significador: sig.nome,
+                            aspecto: `${asp.glyph} ${asp.nome}`,
+                            promissor: promNome,
+                            idade: Number(ageConv.toFixed(2)),
+                            dataAprox: fmtBR(addDaysIso(birthMs, ageConv * 365.2422)),
+                            ativo: Math.abs(ageConv - ageNow) <= 0.75
+                        });
+                    }
                 }
             }
         }
@@ -526,12 +538,10 @@ function buildLoveFunnel(mapa, natalAscLon, natalPlanets, natalLots, diurnal, re
     const r7Nome = SIGNS[(ascSignIdx + 6) % 12].regente;
     const sexo = mapa.sexo || "nao_informado";
 
-    // Regra de Doroteu & Abū Maʿshar por gênero/seita
     const sigGenero = sexo === "feminino"
         ? (diurnal ? "Sol (mulher · carta diurna)" : "Marte (mulher · carta noturna)")
         : (diurnal ? "Vênus (homem · carta diurna)" : "Lua (homem · carta noturna)");
 
-    // Trânsitos na data de referência sobre os Lotes do Casamento e Eros
     const curPlanets = getNatalPlanetsLon(refDate);
     const ativacoesLotes = [];
     for (const [lNome, lLon] of [
@@ -546,7 +556,6 @@ function buildLoveFunnel(mapa, natalAscLon, natalPlanets, natalLots, diurnal, re
         }
     }
 
-    // Próxima Lua Nova ou Lua Cheia no mesmo signo do Lote do Casamento ou Eros (±15 dias)
     const luacoesNosLotes = [];
     const lotSignCas = Math.floor(natalLots.casamentoHermes / 30);
     const lotSignEros = Math.floor(natalLots.eros / 30);
@@ -561,7 +570,6 @@ function buildLoveFunnel(mapa, natalAscLon, natalPlanets, natalLots, diurnal, re
         }
     }
 
-    // Confirmações ativas no funil
     const confirmacoes = [];
     const pdAmor = (pdExp.contatos || []).filter((c) =>
         c.ativo && (c.significador.includes("DSC") || c.significador.includes("Vênus") || c.significador.includes("Regente 7") || c.significador.includes("Casamento"))
@@ -589,6 +597,7 @@ function buildLoveFunnel(mapa, natalAscLon, natalPlanets, natalLots, diurnal, re
             porGeneroSeita: sigGenero,
             loteCasamentoHermes: decomposeLon(natalLots.casamentoHermes).formatado,
             loteCasamentoGeral: decomposeLon(natalLots.casamentoGeral).formatado,
+            loteCasamentoValens: decomposeLon(natalLots.casamentoValens).formatado,
             loteEros: decomposeLon(natalLots.eros).formatado
         },
         confirmacoes,
@@ -616,14 +625,15 @@ function computeAdvancedPredictions(mapa, refDateInput, arcKey = "ptolemy") {
 
     const ascSignIdx = Math.floor(natalAngles.asc / 30);
     const natalLots = calcClassicalLots(natalAngles.asc, natalPlanets, diurnal, mapa.sexo);
+    const fortuneSignIdx = Math.floor(natalLots.fortuna / 30);
 
     const distAsc = calcDistributionsByTerms(natalAngles.asc, birthDate, safeRef, mapa.latitude, key);
     const distFortuna = calcDistributionsByTerms(natalLots.fortuna, birthDate, safeRef, mapa.latitude, key);
     const triplicidadesVida = calcTriplicityLordsOfLife(diurnal, natalPlanets, natalAngles.asc);
 
-    const zrFortuna = calcZodiacalReleasingFull(natalLots.fortuna, ascSignIdx, birthDate, safeRef);
-    const zrEspirito = calcZodiacalReleasingFull(natalLots.espirito, ascSignIdx, birthDate, safeRef);
-    const zrEros = calcZodiacalReleasingFull(natalLots.eros, ascSignIdx, birthDate, safeRef);
+    const zrFortuna = calcZodiacalReleasingFull(natalLots.fortuna, fortuneSignIdx, ascSignIdx, birthDate, safeRef);
+    const zrEspirito = calcZodiacalReleasingFull(natalLots.espirito, fortuneSignIdx, ascSignIdx, birthDate, safeRef);
+    const zrEros = calcZodiacalReleasingFull(natalLots.eros, fortuneSignIdx, ascSignIdx, birthDate, safeRef);
 
     const decenios = calcDecennials(natalPlanets, diurnal, birthDate, safeRef);
     const srDist = calcSolarReturnDistribution(mapa, birthDate, safeRef, natalPlanets, natalAngles.asc, natalLots, diurnal);

@@ -114,10 +114,10 @@ function getAllImagesManifest() {
   return { mansoes, capitulos };
 }
 
-function computeFullChart(mapa, refDate = new Date()) {
+function computeFullChart(mapa, refDate = new Date(), options = {}) {
   const raw = calculateChartPositions(mapa);
   const base = analyzeTraditionalChart(raw, { seitaModo: mapa.seitaModo, sexo: mapa.sexo });
-  const calculo = enrichChartWithTexts(base, mapa, refDate);
+  const calculo = enrichChartWithTexts(base, mapa, refDate, options);
   const direcoesPrimarias = calculatePrimaryDirections(calculo, mapa, refDate);
   const sintesePreditiva = buildIntegratedPredictiveSynthesis(
     calculo,
@@ -342,7 +342,8 @@ app.get("/api/mapas/:id/previsoes", (req, res) => {
     if (!mapa) return res.status(404).json({ erro: "Mapa não encontrado." });
     const refDate = req.query.data ? new Date(`${req.query.data}T12:00:00Z`) : new Date();
     const safeDate = Number.isNaN(refDate.getTime()) ? new Date() : refDate;
-    const c = computeFullChart(mapa, safeDate);
+    const firdariaNocturna = req.query.firdariaNocturna === "bonatti" ? "bonatti" : "abumashar";
+    const c = computeFullChart(mapa, safeDate, { firdariaNocturna });
     const payload = {
       mapa,
       dataReferencia: safeDate.toISOString().slice(0, 10),

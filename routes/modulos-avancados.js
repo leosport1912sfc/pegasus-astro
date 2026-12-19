@@ -229,13 +229,14 @@ module.exports = function createModulosAvancadosRouter(db, computeFullChart) {
             const mapa = db.buscarPorId(req.params.id);
             if (!mapa) return res.status(404).json({ erro: "Mapa não encontrado." });
             const c = computeFullChart(mapa, new Date());
-            const { mansaoNum, dias, faseLua, angulo, ordenarPor } = req.body || {};
+            const { mansaoNum, dias, faseLua, angulo, ordenarPor, somenteAptas } = req.body || {};
             res.json(searchMansionTalismanWindows(mapa, {
                 mansaoNum: mansaoNum || 6,
                 dias: dias || 28,
                 faseLua: faseLua || "qualquer",
                 angulo: angulo || "qualquer",
-                ordenarPor: ordenarPor || "proximo"
+                ordenarPor: ordenarPor || "proximo",
+                somenteAptas: Boolean(somenteAptas)
             }, 28, c));
         } catch (err) {
             res.status(500).json({ erro: "Falha ao buscar janelas de Mansão Lunar.", detalhe: err.message });
