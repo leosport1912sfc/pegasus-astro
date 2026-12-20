@@ -1205,3 +1205,464 @@ details[open]>summary .pill {
         padding-left: 8px;
     }
 }
+/* ==========================================================================
+   CANOPY MOBILE APP SHELL — EXCLUSIVO PARA TELAS MOBILE (<= 820px)
+   Desktop (>= 821px) permanece 100% inalterado.
+   ========================================================================== */
+.mobile-canopy-topbar,
+.mobile-canopy-bottomnav,
+.mcs-overlay {
+    display: none !important;
+}
+
+@media (max-width: 820px) {
+    /* 1. Oculta a barra desktop carregada e ativa a Top Bar compacta estilo Canopy */
+    .navbar-top,
+    .navbar-bottom {
+        display: none !important;
+    }
+
+    .navbar {
+        position: sticky;
+        top: 0;
+        z-index: 50;
+        background: var(--bg-header);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        border-bottom: 1px solid var(--border);
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.10);
+    }
+
+    .navbar-inner {
+        padding: 8px 14px !important;
+    }
+
+    .mobile-canopy-topbar {
+        display: flex !important;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        width: 100%;
+    }
+
+    .mct-profile-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        background: transparent;
+        border: none;
+        padding: 2px 4px;
+        text-align: left;
+        color: var(--text-primary);
+        cursor: pointer;
+        min-width: 0;
+        flex: 1;
+    }
+
+    .mct-logo {
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+        border: 1px solid var(--border-strong);
+        object-fit: contain;
+        background: #070b14;
+        padding: 2px;
+        flex-shrink: 0;
+    }
+
+    .mct-title-wrap {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+    }
+
+    .mct-kicker {
+        font-size: 0.62rem;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--accent-strong);
+        line-height: 1.15;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .mct-name-row {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        min-width: 0;
+    }
+
+    .mct-name-row strong {
+        font-family: var(--cms-font-heading);
+        font-size: 1.06rem;
+        font-weight: 600;
+        line-height: 1.2;
+        color: var(--text-primary);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .mct-chevron {
+        font-size: 0.78rem;
+        color: var(--accent);
+        flex-shrink: 0;
+    }
+
+    .mct-right-actions {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        flex-shrink: 0;
+    }
+
+    /* Botão estilo "Tarjetas" do Canopy */
+    .mct-pill-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 34px;
+        padding: 0 12px;
+        border-radius: 10px;
+        border: 1px solid var(--border-strong);
+        background: var(--accent-soft);
+        color: var(--accent-strong);
+        font-size: 0.78rem;
+        font-weight: 700;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: transform 0.14s ease, background 0.16s ease;
+    }
+
+    .mct-pill-btn:active {
+        transform: scale(0.96);
+    }
+
+    /* 2. Espaço inferior para a Bottom Tab Bar flutuante */
+    body {
+        padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)) !important;
+    }
+
+    .main-grid,
+    #main-content {
+        padding: 12px 12px 24px !important;
+        gap: 12px !important;
+    }
+
+    /* 3. Estética de cartões e botões estilo Canopy Mobile */
+    .card,
+    .doc-section {
+        border-radius: 16px !important;
+        padding: 16px 15px !important;
+        box-shadow: 0 4px 16px -8px rgba(0, 0, 0, 0.20) !important;
+    }
+
+    .aspect-row,
+    .election-card,
+    .life-area-box,
+    .angle-box,
+    .qe-card,
+    .canopy-deck-card {
+        border-radius: 14px !important;
+    }
+
+    .btn-primary {
+        border-radius: 12px !important;
+        min-height: 44px;
+    }
+
+    /* 4. Bottom Navigation Bar flutuante estilo Canopy (5 ícones + destaque em pílula) */
+    .mobile-canopy-bottomnav {
+        display: block !important;
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 60;
+        padding: 8px 10px calc(10px + env(safe-area-inset-bottom, 0px));
+        pointer-events: none;
+    }
+
+    .mcb-dock {
+        pointer-events: auto;
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        align-items: center;
+        gap: 3px;
+        background: var(--bg-header);
+        backdrop-filter: blur(18px);
+        -webkit-backdrop-filter: blur(18px);
+        border: 1px solid var(--border-strong);
+        border-radius: 22px;
+        padding: 5px 6px;
+        box-shadow: 0 10px 30px -6px rgba(0, 0, 0, 0.36);
+        max-width: 520px;
+        margin: 0 auto;
+    }
+
+    .mcb-item {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        padding: 6px 2px;
+        border: none;
+        border-radius: 16px;
+        background: transparent;
+        color: var(--text-secondary);
+        cursor: pointer;
+        transition: background 0.18s ease, color 0.18s ease, transform 0.12s ease;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    .mcb-item:active {
+        transform: scale(0.94);
+    }
+
+    .mcb-item.active {
+        background: var(--accent-soft);
+        color: var(--accent-strong);
+        font-weight: 700;
+    }
+
+    .mcb-icon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        line-height: 1;
+    }
+
+    .mcb-label {
+        font-size: 0.66rem;
+        line-height: 1.1;
+        letter-spacing: 0.01em;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 100%;
+    }
+
+    /* 5. Bottom Sheet Modal estilo Canopy (Tarjetas / Mapas / Mais) */
+    .mcs-overlay {
+        display: flex !important;
+        position: fixed;
+        inset: 0;
+        z-index: 10000;
+        background: rgba(7, 11, 20, 0.56);
+        backdrop-filter: blur(4px);
+        -webkit-backdrop-filter: blur(4px);
+        align-items: flex-end;
+        justify-content: center;
+        opacity: 0;
+        transition: opacity 0.2s ease;
+    }
+
+    .mcs-overlay.hidden {
+        display: none !important;
+    }
+
+    .mcs-overlay.is-open {
+        opacity: 1;
+    }
+
+    .mcs-sheet {
+        width: 100%;
+        max-width: 560px;
+        max-height: 84vh;
+        background: var(--bg-card);
+        border: 1px solid var(--border-strong);
+        border-bottom: none;
+        border-radius: 24px 24px 0 0;
+        padding: 10px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+        box-shadow: 0 -14px 40px rgba(0, 0, 0, 0.38);
+        display: flex;
+        flex-direction: column;
+        transform: translateY(24px);
+        transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .mcs-overlay.is-open .mcs-sheet {
+        transform: translateY(0);
+    }
+
+    .mcs-grabber-wrap {
+        display: flex;
+        justify-content: center;
+        padding: 2px 0 10px;
+    }
+
+    .mcs-grabber {
+        width: 40px;
+        height: 4px;
+        border-radius: 99px;
+        background: var(--border-strong);
+    }
+
+    .mcs-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding-bottom: 10px;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .mcs-kicker {
+        display: block;
+        font-size: 0.65rem;
+        font-weight: 700;
+        letter-spacing: 0.11em;
+        color: var(--accent-strong);
+    }
+
+    .mcs-title {
+        font-family: var(--cms-font-heading);
+        font-size: 1.15rem;
+        font-weight: 600;
+        color: var(--text-primary);
+        margin: 2px 0 0;
+    }
+
+    .mcs-close {
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        border: 1px solid var(--border);
+        background: var(--bg-elevated);
+        color: var(--text-primary);
+        font-size: 1.25rem;
+        line-height: 1;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .mcs-body {
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        padding-top: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .mcs-section-lbl {
+        font-size: 0.67rem;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        color: var(--text-secondary);
+        margin: 2px 2px 2px;
+    }
+
+    .mcs-grid-2 {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    .mcs-card-tile {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        gap: 3px;
+        padding: 13px 10px;
+        border-radius: 14px;
+        border: 1px solid var(--border);
+        background: var(--bg-elevated);
+        color: var(--text-primary);
+        cursor: pointer;
+        transition: background 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+    }
+
+    .mcs-card-tile:active {
+        transform: scale(0.97);
+    }
+
+    .mcs-card-tile.is-active {
+        background: var(--accent);
+        border-color: var(--accent-strong);
+        color: #161108;
+    }
+
+    [data-theme="light"] .mcs-card-tile.is-active {
+        color: #fffaf0;
+    }
+
+    .mcs-tile-glyph {
+        font-size: 1.05rem;
+        color: var(--accent-strong);
+        line-height: 1;
+    }
+
+    .mcs-card-tile.is-active .mcs-tile-glyph,
+    .mcs-card-tile.is-active .mcs-tile-sub {
+        color: inherit;
+        opacity: 0.92;
+    }
+
+    .mcs-tile-label {
+        font-size: 0.84rem;
+        font-weight: 600;
+        line-height: 1.2;
+    }
+
+    .mcs-tile-sub {
+        font-size: 0.7rem;
+        color: var(--text-secondary);
+    }
+
+    .mcs-list-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+
+    .mcs-list-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        width: 100%;
+        padding: 12px 14px;
+        border-radius: 13px;
+        border: 1px solid var(--border);
+        background: var(--bg-elevated);
+        color: var(--text-primary);
+        font-size: 0.86rem;
+        font-weight: 500;
+        text-align: left;
+        cursor: pointer;
+    }
+
+    .mcs-list-row.is-active {
+        border-color: var(--accent);
+        background: var(--accent-soft);
+        font-weight: 700;
+    }
+
+    .mcs-row-arrow {
+        font-size: 1.15rem;
+        color: var(--accent);
+        line-height: 1;
+        flex-shrink: 0;
+    }
+
+    .mcs-divider {
+        height: 1px;
+        background: var(--border);
+        margin: 6px 0;
+    }
+
+    .mcs-actions-row {
+        display: grid;
+        grid-template-columns: 1.3fr 1fr 1fr;
+        gap: 8px;
+    }
+}
