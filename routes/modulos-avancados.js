@@ -23,6 +23,7 @@ const {
     validateMansionTalismanMoment,
     searchMansionTalismanWindows,
     getMansoesCatalogAndNow,
+    getCurrentLunarMansionStatus,
     getTalismanRitualSheet
 } = require("../engine/eleicoes-talismas-extra");
 const { buildCeuHojeExtra } = require("../engine/ceu-hoje-extra");
@@ -98,7 +99,8 @@ module.exports = function createModulosAvancadosRouter(db, computeFullChart) {
             const safeDate = Number.isNaN(refDate.getTime()) ? new Date() : refDate;
             const c = computeFullChart(mapa, safeDate);
             const extra = buildPrevisoesExtra(c, mapa, safeDate);
-            res.send(buildPredictiveBulletinHTML(mapa, c, extra));
+            const theme = (req.query.theme || req.body?.theme) === "dark" ? "dark" : "light";
+            res.send(buildPredictiveBulletinHTML(mapa, c, extra, { theme }));
         } catch (err) {
             res.status(500).send(`Erro ao gerar boletim: ${err.message}`);
         }
@@ -196,6 +198,52 @@ module.exports = function createModulosAvancadosRouter(db, computeFullChart) {
             res.json(validatePlanetaryTalismanMoment(safeDt, mapa, planeta || "Vênus"));
         } catch (err) {
             res.status(500).json({ erro: "Falha ao validar talismã.", detalhe: err.message });
+        }
+    });
+
+
+    router.get("/:id/talismas-extra/mansoes/wheel", (req, res) => {
+        try {
+            const mapa = db.buscarPorId(req.params.id);
+            if (!mapa) return res.status(404).json({ erro: "Mapa não encontrado." });
+            const dt = req.query.data ? new Date(req.query.data) : new Date();
+            const safeDt = Number.isNaN(dt.getTime()) ? new Date() : dt;
+            const cNatal = computeFullChart(mapa, safeDt);
+            const status = getCurrentLunarMansionStatus(mapa, cNatal, safeDt);
+
+            const { calculateChartPositions, norm360 } = require("../engine/ephemeris");
+            const { analyzeTraditionalChart } = require("../engine/traditional");
+            const fusoStr = mapa.fusoHorario || "-03:00";
+            const mTz = String(fusoStr).match(/^([+-])(\d{2}):(\d{2})$/);
+            const offMin = mTz ? (mTz[1] === "+" ? 1 : -1) * (Number(mTz[2]) * 60 + Number(mTz[3])) : -180;
+            const localDt = new Date(safeDt.getTime() + offMin * 60000);
+            const pad = (n) => String(n).padStart(2, "0");
+            const dataNascimento = `${localDt.getUTCFullYear()}-${pad(localDt.getUTCMonth() + 1)}-${pad(localDt.getUTCDate())}`;
+            const horaNascimento = `${pad(localDt.getUTCHours())}:${pad(localDt.getUTCMinutes())}:${pad(localDt.getUTCSeconds())}`;
+
+            const raw = calculateChartPositions({
+                ...mapa,
+                dataNascimento,
+                horaNascimento
+            });
+            const trad = analyzeTraditionalChart(raw, { seitaModo: "auto" });
+
+            res.json({
+                dataIso: safeDt.toISOString(),
+                dataLocalInput: `${dataNascimento}T${horaNascimento.slice(0, 5)}`,
+                dataLocalBR: `${pad(localDt.getUTCDate())}/${pad(localDt.getUTCMonth() + 1)}/${localDt.getUTCFullYear()} ${horaNascimento.slice(0, 5)}`,
+                cidade: mapa.cidade,
+                fusoHorario: fusoStr,
+                mansao: status.mansao,
+                avaliacao: status.avaliacao,
+                horasRestantes: status.horasRestantes,
+                proximaMansao: status.proximaMansao,
+                angulos: trad.angulos,
+                planetas: trad.planetas,
+                fortuna: trad.partes?.[0] || null
+            });
+        } catch (err) {
+            res.status(500).json({ erro: "Falha ao calcular Roda das Mansões Lunares.", detalhe: err.message });
         }
     });
 

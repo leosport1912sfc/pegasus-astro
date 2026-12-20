@@ -273,6 +273,108 @@ function buildMundaneAspects(raw) {
 }
 
 /* Orquestrador Principal do Módulo Céu de Hoje Extra */
+const MUNDANE_YEAR_CACHE = new Map();
+
+function fmtDateBRUtc(ms) {
+    const d = new Date(ms);
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${pad(d.getUTCDate())}/${pad(d.getUTCMonth() + 1)}/${d.getUTCFullYear()}`;
+}
+
+function buildAnnualMundaneCalendar(year) {
+    if (MUNDANE_YEAR_CACHE.has(year)) return MUNDANE_YEAR_CACHE.get(year);
+
+    const DAY_MS = 86400000;
+    const startYearMs = Date.UTC(year, 0, 1, 12, 0, 0);
+    const endYearMs = Date.UTC(year, 11, 31, 12, 0, 0);
+
+    // 1. Os 4 Ingressos Sazonais (0° Áries, 0° Câncer, 0° Libra, 0° Capricórnio)
+    const ingressSpecs = [
+        { nome: "Ingresso de Áries (Ano Novo Astrológico)", deg: 0, approxM: 2, approxD: 20 },
+        { nome: "Ingresso de Câncer (Solstício de Junho)", deg: 90, approxM: 5, approxD: 21 },
+        { nome: "Ingresso de Libra (Equinócio de Setembro)", deg: 180, approxM: 8, approxD: 22 },
+        { nome: "Ingresso de Capricórnio (Solstício de Dezembro)", deg: 270, approxM: 11, approxD: 21 }
+    ];
+
+    const ingressos = ingressSpecs.map((sp) => {
+        let lo = Date.UTC(year, sp.approxM, sp.approxD - 2, 0, 0, 0);
+        let hi = Date.UTC(year, sp.approxM, sp.approxD + 2, 23, 59, 0);
+        for (let i = 0; i < 16; i++) {
+            const mid = (lo + hi) / 2;
+            const lon = getPlanetLon("Sun", Astronomy.MakeTime(new Date(mid)));
+            const diff = ((lon - sp.deg + 540) % 360) - 180;
+            if (diff < 0) lo = mid;
+            else hi = mid;
+        }
+        const ex = new Date((lo + hi) / 2);
+        const pad = (n) => String(n).padStart(2, "0");
+        return {
+            nome: sp.nome,
+            dataBR: fmtDateBRUtc(ex.getTime()),
+            horaUtc: `${pad(ex.getUTCHours())}:${pad(ex.getUTCMinutes())} UTC`
+        };
+    });
+
+    // 2. Janelas de Retrogradação do Ano (Mercúrio, Vênus e Marte)
+    const retrogradações = [];
+    for (const [pNome, body] of [["Mercúrio", "Mercury"], ["Vênus", "Venus"], ["Marte", "Mars"]]) {
+        let inRx = false;
+        let rxStartMs = null;
+        let rxStartSign = "";
+        for (let ms = startYearMs; ms <= endYearMs; ms += DAY_MS) {
+            const l1 = getPlanetLon(body, Astronomy.MakeTime(new Date(ms - 12 * 3600000)));
+            const l2 = getPlanetLon(body, Astronomy.MakeTime(new Date(ms + 12 * 3600000)));
+            const spd = ((l2 - l1 + 540) % 360) - 180;
+            if (spd < 0 && !inRx) {
+                inRx = true;
+                rxStartMs = ms;
+                rxStartSign = SIGNS[Math.floor(norm360(l1) / 30)].nome;
+            } else if (spd >= 0 && inRx) {
+                const endSign = SIGNS[Math.floor(norm360(l2) / 30)].nome;
+                retrogradações.push({
+                    planeta: pNome,
+                    inicioBR: fmtDateBRUtc(rxStartMs),
+                    fimBR: fmtDateBRUtc(ms),
+                    signos: rxStartSign === endSign ? rxStartSign : `${rxStartSign} → ${endSign}`
+                });
+                inRx = false;
+                rxStartMs = null;
+            }
+        }
+        if (inRx && rxStartMs) {
+            const endLon = getPlanetLon(body, Astronomy.MakeTime(new Date(endYearMs)));
+            const endSign = SIGNS[Math.floor(norm360(endLon) / 30)].nome;
+            retrogradações.push({
+                planeta: pNome,
+                inicioBR: fmtDateBRUtc(rxStartMs),
+                fimBR: `31/12/${year} (continua)`,
+                signos: rxStartSign === endSign ? rxStartSign : `${rxStartSign} → ${endSign}`
+            });
+        }
+    }
+
+    // 3. Grande Conjunção Júpiter–Saturno vigente (De Magnis Coniunctionibus — Abū Maʿshar)
+    const midYearTm = Astronomy.MakeTime(new Date(Date.UTC(year, 5, 15, 12, 0, 0)));
+    const jupLon = getPlanetLon("Jupiter", midYearTm);
+    const satLon = getPlanetLon("Saturn", midYearTm);
+    const faseJS = norm360(jupLon - satLon);
+    const faseLabel = faseJS < 90 ? "Crescente (1º quarto · expansão inicial)"
+        : faseJS < 180 ? "Crescente (2º quarto · consolidação)"
+            : faseJS < 270 ? "Minguante (3º quarto · revisão)"
+                : "Minguante (4º quarto · fechamento de ciclo)";
+
+    const grandeConjuncao = {
+        cicloVigente: "Grande Conjunção de 21/12/2020 em Aquário 00°29' (Mutação para a Triplicidade de Ar · 2020–2040)",
+        proximaConjuncao: "31/10/2040 em Libra 17°55'",
+        distanciaAtual: `${faseJS.toFixed(1)}°`,
+        faseCiclo: faseLabel
+    };
+
+    const result = { ano: year, ingressos, retrogradacoes: retrogradações, grandeConjuncao };
+    MUNDANE_YEAR_CACHE.set(year, result);
+    return result;
+}
+
 function buildCeuHojeExtra(mapa, calculoNatal, { dataIso = null, lat = null, lng = null, fuso = null } = {}) {
     const dt = dataIso ? new Date(dataIso) : new Date();
     const safeDt = Number.isNaN(dt.getTime()) ? new Date() : dt;
@@ -341,6 +443,7 @@ function buildCeuHojeExtra(mapa, calculoNatal, { dataIso = null, lat = null, lng
 
     const transitosPessoais = buildPersonalDailyTransits(raw, vel, calculoNatal);
     const aspectosMundanos = buildMundaneAspects(raw);
+    const calendarioMundanoAnual = buildAnnualMundaneCalendar(safeDt.getUTCFullYear());
 
     return {
         dataIso: safeDt.toISOString(),
@@ -359,7 +462,8 @@ function buildCeuHojeExtra(mapa, calculoNatal, { dataIso = null, lat = null, lng
         senhorAno: calculoNatal?.profeccoes?.atual?.senhorAno || "",
         almutenFiguris: calculoNatal?.almuten?.vencedor || "",
         transitosPessoais,
-        aspectosMundanos
+        aspectosMundanos,
+        calendarioMundanoAnual
     };
 }
 

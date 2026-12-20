@@ -51,7 +51,8 @@ window.PrevisoesExtraUI = (() => {
     }
 
     try {
-      const url = `/api/mapas/${encodeURIComponent(mapaId)}/boletim-preditivo?data=${encodeURIComponent(dataRef)}`;
+      const theme = window.State?.theme === "dark" ? "dark" : "light";
+      const url = `/api/mapas/${encodeURIComponent(mapaId)}/boletim-preditivo?data=${encodeURIComponent(dataRef)}&theme=${encodeURIComponent(theme)}`;
       const res = await fetch(url);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const html = await res.text();
@@ -123,6 +124,7 @@ window.PrevisoesExtraUI = (() => {
     const zrEsp = d.liberacaoZodiacal?.espirito || {};
     const zrFort = d.liberacaoZodiacal?.fortuna || {};
     const intros = d.introducoes || {};
+    const subTab = window.State?.previsoesSubTab || "visao";
     const mesesDin = d.mesesDinamicos || [];
 
     const renderZRBlock = (titulo, subtitulo, zr) => `
@@ -185,7 +187,7 @@ window.PrevisoesExtraUI = (() => {
 
     host.innerHTML = `
       <!-- SÍNTESE INTEGRADA + SELOS DE CONVERGÊNCIA + SEITA RS × NATAL + BOLETIM PDF -->
-      <section class="card col-12">
+      <section class="card col-12" style="${subTab === "visao" ? "" : "display:none;"}">
         <div class="card-header">
           <div>
             <span class="kicker">MÓDULO AVANÇADO · CONVERGÊNCIA, SEITA RS × NATAL &amp; BOLETIM</span>
@@ -232,7 +234,7 @@ window.PrevisoesExtraUI = (() => {
       </section>
 
       <!-- PROFECÇÕES MÚLTIPLAS (ASC, FORTUNA, ESPÍRITO E CASAMENTO) -->
-      <section class="card col-12">
+      <section class="card col-12" style="${subTab === "direcoes" ? "" : "display:none;"}">
         <div class="card-header">
           <div>
             <span class="kicker">PROFECÇÕES SIMULTÂNEAS DOS 4 PILARES · IDADE ${d.idade} ANOS</span>
@@ -260,7 +262,7 @@ window.PrevisoesExtraUI = (() => {
       </section>
 
       <!-- LIBERAÇÃO ZODIACAL (ZODIACAL RELEASING) -->
-      <section class="card col-12">
+      <section class="card col-12" style="${subTab === "ciclos" ? "" : "display:none;"}">
         <div class="card-header">
           <div>
             <span class="kicker">AL-INTIHĀʾ AL-BURŪJĪ · LIBERAÇÃO ZODIACAL (VETTIUS VALENS)</span>
@@ -280,7 +282,7 @@ window.PrevisoesExtraUI = (() => {
       </section>
 
       <!-- ECLIPSES E LUNAÇÕES SOBRE O MAPA NATAL -->
-      <section class="card col-12">
+      <section class="card col-12" style="${subTab === "visao" ? "" : "display:none;"}">
         <div class="card-header">
           <div>
             <span class="kicker">SYZYGIAE · PRÓXIMOS 12 MESES (ORBE ≤ 3°)</span>
@@ -314,7 +316,7 @@ window.PrevisoesExtraUI = (() => {
       </section>
 
       <!-- VISÃO TEMÁTICA DINÂMICA DOS 12 MESES (LENTOS VS RÁPIDOS) -->
-      <section class="card col-12">
+      <section class="card col-12" style="${subTab === "anual" ? "" : "display:none;"}">
         <div class="card-header">
           <div>
             <span class="kicker">VISÃO TEMÁTICA DINÂMICA · CLIMA REAL DO MÊS (LENTOS VS. GATILHOS RÁPIDOS)</span>

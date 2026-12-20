@@ -2971,7 +2971,7 @@ function calculateSynastryAndSynchrony(calcA, mapaA, calcB, mapaB, refDate = new
         mapaB: { id: mapaB.id, nome: mapaB.nome, temperamento: tempB, seita: calcB.seita },
         sizigias: { a: sanA, b: sanB },
         sinteseSinastriaUnificada,
-        termometro: { score: scoreTotal, classificacao: melhorLabel, mesmaSeita, temperamentoNota: tempComp, testemunhos },
+        termometro: { score: scoreTotal, classificacao: melhorLabel, mesmaSeita, temperamentoNota: tempComp, testemunhos, pilares: { eixo: ptsAxis, lotes: ptsLotes, afetivos: ptsVenus, recepcao: ptsRec, temperamento: ptsTemp, bonusDensidade, ajusteMalefico } },
         ressonanciaEstrutural,
         sobreposicoesOcultas,
         contatosHistoricos,

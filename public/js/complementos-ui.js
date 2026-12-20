@@ -171,6 +171,12 @@ window.ComplementosUI = (() => {
 
     <div class="grid-2">
       <div>
+        ${((item.dinamicasAvancadas?.impedimentos?.length || 0) + (item.dinamicasAvancadas?.mediacoes?.length || 0)) > 0 ? `
+        <div class="box">
+          <h2>Dinâmicas Clássicas Avançadas (Māshāʾallāh · Sahl · Bonatti)</h2>
+          ${(item.dinamicasAvancadas.impedimentos || []).map((imp) => `<p><strong>⚠ ${escapeHtml(imp.tipo)}:</strong> ${escapeHtml(imp.detalhe)}</p>`).join("")}
+          ${(item.dinamicasAvancadas.mediacoes || []).map((med) => `<p><strong>★ ${escapeHtml(med.tipo)}:</strong> ${escapeHtml(med.detalhe)}</p>`).join("")}
+        </div>` : ""}
         <h2>Roda da Carta Horária (Signos Inteiros)</h2>
         <div class="wheel-box">${svgLight}</div>
       </div>
@@ -331,6 +337,19 @@ window.ComplementosUI = (() => {
           <span class="kicker" style="display:block; margin-top:8px;">4. ORIENTAÇÃO PRÁTICA</span>
           <p style="font-size:0.82rem; margin-top:4px; color:var(--text-primary); line-height:1.55;"><strong>${escapeHtml(d.interpretacaoDidatica.orientacao)}</strong></p>
         </div>
+      </div>` : ""}
+
+      ${((d.dinamicasAvancadas?.impedimentos?.length || 0) + (d.dinamicasAvancadas?.mediacoes?.length || 0)) > 0 ? `
+      <div class="guide-note" style="background:var(--bg-elevated); padding:12px 14px; border-radius:10px; margin-bottom:12px; border-left:3.5px solid ${d.dinamicasAvancadas.impedimentos.length ? "var(--danger)" : "var(--success)"};">
+        <span class="kicker">DINÂMICAS CLÁSSICAS AVANÇADAS (MĀSHĀʾALLĀH · SAHL IBN BISHR · BONATTI)</span>
+        ${(d.dinamicasAvancadas.impedimentos || []).map((imp) => `
+          <p style="font-size:0.81rem; margin-top:5px; color:var(--text-primary);">
+            <span class="pill pill-warn">⚠ ${escapeHtml(imp.tipo)}</span> ${escapeHtml(imp.detalhe)}
+          </p>`).join("")}
+        ${(d.dinamicasAvancadas.mediacoes || []).map((med) => `
+          <p style="font-size:0.81rem; margin-top:5px; color:var(--text-primary);">
+            <span class="pill pill-ok">★ ${escapeHtml(med.tipo)}</span> ${escapeHtml(med.detalhe)}
+          </p>`).join("")}
       </div>` : ""}
 
       <div class="qe-grid-2" style="align-items:start;">

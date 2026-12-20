@@ -11,7 +11,7 @@
 
 const Astronomy = require("astronomy-engine");
 const { norm360, getPlanetLon } = require("./ephemeris");
-const { SIGNS, TRIPLICITY, decomposeLon, getDignityRulersAt } = require("./traditional");
+const { SIGNS, TRIPLICITY, decomposeLon, getDignityRulersAt, calcDoryphory } = require("./traditional");
 const { angularDiff } = require("./today");
 
 const ZR_SIGN_YEARS = [15, 8, 20, 25, 19, 20, 8, 15, 12, 27, 30, 12];
@@ -471,6 +471,7 @@ function calculateCareerAndWealth(calculo, mapa, refDate = new Date()) {
         });
     }
 
+    const doriforia = calculo.doriforia || calcDoryphory(calculo.planetas, (calculo.seita || "Diurna") === "Diurna");
     const topMeses = [...radar12Meses].sort((a, b) => b.indiceGeral - a.indiceGeral).slice(0, 3);
     const sinteseExecutiva = `Na vocação de ${mapa.nome}, o Senhor da Ação é ${lordOfAction.principal.planeta} (${lordOfAction.principal.posicao}, Casa ${lordOfAction.principal.casa}), apoiado pelo Meio do Céu em ${SIGNS[c10SignIdx].nome} (regido por ${reg10Nome} na Casa ${reg10P.house}) e pela Casa 2 em ${SIGNS[c2SignIdx].nome} (regida por ${reg2Nome} na Casa ${reg2P.house}). Na Liberação Zodiacal do Espírito, o capítulo atual corre em ${zrEspirito.l1Ativo?.signo}/${zrEspirito.l2Ativo?.signo}${zrEspirito.l2Ativo?.isPicoMaximo ? " (★ Pico Máximo / Culminação profissional)" : zrEspirito.l2Ativo?.isPico ? " (★ Período de Pico)" : ""}. Os meses mais favoráveis para entregas, negócios e ganhos nos próximos 12 meses são ${topMeses.map((m) => `${m.rotuloCompleto} (${m.indiceGeral}%)`).join(", ")}.`;
 
@@ -478,6 +479,7 @@ function calculateCareerAndWealth(calculo, mapa, refDate = new Date()) {
         mapa: { id: mapa.id, nome: mapa.nome, seita: calculo.seita },
         sinteseExecutiva,
         lordOfAction,
+        doriforia,
         triplicidadeCarreira: tripCarreira,
         triplicidadeRiqueza: tripRiqueza,
         lotes,

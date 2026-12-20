@@ -1,7 +1,23 @@
 const Astronomy = require("astronomy-engine");
 const { norm360, getPlanetLon } = require("./ephemeris");
-const { SIGNS, getDignityRulersAt } = require("./traditional");
+const { SIGNS, TRIPLICITY, getDignityRulersAt } = require("./traditional");
 const { angularDiff } = require("./today");
+const { MANSION_SPAN, getLunarMansionByLon, getLunarMansionByNumber } = require("./lunar-mansions");
+const { LUNAR_MANSIONS_FULL } = require("./eleicoes-talismas-extra");
+const {
+    createProseLedger,
+    HOUSE_SHORT_LABEL,
+    RULER_7_IN_HOUSE,
+    RULER_10_IN_HOUSE,
+    RULER_4_IN_HOUSE,
+    RULER_1_IN_HOUSE,
+    RULER_2_IN_HOUSE,
+    getPairAspectDynamics,
+    buildHouseRulerBridge,
+    buildSpecificMultiOccupantsSynthesis,
+    getPlanetConditionText,
+    buildTransitNarrative
+} = require("./contextual-matrices");
 
 /* ==========================================================================
    MOTOR EDITORIAL CLÁSSICO — REFORMA TEXTUAL EM 3 CAMADAS SEMÂNTICAS
@@ -256,6 +272,95 @@ const ROOTS_SIGN_TONE = {
 /* ==========================================================================
    FUNÇÕES AUXILIARES
    ========================================================================== */
+/* ==========================================================================
+   HELPERS DE REDAÇÃO DIDÁTICA (FASE 1): MATRIZ ESSENCIAL × ACIDENTAL + PICK DETERMINÍSTICO
+   ========================================================================== */
+function hashSeed(str = "") {
+    let h = 2166136261;
+    const s = String(str);
+    for (let i = 0; i < s.length; i++) {
+        h ^= s.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+    }
+    return Math.abs(h);
+}
+
+function pickDet(options, seedKey) {
+    if (!Array.isArray(options) || !options.length) return "";
+    return options[hashSeed(seedKey) % options.length];
+}
+
+function classifyEssentialAccidental(p) {
+    if (!p) return { quad: "equilibrado", label: "Equilibrado", sintese: "atua de modo regular, respondendo com fidelidade à disciplina diária." };
+    const digs = (p.dignidades || []).join(" ");
+    const essForte = digs.includes("Domicílio") || digs.includes("Exaltação");
+    const essFraca = digs.includes("Exílio") || digs.includes("Queda") || digs.includes("Peregrino");
+    const casaAlc = p.houseAlcabitius || p.house || 1;
+    const acForte = CASAS_ANGULARES.includes(casaAlc) || Boolean(p.promovidaPor5Graus);
+    const acFraca = [3, 6, 8, 9, 12].includes(casaAlc) && !p.promovidaPor5Graus;
+
+    if (essForte && acForte) {
+        return {
+            quad: "forte_forte",
+            label: "Forte Essencial × Forte Acidental",
+            sintese: "combina talento natural autêntico com alta capacidade prática de execução e reconhecimento visível."
+        };
+    }
+    if (essForte && acFraca) {
+        return {
+            quad: "forte_fraca",
+            label: "Forte Essencial × Atuação Reservada",
+            sintese: "possui qualidade genuína, mas tende a operar nos bastidores ou exigir preparo silencioso antes de ganhar visibilidade."
+        };
+    }
+    if (essFraca && acForte) {
+        return {
+            quad: "fraca_forte",
+            label: "Terreno Exigente × Alta Visibilidade",
+            sintese: "ocupa posição de grande destaque e responsabilidade prática, mas em terreno que pede adaptação, método extra e boas alianças."
+        };
+    }
+    if (essFraca && acFraca) {
+        return {
+            quad: "fraca_fraca",
+            label: "Área Sensível (Pede Prudência)",
+            sintese: "atua em setor delicado que raramente entrega resultados fáceis sozinho; recomenda prudência, apoio externo e foco nos pilares mais fortes do mapa."
+        };
+    }
+    const modByPlanet = {
+        Sol: "constrói autoridade e clareza de rumo gradualmente, respondendo à coerência nas escolhas.",
+        Lua: "estabiliza hábitos e ritmo cotidiano por meio de rotina bem organizada e constância.",
+        Mercúrio: "aprofunda domínio técnico e precisão analítica conforme acumula estudo e prática.",
+        Vênus: "consolida acordos, diplomacia e boas parcerias à medida que cultiva constância nos vínculos.",
+        Marte: "transforma iniciativa em execução confiável quando dosa ritmo, foco e estratégia.",
+        Júpiter: "amplia alcance e credibilidade de forma contínua, colhendo frutos do bom julgamento.",
+        Saturno: "estrutura bases firmes passo a passo, convertendo paciência e método em solidez real."
+    };
+    return {
+        quad: "moderado",
+        label: "Construção Progressiva",
+        sintese: modByPlanet[p.nome] || "amadurece de forma constante, convertendo organização prática em resultados concretos."
+    };
+}
+
+function buildMultiOccupantsSynthesis(ocupantes, houseNum, signName) {
+    if (!Array.isArray(ocupantes) || ocupantes.length < 2) return "";
+    const nomes = ocupantes.map((o) => o.nome);
+    const temBen = ocupantes.some((o) => BENEFICOS.includes(o.nome));
+    const temMal = ocupantes.some((o) => MALEFICOS.includes(o.nome));
+    const ht = HOUSE_THEMES[houseNum] || HOUSE_THEMES[1];
+
+    let dinamica = "combinam suas agendas diretamente no mesmo palco, fazendo com que suas decisões neste setor envolvam múltiplas camadas simultâneas";
+    if (temBen && temMal) {
+        dinamica = "criam uma dinâmica de freio e aceleração na mesma casa: a proteção benéfica amortece a exigência maléfica, produzindo conquistas duradouras após ajustes práticos";
+    } else if (temBen && !temMal) {
+        dinamica = "somam forças de forma especialmente fértil e protetora, ampliando oportunidades e boa vontade ao redor deste setor";
+    } else if (temMal && !temBen) {
+        dinamica = "concentram energia intensa e exigente no mesmo ponto, cobrando autocontrole, estratégia e canalização construtiva";
+    }
+    return `<p style="margin-top:8px; padding:8px 10px; border-left:3px solid var(--accent); background:var(--bg-elevated); border-radius:6px;"><strong>Síntese da Reunião Planetária (${nomes.join(" + ")} em ${signName}):</strong> Quando ${ocupantes.length} planetas dividem a Casa ${houseNum} (${ht.curto}), eles ${dinamica}.</p>`;
+}
+
 function getLayer(signo) {
     return SIGN_LAYERS[signo] || SIGN_LAYERS.Áries;
 }
@@ -347,22 +452,8 @@ function isPlanetInSect(pNome, seitaCarta) {
     return ["Lua", "Vênus", "Marte"].includes(pNome);
 }
 
-function describeNatalPlanetCondition(p, seita) {
-    if (!p) return "";
-    const tier = getDignityTier(p);
-    const emSeita = isPlanetInSect(p.nome, seita);
-    const partes = [];
-    if (tier === "forte") {
-        partes.push("encontra-se fortemente dignificado na raiz natal, dispondo de recursos próprios para entregar resultados amplos e consistentes");
-    } else if (tier === "debil") {
-        partes.push("opera em terreno mais exigente na raiz natal, pedindo preparo, paciência e apoio de boas alianças para amadurecer seus frutos");
-    } else {
-        partes.push("atua em condição equilibrada na raiz natal, respondendo com fidelidade ao esforço constante e às escolhas conscientes");
-    }
-    if (emSeita === true) partes.push("favorecido por pertencer à seita da carta");
-    else if (emSeita === false) partes.push("atuando fora de seita e pedindo medida nas decisões");
-    if (p.retrograde) partes.push("com movimento retrógrado que convida a revisar passos antes de concluir compromissos");
-    return partes.join(", ");
+function describeNatalPlanetCondition(p, seita, mode = "compact", ledger = null) {
+    return getPlanetConditionText(p, seita, mode, ledger);
 }
 
 function getAspectBetweenSigns(signIdx1, signIdx2) {
@@ -428,7 +519,7 @@ function syncMarriageAndErosLots(calculo, mapa) {
         const regSigno = regP?.signo || signObj.nome;
         const ht = HOUSE_THEMES[house] || HOUSE_THEMES[7];
         const htReg = HOUSE_THEMES[regCasa] || HOUSE_THEMES[1];
-        const regCond = describeNatalPlanetCondition(regP, seita);
+        const regCond = getPlanetConditionText(regP, seita, "short");
 
         return {
             nome,
@@ -445,7 +536,7 @@ function syncMarriageAndErosLots(calculo, mapa) {
             formula,
             lotCategory,
             isRelationshipLot: true,
-            texto: `${textoBase} Cai em ${signObj.nome} na Casa ${house} (${ht.curto}). Pela Regra de Ouro tradicional, seu dispositor é ${signObj.regente} em ${regSigno} na Casa ${regCasa} (${htReg.curto}), que ${regCond}.`
+            texto: `${textoBase} Posicionado em ${signObj.nome} na Casa ${house} (${ht.curto}), responde a ${signObj.regente} na Casa ${regCasa} (${regSigno} · ${regCond}), ligando esse ponto aos assuntos de ${htReg.curto}.`
         };
     };
 
@@ -869,7 +960,7 @@ function enrichIntroTriadAndCap1(calculo, mapa) {
         calculo.chapterIntros.cap6 = "Até aqui, analisamos cada planeta e casa individualmente. Agora, observamos como os planetas conversam entre si por meio dos Aspectos (Conjunção = fusão; Sextil = cooperação por iniciativa; Quadratura = desafio produtivo; Trígono = fluxo natural; Oposição = busca por equilíbrio). Mais importante que o ângulo é a Recepção — quando um planeta está hospedado no signo governado pelo outro, criando acordo e ajuda mútua mesmo em aspectos exigentes.";
         calculo.chapterIntros.cap7 = "Reunimos agora os testemunhos das casas, regentes, Lotes Árabes e Duodécimas para responder aos três pilares mais concretos da vida: parcerias, vocação e raízes familiares.";
         calculo.chapterIntros.cap8 = "Na tradição árabe, o corpo físico é o instrumento por meio do qual agimos no mundo. Conhecer sua constituição natural permite respeitar o ritmo do organismo e adotar hábitos preventivos antes que o desgaste apareça.";
-        calculo.chapterIntros.cap9 = "Além das camadas visíveis do mapa, a tradição árabe preserva três ferramentas de precisão para enxergar as entrelinhas da natividade: a Mansão Lunar (hábitos naturais), a Natureza Perfeita / Daemon (bússola interior ligada ao Almuten) e as Duodécimas Partes (nuances secundárias de cada astro).";
+        calculo.chapterIntros.cap9 = "Na tradição árabe e medieval (Al-Kindī, Abū Maʿshar, Al-Bīrūnī, Ibn Ezra e o Ghāyat al-Ḥakīm / Picatrix), três camadas refinam a leitura da natividade e a sua aplicação prática: as 28 Mansões Lunares (Manāzil al-Qamar) avaliadas pelos pontos prioritários da carta, os Talismãs de Ressonância Natal com suas eleições periódicas e o Daemon (Natureza Perfeita), e as Duodécimas Partes (al-Ithnā ʿAshariyyāt).";
     }
 
     // Ângulos-Chave (sem repetição com os textos das casas)
@@ -950,8 +1041,8 @@ function buildAscendantProse(calculo) {
     const p1 = `O <strong>Ascendente</strong> funciona como o leme do seu mapa: define a sua postura espontânea, a vitalidade física e a primeira impressão que você transmite ao chegar em qualquer ambiente. Com <strong>${ascSign}</strong> subindo no horizonte leste, você encara situações novas com <strong>${lAsc.estilo_acao}</strong>, valorizando <strong>${lAsc.valor_central}</strong> antes de dar qualquer passo importante.${ocupTxt}`;
 
     const p2 = regHouse === 1
-        ? `Para saber para onde o leme da sua vida aponta, observamos o regente desse signo: <strong>${regNome}</strong>, que reside na própria <strong>Casa 1</strong> em <strong>${regP.signo}</strong>. Essa posição fortalece a autonomia pessoal e mostra que você constrói o seu rumo pelas próprias mãos, agindo com <strong>${lReg.habilidade_pratica}</strong>.`
-        : `Para saber para onde o leme da sua vida aponta, observamos o regente desse signo: <strong>${regNome}</strong>, posicionado em <strong>${regP.signo}</strong> na <strong>Casa ${regHouse}</strong>. Na prática, sua energia vital e suas escolhas mais decisivas convergem naturalmente para os temas de <strong>${htReg.longo}</strong>, conduzidos com <strong>${lReg.habilidade_pratica}</strong>.`;
+        ? `O regente desse signo é <strong>${regNome}</strong>, posicionado na própria <strong>Casa 1</strong> em <strong>${regP.signo}</strong>. Essa configuração reforça a autonomia pessoal: ${RULER_1_IN_HOUSE[1]}, atuando com <strong>${lReg.habilidade_pratica}</strong>.`
+        : `O regente do Ascendente é <strong>${regNome}</strong>, posicionado em <strong>${regP.signo}</strong> na <strong>Casa ${regHouse}</strong>. Na prática, ${RULER_1_IN_HOUSE[regHouse] || `seus esforços convergem para ${htReg.longo}`}, conduzidos com <strong>${lReg.habilidade_pratica}</strong>.`;
 
     return `<p>${p1}</p><p style="margin-top:10px;">${p2}</p>`;
 }
@@ -959,6 +1050,81 @@ function buildAscendantProse(calculo) {
 /* ==========================================================================
    CAPÍTULOS 2, 3 E 4 — OS 7 PLANETAS (TEMPLATE EM 4 BLOCOS SEM REPETIÇÃO)
    ========================================================================== */
+const PLANET_ELEM_EXPRESSION = {
+    Sol: {
+        Fogo: "afirmar propósito com brilho próprio, iniciativa calorosa e liderança inspiradora",
+        Terra: "construir autoridade passo a passo, sustentando a palavra com resultados concretos",
+        Ar: "iluminar projetos coletivos pela clareza de ideias, diálogo aberto e visão ampla",
+        Água: "conduzir decisões com sensibilidade protetora, profundidade e forte lealdade"
+    },
+    Lua: {
+        Fogo: "reagir com espontaneidade viva, coragem afetiva e busca por movimento no cotidiano",
+        Terra: "nutrir o dia a dia por meio de estabilidade, conforto concreto e rotinas confiáveis",
+        Ar: "processar emoções através da conversa, da curiosidade e do convívio intelectual",
+        Água: "absorver o ambiente com empatia profunda, memória afetiva longa e intuição apurada"
+    },
+    Mercúrio: {
+        Fogo: "pensar e comunicar com agilidade direta, franqueza e foco em soluções rápidas",
+        Terra: "estruturar raciocínios com método técnico, precisão documental e senso prático",
+        Ar: "articular sistemas originais, conectar informações complexas e negociar com lucidez",
+        Água: "ler entrelinhas, unir análise com percepção sutil e comunicar com tato diplomático"
+    },
+    Vênus: {
+        Fogo: "encantar pela espontaneidade, calor humano, entusiasmo criativo e franqueza no afeto",
+        Terra: "cultivar vínculos estáveis, bom gosto duradouro e parcerias apoiadas em confiança real",
+        Ar: "atrair alianças pela cortesia elegante, afinidade intelectual, originalidade e respeito à liberdade",
+        Água: "criar laços pela ternura acolhedora, sintonia silenciosa e sensibilidade estética"
+    },
+    Marte: {
+        Fogo: "agir com ímpeto destemido, rapidez executiva e disposição para abrir frentes novas",
+        Terra: "sustentar esforços prolongados com resistência física, estratégia paciente e disciplina",
+        Ar: "defender causas e projetos por meio da argumentação firme, tática mental e articulação",
+        Água: "canalizar determinação intensa nos bastidores, protegendo com tenacidade o que valoriza"
+    },
+    Júpiter: {
+        Fogo: "expandir horizontes pela confiança generosa, coragem ética e visão empreendedora",
+        Terra: "multiplicar recursos com prudência, solidez institucional e planejamento de longo prazo",
+        Ar: "ampliar redes de apoio, ensino, leis e acordos justos pelo poder da síntese intelectual",
+        Água: "oferecer amparo compassivo, sabedoria intuitiva e proteção discreta nos momentos decisivos"
+    },
+    Saturno: {
+        Fogo: "converter entusiasmo em disciplina consistente, temperando a pressa com maturidade",
+        Terra: "edificar estruturas duradouras com rigor técnico, paciência exemplar e responsabilidade",
+        Ar: "organizar sistemas complexos, regras e compromissos de longo prazo com lucidez imparcial",
+        Água: "estabelecer limites emocionais saudáveis, transformando cautela em solidez interior"
+    }
+};
+
+const PLANET_HOUSE_FOCUS = {
+    Sol: "imprimindo protagonismo, busca por honra e direção consciente sobre",
+    Lua: "moldando os hábitos cotidianos, o ritmo emocional e a busca por segurança em",
+    Mercúrio: "aplicando raciocínio analítico, comunicação, técnica e organização prática a",
+    Vênus: "levando diplomacia, carisma, senso estético e habilidade para firmar boas alianças a",
+    Marte: "injetando iniciativa direta, coragem competitiva e energia executiva em",
+    Júpiter: "abrindo portas, trazendo visão de longo prazo, respaldo ético e crescimento para",
+    Saturno: "cobrando método rigoroso, paciência construtiva e responsabilidade madura em"
+};
+
+const PLANET_PRACTICAL_KEY = {
+    Sol: "liderança transparente e coerência com seus valores",
+    Lua: "respeito ao seu ritmo interno e cuidado constante com o ambiente",
+    Mercúrio: "clareza nos argumentos, domínio técnico e boa organização das ideias",
+    Vênus: "trato harmonioso, valorização de parcerias leais e sensibilidade estética",
+    Marte: "ação calculada, firmeza de limites e coragem sem precipitação",
+    Júpiter: "visão estratégica, boa fé nos acordos e busca por mentoria qualificada",
+    Saturno: "constância silenciosa, planejamento realista e cumprimento rigoroso de prazos"
+};
+
+const PLANET_SUPPORT_BRIDGE = {
+    Sol: "a sua autoridade e visibilidade neste setor ganham lastro firme quando você se apoia em",
+    Lua: "o seu equilíbrio cotidiano e o fluxo prático desta área fluem melhor ao cultivar",
+    Mercúrio: "as suas análises, comunicações e projetos técnicos rendem muito mais quando conectados a",
+    Vênus: "as suas alianças, o prestígio social e a concórdia nesta esfera fortalecem-se através de",
+    Marte: "a sua iniciativa executiva e capacidade de superar obstáculos tornam-se mais eficazes ao integrar",
+    Júpiter: "as oportunidades de expansão e reconhecimento deste campo multiplicam-se quando unidas a",
+    Saturno: "a consolidação de longo prazo e a solidez construída aqui sustentam-se diretamente sobre"
+};
+
 function buildPlanetSignAndHouseProse(p, calculo) {
     const lSign = getLayer(p.signo);
     const ht = HOUSE_THEMES[p.house] || HOUSE_THEMES[1];
@@ -968,7 +1134,11 @@ function buildPlanetSignAndHouseProse(p, calculo) {
 
     const papel = `<p><strong>O Papel deste Astro:</strong> ${PLANET_MODERN_ROLE[p.nome]}</p>`;
 
-    const atuacao = `<p><strong>Como atua no seu mapa:</strong> Posicionado em <strong>${p.signo}</strong>, ${p.nome} expressa essa função ao <strong>${lSign.expressao_verbo}</strong>. Como ocupa a <strong>Casa ${p.house}</strong>, ele direciona essa energia diretamente para <strong>${ht.longo}</strong>. No dia a dia, você conquista os melhores resultados neste setor quando age com <strong>${lSign.habilidade_pratica}</strong>.</p>`;
+    const elemExpr = PLANET_ELEM_EXPRESSION[p.nome]?.[lSign.elem] || lSign.expressao_verbo;
+    const houseFocus = PLANET_HOUSE_FOCUS[p.nome] || "direcionando sua atuação para";
+    const pratKey = PLANET_PRACTICAL_KEY[p.nome] || lSign.habilidade_pratica;
+
+    const atuacao = `<p><strong>Como atua no seu mapa:</strong> Em <strong>${p.signo}</strong> (${lSign.elem} · ${lSign.mod}), ${p.nome} manifesta sua natureza ao <strong>${elemExpr}</strong>. Situado na <strong>Casa ${p.house}</strong>, este astro atua ${houseFocus} <strong>${ht.longo}</strong>. Na prática cotidiana, você extrai o melhor de ${p.nome} ao unir <strong>${pratKey}</strong> ao traço de ${lSign.valor_central}.</p>`;
 
     // Investigação das Condições (traduzindo termos técnicos em orientação prática)
     const conds = [];
@@ -985,16 +1155,24 @@ function buildPlanetSignAndHouseProse(p, calculo) {
     if (p.retrograde) conds.push("<strong>movimento retrógrado</strong>, convidando à revisão cuidadosa antes de fechar compromissos");
     if (p.solarCondition && p.solarCondition !== "Livre") conds.push(`<strong>${p.solarCondition}</strong>, pedindo atuação mais reservada e paciência`);
     if (p.pitted) conds.push("<strong>Grau Poço (al-Ḥufar)</strong>, beneficiando-se de planejamento prévio e boas alianças");
+    if (p.estacionario) conds.push("<strong>Estacionário no nascimento</strong> — ênfase intensa e marca duradoura neste tema");
+    else if (p.velocidadeStatus && p.velocidadeStatus !== "Médio" && p.velocidadeStatus !== "Retrógrado") conds.push(`<strong>Movimento ${p.velocidadeStatus.toLowerCase()}</strong> (${p.velocidadeNota})`);
+    if (p.faseVisibilidade) conds.push(`<strong>${p.faseVisibilidade}</strong> em relação ao Sol`);
 
-    const investigacao = `<p style="margin-top:8px;"><strong>A Investigação das Condições:</strong> Neste mapa, ${p.nome} opera com ${conds.join("; ")}.</p>`;
+    const matrizEA = classifyEssentialAccidental(p);
+    const casaAlc = p.houseAlcabitius || p.house;
+    const investigacao = `<p style="margin-top:8px;"><strong>Equilíbrio Essencial × Acidental (${matrizEA.label}):</strong> Na prática, ${p.nome} ${matrizEA.sintese}</p>`;
 
+    const bridgeTxt = PLANET_SUPPORT_BRIDGE[p.nome] || "o sucesso das iniciativas desta casa fortalece-se ao integrar";
     const cadeia = dispNome === p.nome
-        ? `<p style="margin-top:8px;"><strong>A Cadeia de Apoio:</strong> Por estar em seu próprio domicílio (${p.signo}), ${p.nome} não depende de terceiros para entregar suas promessas na Casa ${p.house}.</p>`
-        : `<p style="margin-top:8px;"><strong>A Cadeia de Apoio:</strong> Como ${p.signo} é governado por <strong>${dispNome}</strong> (situado na <strong>Casa ${dispP?.house || 1}</strong> em ${dispP?.signo || ""}), o sucesso das iniciativas da Casa ${p.house} fortalece-se quando você integra esse setor aos temas de <strong>${htDisp.curto}</strong>.</p>`;
+        ? `<p style="margin-top:8px;"><strong>A Cadeia de Apoio:</strong> Por habitar seu próprio domicílio (${p.signo}), ${p.nome} opera com autonomia plena e não depende de terceiros para entregar suas promessas na Casa ${p.house}.</p>`
+        : `<p style="margin-top:8px;"><strong>A Cadeia de Apoio:</strong> Como ${p.signo} tem <strong>${dispNome}</strong> como administrador (posicionado na <strong>Casa ${dispP?.house || 1}</strong> em ${dispP?.signo || ""}), ${bridgeTxt} <strong>${htDisp.curto}</strong>.</p>`;
+
+    const detalheTecnico = `<details class="planet-tech-details" style="margin-top:6px; font-size:0.8rem;"><summary style="cursor:pointer; color:var(--accent-strong); font-weight:600;">Ver ficha técnica clássica (${p.nome} · Casa ${p.house} SI / C.${casaAlc} Alc.)</summary><p style="margin-top:4px;"><strong>Ficha técnica (${p.nome} · Casa ${p.house} SI / C.${casaAlc} Alc.):</strong> ${conds.join("; ")}.</p></details>`;
 
     return {
         textoSigno: papel,
-        textoCasa: `${atuacao}${investigacao}${cadeia}`
+        textoCasa: `${atuacao}${investigacao}${cadeia}${detalheTecnico}`
     };
 }
 
@@ -1029,16 +1207,28 @@ function buildNodesProse(calculo) {
 /* ==========================================================================
    CAPÍTULO 5 — AS 12 CASAS (LEITURA DIDÁTICA E APROFUNDADA)
    ========================================================================== */
-function buildTwelveHousesProse(calculo) {
+function buildTwelveHousesProse(calculo, ledger = createProseLedger("houses")) {
     const ascSignIdx = Math.floor(norm360(calculo.angulos.asc.lon) / 30);
     const seita = calculo.seita || "Diurna";
     const todasCasas = [];
     const extrairGrau = (fmt) => (String(fmt || "").match(/\d{1,2}°\d{2}'/) || [""])[0];
 
-    const classifExplain = {
-        Angular: "Por ser uma casa angular, é um dos quatro pilares de maior força e visibilidade do mapa: os assuntos deste setor têm impacto direto, rápido e concreto na sua biografia.",
-        Sucedente: "Por ser uma casa sucedente, representa uma área de sustentação e amadurecimento gradual: os resultados não costumam ser imediatos, mas tornam-se sólidos e duradouros com constância.",
-        Cadente: "Por ser uma casa cadente, atua de maneira mais adaptável, mental ou nos bastidores: seus frutos dependem de aprendizado contínuo, flexibilidade e organização silenciosa."
+    const classifVariants = {
+        Angular: [
+            "Como casa angular, ocupa posição de destaque direto e efeito concreto na biografia.",
+            "Sendo uma das quatro casas angulares, concentra visibilidade e decisões de impacto rápido.",
+            "Por estar em um ângulo do céu, os temas deste setor ganham peso visível ao longo da vida."
+        ],
+        Sucedente: [
+            "Como casa sucedente, desenvolve-se por construção contínua e resultados estáveis no médio prazo.",
+            "Sendo uma casa sucedente, oferece sustentação gradual aos projetos iniciados nos ângulos.",
+            "Por ocupar posição sucedente, seus frutos amadurecem passo a passo com constância."
+        ],
+        Cadente: [
+            "Como casa cadente, opera de modo mais analítico, adaptável ou voltado ao preparo técnico.",
+            "Sendo uma casa cadente, seus resultados dependem de estudo, organização silenciosa e flexibilidade.",
+            "Por estar em posição cadente, favorece ajustes graduais e trabalho consistente nos bastidores."
+        ]
     };
 
     for (let h = 1; h <= 12; h++) {
@@ -1064,43 +1254,62 @@ function buildTwelveHousesProse(calculo) {
 
         const subtitulo = `Signo: ${signObj.nome} (${glyph})${grauAngulo ? ` em ${grauAngulo}` : ""} • Regente: ${regNome} (na Casa ${regHouse}${regHouseAlc !== regHouse ? ` · C.${regHouseAlc} Alc.` : ""}) • ${ht.classif}`;
 
-        const ato1 = `<p><strong>O que este setor governa:</strong> ${ht.definicao} ${classifExplain[ht.classif] || ""}</p>`;
+        const classifTxt = ledger.pick(`classif_${ht.classif}`, classifVariants[ht.classif] || [""]);
+        const ato1 = `<p><strong>Escopo do setor:</strong> ${ht.definicao} ${classifTxt}</p>`;
 
-        const ato2 = `<p style="margin-top:8px;"><strong>A postura natural e o clima do signo:</strong> Com <strong>${signObj.nome}</strong> (${lCasa.elem} · ${lCasa.mod}) abrindo esta casa, a sua maneira espontânea de lidar com ${ht.curto} é marcada por <strong>${lCasa.estilo_acao}</strong>. Na prática, você busca preservar <strong>${lCasa.valor_central}</strong> neste campo e sente maior segurança quando consegue ${lCasa.expressao_verbo}. O ponto de atenção aqui é cuidar para que <strong>${lCasa.excesso_negativo}</strong> não atrapalhe o andamento natural das situações.</p>`;
+        const alertaSigno = ledger.pick("casa_alerta", [
+            `Convém monitorar para que <strong>${lCasa.excesso_negativo}</strong> não gere desgastes desnecessários.`,
+            `O cuidado principal consiste em moderar <strong>${lCasa.excesso_negativo}</strong> diante de pressões.`,
+            `Para manter fluidez, vale evitar excessos ligados a <strong>${lCasa.excesso_negativo}</strong>.`
+        ]);
 
-        const regCondTxt = regP ? describeNatalPlanetCondition(regP, seita) : "opera em ritmo estável";
-        let ondeRegente = "";
-        if (regHouse === h) {
-            ondeRegente = `O grande destaque é que o administrador desta área — <strong>${regNome}</strong> — encontra-se hospedado dentro da própria Casa ${h} em <strong>${regSign}</strong>, onde ${regCondTxt}. Na leitura tradicional, ter o regente "em casa" confere autonomia direta: os acontecimentos ligados a ${ht.curto} respondem com clareza às suas próprias escolhas, sem depender excessivamente de fatores externos.`;
-        } else if (regTipoCasa === "angular") {
-            ondeRegente = `O administrador desta área é <strong>${regNome}</strong>, posicionado em <strong>${regSign}</strong> na <strong>Casa ${regHouse}</strong>${regHouseAlc !== regHouse ? ` (Casa ${regHouseAlc} em Alcabitius)` : ""} — posição angular de forte capacidade executiva —, onde ${regCondTxt}. Isso cria uma ponte muito ativa entre ${ht.curto} e os temas de <strong>${htReg.longo}</strong>: na prática, você movimenta a Casa ${h} ao ${lReg.expressao_verbo} no terreno da Casa ${regHouse}.`;
-        } else if (regTipoCasa === "sucedente") {
-            ondeRegente = `O administrador desta área é <strong>${regNome}</strong>, posicionado em <strong>${regSign}</strong> na <strong>Casa ${regHouse}</strong>${regHouseAlc !== regHouse ? ` (Casa ${regHouseAlc} em Alcabitius)` : ""} — posição sucedente de construção progressiva —, onde ${regCondTxt}. Isso mostra que os frutos ligados a ${ht.curto} amadurecem passo a passo, ganhando estabilidade à medida que você cultiva <strong>${htReg.longo}</strong> ao ${lReg.expressao_verbo}.`;
-        } else {
-            ondeRegente = `O administrador desta área é <strong>${regNome}</strong>, posicionado em <strong>${regSign}</strong> na <strong>Casa ${regHouse}</strong>${regHouseAlc !== regHouse ? ` (Casa ${regHouseAlc} em Alcabitius)` : ""} — posição cadente, mais voltada à preparação e ao aprendizado —, onde ${regCondTxt}. Os temas de ${ht.curto} desenvolvem-se melhor quando você estuda o cenário com calma e integra esta área a <strong>${htReg.longo}</strong> ao ${lReg.expressao_verbo}.`;
-        }
+        const ato2 = ledger.pick("casa_clima", [
+            `<p style="margin-top:7px;"><strong>Clima de ${signObj.nome} (${lCasa.elem} · ${lCasa.mod}):</strong> Você tende a conduzir ${ht.curto} com <strong>${lCasa.estilo_acao}</strong>, priorizando <strong>${lCasa.valor_central}</strong> e agindo melhor quando consegue ${lCasa.expressao_verbo}. ${alertaSigno}</p>`,
+            `<p style="margin-top:7px;"><strong>Estilo em ${signObj.nome} (${lCasa.elem} · ${lCasa.mod}):</strong> Este campo expressa-se por meio de <strong>${lCasa.estilo_acao}</strong>, buscando sustentar <strong>${lCasa.valor_central}</strong> ao ${lCasa.expressao_verbo}. ${alertaSigno}</p>`,
+            `<p style="margin-top:7px;"><strong>Abordagem de ${signObj.nome} (${lCasa.elem} · ${lCasa.mod}):</strong> Em ${ht.curto}, sua postura combina <strong>${lCasa.estilo_acao}</strong> com apreço por <strong>${lCasa.valor_central}</strong>, rendendo mais quando você consegue ${lCasa.expressao_verbo}. ${alertaSigno}</p>`
+        ]);
+
+        const regCondMode = ledger.hasDescribedPlanet(regNome) ? "short" : "compact";
+        const regCondShort = regP ? getPlanetConditionText(regP, seita, regCondMode, ledger) : "condição regular";
+        ledger.markPlanetDescribed(regNome);
+
+        const ondeRegente = buildHouseRulerBridge(h, regHouse, regNome, regSign, regCondShort, regTipoCasa, lReg, ledger);
+        const regEA = classifyEssentialAccidental(regP);
+        const sinteseMultiOcup = buildSpecificMultiOccupantsSynthesis(ocupantes, h, signObj.nome);
 
         let ocupHtml = "";
         if (ocupantes.length) {
             const detalhesOcup = ocupantes.map((op) => {
                 const lOp = getLayer(op.signo);
-                return `<strong>${op.nome}</strong> (${op.formatado}, ${op.dignidades.join(", ")}), que traz ${PLANET_SHORT_ROLE[op.nome]} e atua com ${lOp.habilidade_pratica}`;
+                return `<strong>${op.nome}</strong> (${op.formatado}, ${op.dignidades.join(", ")}), trazendo ${PLANET_SHORT_ROLE[op.nome]} sob o estilo de ${lOp.habilidade_pratica}`;
             }).join("; e ");
-            ocupHtml = `<p style="margin-top:8px;"><strong>Planetas presentes nesta casa:</strong> A ocupação desta casa por ${detalhesOcup} coloca <strong>${ht.curto}</strong> em forte evidência cotidiana. Sempre que um planeta reside em uma casa, aquele assunto deixa de ser secundário e passa a exigir participação ativa e consciente ao longo da vida.</p>`;
+            const fechoOcup = ledger.pick("casa_ocup", [
+                `A presença direta ${ocupantes.length > 1 ? "desses astros" : "desse astro"} torna ${ht.curto} um tema central e recorrente ao longo da vida.`,
+                `Com ocupação natal direta, ${ht.curto} assume protagonismo prático e pede condução deliberada.`,
+                `A residência planetária aqui indica que decisões ligadas a ${ht.curto} têm peso real na rotina.`
+            ]);
+            ocupHtml = `${sinteseMultiOcup}<p style="margin-top:7px;"><strong>Ocupação natal:</strong> ${detalhesOcup}. ${fechoOcup}</p>`;
         } else {
-            ocupHtml = `<p style="margin-top:8px;"><strong>Dinâmica da casa (sem planetas residentes):</strong> Não há planetas ocupando diretamente esta casa no nascimento. Na astrologia clássica, isso não significa falta de acontecimentos: indica apenas que o setor flui de maneira mais limpa e direta através da condição de <strong>${regNome}</strong> e dos períodos de tempo (profecções e trânsitos) que ativarem <strong>${signObj.nome}</strong>.</p>`;
+            ocupHtml = ledger.pick("casa_vazia", [
+                `<p style="margin-top:7px;"><strong>Casa sem ocupantes:</strong> Sem planetas residentes no nascimento, ${ht.curto} responde diretamente ao estado de <strong>${regNome}</strong> e aos ciclos temporais que ativam <strong>${signObj.nome}</strong>.</p>`,
+                `<p style="margin-top:7px;"><strong>Dinâmica da casa:</strong> Sem planetas ocupando este signo, o andamento de ${ht.curto} acompanha a condição de <strong>${regNome}</strong> e as profecções ou trânsitos em <strong>${signObj.nome}</strong>.</p>`
+            ]);
         }
 
         const chavePratica = regHouse === h
-            ? `<p style="margin-top:8px;"><strong>Chave Prática:</strong> Confie na sua condução pessoal neste setor. Mantendo <strong>${lCasa.habilidade_pratica}</strong> e evitando ${lCasa.excesso_negativo}, você transforma a Casa ${h} em uma fonte consistente de resultados.</p>`
-            : `<p style="margin-top:8px;"><strong>Chave Prática:</strong> Sempre que quiser destravar, proteger ou expandir ${ht.curto}, olhe para a Casa ${regHouse} (${htReg.curto}): é aplicando <strong>${lReg.habilidade_pratica}</strong> nesse setor que você fortalece o regente ${regNome} e colhe retornos reais na Casa ${h}.</p>`;
+            ? `<p style="margin-top:7px;"><strong>Diretriz prática (${regEA.label}):</strong> Confie na sua condução autônoma neste setor: ${regNome} ${regEA.sintese}</p>`
+            : ledger.pick("casa_chave", [
+                `<p style="margin-top:7px;"><strong>Diretriz prática (${regEA.label}):</strong> Os avanços em ${ht.curto} respondem bem quando você coordena esse tema com ${htReg.curto} (Casa ${regHouse}), pois ${regNome} ${regEA.sintese}</p>`,
+                `<p style="margin-top:7px;"><strong>Diretriz prática (${regEA.label}):</strong> Para consolidar ${ht.curto}, vale alinhar suas escolhas na Casa ${regHouse} (${htReg.curto}) com ${lReg.habilidade_pratica} — ${regNome} ${regEA.sintese}</p>`,
+                `<p style="margin-top:7px;"><strong>Diretriz prática (${regEA.label}):</strong> Sempre que precisar destravar ${ht.curto}, observe como está organizando ${htReg.curto} (Casa ${regHouse}); ${regNome} ${regEA.sintese}</p>`
+            ]);
 
         todasCasas.push({
             numero: h,
             titulo: ht.titulo,
             classificacao: ht.classif,
             subtitulo,
-            leitura: `${ato1}${ato2}<p style="margin-top:8px;"><strong>Onde o regente trabalha e sua força real:</strong> ${ondeRegente}</p>${ocupHtml}${chavePratica}`
+            leitura: `${ato1}${ato2}<p style="margin-top:7px;"><strong>Regência e atuação:</strong> ${ondeRegente}</p>${ocupHtml}${chavePratica}`
         });
     }
     return todasCasas;
@@ -1172,7 +1381,7 @@ function buildCenarioGeralCap5(calculo, mapa) {
 /* ==========================================================================
    CAPÍTULO 6 — ASPECTOS, RECEPÇÃO, TRANSLAÇÃO & CONTRASTES (DIDÁTICO)
    ========================================================================== */
-function enrichChapter6AspectsProse(calculo) {
+function enrichChapter6AspectsProse(calculo, ledger = createProseLedger("aspects")) {
     if (!Array.isArray(calculo.aspectosDetalhados)) return;
     const isDiurna = (calculo.seita || "Diurna") === "Diurna";
 
@@ -1181,25 +1390,20 @@ function enrichChapter6AspectsProse(calculo) {
         const r1 = getDignityRulersAt(p1Obj.lon, isDiurna);
         const r2 = getDignityRulersAt(p2Obj.lon, isDiurna);
 
-        const p1InP2Dom = r1.domicilio === p2Obj.nome;
-        const p1InP2Ex = r1.exaltacao === p2Obj.nome;
-        const p2InP1Dom = r2.domicilio === p1Obj.nome;
-        const p2InP1Ex = r2.exaltacao === p1Obj.nome;
-
-        const p1HostedByP2 = p1InP2Dom ? "Domicílio" : p1InP2Ex ? "Exaltação" : null;
-        const p2HostedByP1 = p2InP1Dom ? "Domicílio" : p2InP1Ex ? "Exaltação" : null;
+        const p1HostedByP2 = r1.domicilio === p2Obj.nome ? "Domicílio" : r1.exaltacao === p2Obj.nome ? "Exaltação" : null;
+        const p2HostedByP1 = r2.domicilio === p1Obj.nome ? "Domicílio" : r2.exaltacao === p1Obj.nome ? "Exaltação" : null;
 
         if (p1HostedByP2 && p2HostedByP1) {
-            return ` Há aqui uma <strong>Recepção Mútua</strong> (${p1Obj.nome} hospedado no ${p1HostedByP2} de ${p2Obj.nome}, e ${p2Obj.nome} no ${p2HostedByP1} de ${p1Obj.nome}): na metáfora clássica, cada planeta recebe o outro em sua própria casa com boa vontade e recursos, garantindo cooperação real e capacidade de resolver impasses.`;
+            return ` Há <strong>Recepção Mútua</strong> (${p1Obj.nome} no ${p1HostedByP2} de ${p2Obj.nome}, e ${p2Obj.nome} no ${p2HostedByP1} de ${p1Obj.nome}): os dois planetas cedem recursos entre si, facilitando a resolução de impasses.`;
         }
         if (p1HostedByP2) {
-            return ` Este diálogo conta com <strong>Recepção</strong> de ${p2Obj.nome} para ${p1Obj.nome} (por ${p1HostedByP2}): como ${p1Obj.nome} está no território governado por ${p2Obj.nome}, ${p2Obj.nome} atua como anfitrião disposto a acolher e sustentar as iniciativas de ${p1Obj.nome}.`;
+            return ` Com <strong>Recepção</strong> de ${p2Obj.nome} para ${p1Obj.nome} (por ${p1HostedByP2}), ${p2Obj.nome} acolhe e sustenta as iniciativas de ${p1Obj.nome}, convertendo exigência em apoio prático.`;
         }
         if (p2HostedByP1) {
-            return ` Este diálogo conta com <strong>Recepção</strong> de ${p1Obj.nome} para ${p2Obj.nome} (por ${p2HostedByP1}): como ${p2Obj.nome} está no território governado por ${p1Obj.nome}, ${p1Obj.nome} oferece apoio e estrutura para que ${p2Obj.nome} cumpra seu papel com mais fluidez.`;
+            return ` Com <strong>Recepção</strong> de ${p1Obj.nome} para ${p2Obj.nome} (por ${p2HostedByP1}), ${p1Obj.nome} oferece base e suporte para que ${p2Obj.nome} cumpra sua função com menos atrito.`;
         }
         if (a.recepcao) {
-            return " Este contato é fortalecido por <strong>Recepção</strong> clássica (acolhimento por dignidade essencial), o que suaviza eventuais atritos e favorece acordos construtivos entre os dois setores.";
+            return " A <strong>Recepção</strong> por dignidade essencial suaviza eventuais tensões e facilita acordos entre os dois setores.";
         }
         return "";
     };
@@ -1217,53 +1421,55 @@ function enrichChapter6AspectsProse(calculo) {
         const orbNum = Number(a.orb || 0);
         const orbStr = `${orbNum.toFixed(2)}°`;
 
+        const movTag = a.applying === true ? "Em aplicação" : a.applying === false ? "Em separação" : "";
         const partilTxt = orbNum <= 1.0
-            ? " Por ser um aspecto <strong>partil</strong> (orbe inferior a 1°), essa conexão é uma das assinaturas mais nítidas e constantes da sua carta."
-            : orbNum <= 3.0
-                ? " Com orbe estreito (até 3°), sua influência é percebida com facilidade nos momentos-chave da vida."
-                : "";
+            ? ledger.pick("asp_partil", [
+                " Sendo um contato partil (abaixo de 1°), figura entre as marcas mais nítidas deste mapa.",
+                " O orbe partil (< 1°) confere alta constância e clareza a essa dinâmica."
+            ])
+            : "";
 
         const movTxt = a.applying === true
-            ? " Como está em <em>aplicação</em> (os astros se aproximam do grau exato), esse tema tende a ganhar força e clareza à medida que você amadurece."
+            ? ledger.pick("asp_app", [
+                " Em aplicação, tende a ganhar nitidez e peso prático ao longo dos anos.",
+                " Por estar em aplicação, desenvolve-se de maneira crescente com a maturidade."
+            ])
             : a.applying === false
-                ? " Por estar em <em>separação</em>, atua como uma habilidade ou padrão já enraizado desde cedo, servindo de pano de fundo para suas escolhas."
+                ? ledger.pick("asp_sep", [
+                    " Em separação, opera como um padrão já familiar que serve de base para suas escolhas.",
+                    " Por estar em separação, manifesta-se como uma inclinação natural desde cedo."
+                ])
                 : "";
 
         const recDetail = describeReceptionDetail(a, p1Obj, p2Obj);
-        const envolveMalefico = MALEFICOS.includes(info1.nome) || MALEFICOS.includes(info2.nome);
-        const envolveBenefico = BENEFICOS.includes(info1.nome) || BENEFICOS.includes(info2.nome);
+        const pairDyn = getPairAspectDynamics(info1.nome, info2.nome, a.aspecto);
+        const pairSentence = pairDyn
+            ? ` Entre ${info1.nome} e ${info2.nome}, ${pairDyn}.`
+            : "";
 
         let texto = "";
         if (a.aspecto === "Conjunção") {
-            const din = envolveMalefico && !envolveBenefico
-                ? "Por reunir energia intensa e exigente no mesmo grau, este encontro não aceita passividade: recompensa fortemente quem age com autodomínio, foco e disciplina prática."
-                : envolveBenefico
-                    ? "A presença de um benéfico nesta união traz proteção, carisma e maior facilidade para colher resultados positivos quando você se posiciona com clareza."
-                    : "Essa fusão concentra atenção, talento e visibilidade direta neste setor, fazendo com que ambos os temas caminhem sempre de mãos dadas.";
-            texto = `Na <strong>Conjunção</strong>, ${info1.nome} (${info1.foco}) e ${info2.nome} (${info2.foco}) unem forças no signo de ${info1.signo} dentro da Casa ${info1.house}, misturando suas agendas diretamente em torno de <strong>${ht1.longo}</strong>. ${din}${recDetail}${movTxt} Na prática, você aproveita melhor essa concentração de energia ao cultivar ${l1.habilidade_pratica}.`;
+            texto = `<strong>${info1.nome}</strong> e <strong>${info2.nome}</strong> unem suas agendas em ${info1.signo} na Casa ${info1.house} (${ht1.curto}).${pairSentence}${recDetail}${movTxt} Você aproveita melhor essa concentração ao aplicar ${l1.habilidade_pratica}.`;
         } else if (a.aspecto === "Trígono") {
-            const din = envolveBenefico
-                ? "Com um benéfico participando do trígono, trata-se de um dos fluxos mais protetores do mapa, trazendo recuperação rápida e portas abertas."
-                : "Mesmo sem esforço excessivo, essas duas áreas se apoiam com naturalidade, permitindo que um avanço de um lado gere retorno do outro.";
-            texto = `O <strong>Trígono</strong> estabelece um diálogo fluido e harmônico entre ${info1.nome} na Casa ${info1.house} (${ht1.curto}) e ${info2.nome} na Casa ${info2.house} (${ht2.curto}). Na prática, ${info1.foco} e ${info2.foco} cooperam sem atrito: o que você constrói com ${l1.habilidade_pratica} na Casa ${info1.house} fortalece diretamente a Casa ${info2.house}. ${din}${recDetail}${movTxt}`;
+            texto = `Em <strong>Trígono</strong>, ${info1.nome} na Casa ${info1.house} (${ht1.curto}) e ${info2.nome} na Casa ${info2.house} (${ht2.curto}) trocam suporte fluido.${pairSentence}${recDetail}${movTxt} O que você desenvolve na Casa ${info1.house} reforça diretamente os resultados da Casa ${info2.house}.`;
         } else if (a.aspecto === "Sextil") {
-            texto = `O <strong>Sextil</strong> representa uma ponte de cooperação e oportunidade entre ${info1.nome} na Casa ${info1.house} (${ht1.curto}) e ${info2.nome} na Casa ${info2.house} (${ht2.curto}). Diferente do trígono, o sextil pede um passo ativo da sua parte: sempre que você toma a iniciativa ligando ${info1.foco} a ${info2.foco}, surgem acordos úteis, bons contatos e soluções inteligentes.${recDetail}${movTxt} Vale investir deliberadamente nessa parceria usando ${l1.habilidade_pratica} e ${l2.habilidade_pratica}.`;
+            texto = `O <strong>Sextil</strong> abre uma ponte prática de cooperação entre ${info1.nome} na Casa ${info1.house} (${ht1.curto}) e ${info2.nome} na Casa ${info2.house} (${ht2.curto}).${pairSentence} Diferente do trígono, pede iniciativa deliberada, unindo ${l1.habilidade_pratica} com ${l2.habilidade_pratica}.${recDetail}${movTxt}`;
         } else if (a.aspecto === "Quadratura") {
-            const veredito = recDetail
-                ? `${recDetail} Assim, apesar de cobrar esforço firme, o atrito inicial transforma-se em conquista sólida e amadurecimento real.`
-                : ` Sem recepção direta entre os astros, o segredo é evitar decisões por impulso e organizar bem o tempo, impedindo que a cobrança de ${ht1.curto} atropele ${ht2.curto}.`;
-            texto = `A <strong>Quadratura</strong> cria uma tensão dinâmica e produtiva entre ${info1.nome} na Casa ${info1.house} (${ht1.curto}) e ${info2.nome} na Casa ${info2.house} (${ht2.curto}). Na astrologia clássica, a quadratura tira você da zona de conforto e gera movimento concreto: os dois setores disputam prioridade e exigem ajustes práticos entre ${info1.foco} e ${info2.foco}.${veredito}${movTxt}`;
+            const ajuste = recDetail
+                ? `${recDetail} Com isso, a cobrança inicial se converte em avanço concreto.`
+                : ` Sem recepção direta, convém planejar prioridades para que a demanda da Casa ${info1.house} não sobrecarregue a Casa ${info2.house}.`;
+            texto = `A <strong>Quadratura</strong> cria uma tensão ativa entre ${info1.nome} na Casa ${info1.house} (${ht1.curto}) e ${info2.nome} na Casa ${info2.house} (${ht2.curto}), cobrando decisões práticas.${pairSentence}${ajuste}${movTxt}`;
         } else {
-            const veredito = recDetail
-                ? `${recDetail} Essa boa vontade mútua permite transformar contrastes aparentes em complementaridade madura.`
-                : ` Sem recepção direta, a chave prática é cultivar equilíbrio e diálogo consciente, evitando oscilar de um extremo ao outro entre ${ht1.curto} e ${ht2.curto}.`;
-            texto = `A <strong>Oposição</strong> coloca ${info1.nome} na Casa ${info1.house} (${ht1.curto}) e ${info2.nome} na Casa ${info2.house} (${ht2.curto}) frente a frente, criando um eixo de polaridade que frequentemente se manifesta por meio de outras pessoas, escolhas decisivas ou negociações abertas. O aprendizado está em integrar ${info1.foco} e ${info2.foco} sem anular nenhum dos lados.${veredito}${movTxt}`;
+            const ajuste = recDetail
+                ? `${recDetail} Esse acolhimento ajuda a transformar o contraste em parceria equilibrada.`
+                : ` Sem recepção direta, o equilíbrio depende de diálogo consciente para não oscilar entre os extremos da Casa ${info1.house} e da Casa ${info2.house}.`;
+            texto = `A <strong>Oposição</strong> coloca ${info1.nome} na Casa ${info1.house} (${ht1.curto}) frente a ${info2.nome} na Casa ${info2.house} (${ht2.curto}), evidenciando escolhas que envolvem negociação e contrapeso.${pairSentence}${ajuste}${movTxt}`;
         }
 
         return {
             ...a,
             tituloLinha1: `${info1.nome} em ${info1.signo}, Casa ${info1.house} ${glyph} ${info2.nome} em ${info2.signo}, Casa ${info2.house} · Orbe ${orbStr}`,
-            tituloLinha2: `${a.aspecto}${a.recepcao ? " com Recepção" : ""}${orbNum <= 1.0 ? " · Partil" : ""}`,
+            tituloLinha2: [a.aspecto + (a.recepcao ? " com Recepção" : ""), movTag, orbNum <= 1.0 ? "Partil" : ""].filter(Boolean).join(" · "),
             texto: `${texto}${partilTxt}`
         };
     });
@@ -1290,10 +1496,13 @@ function computeTranslationAndCollection(calculo) {
             const s = sepFrom[0], ap = appTo[0];
             if (s.alvo !== ap.alvo) {
                 const cP = calculo.planetas[p.nome].house, cA = calculo.planetas[s.alvo].house, cB = calculo.planetas[ap.alvo].house;
+                const pCond = describeNatalPlanetCondition(p, calculo.seita || "Diurna");
+                const aspSepNome = s.asp.aspecto ? s.asp.aspecto.toLowerCase() : "aspecto";
+                const aspAppNome = ap.asp.aspecto ? ap.asp.aspecto.toLowerCase() : "aspecto";
                 resultados.push({
                     tipo: "Translação de Luz",
-                    titulo: `Translação de Luz por ${p.nome} na Casa ${cP}`,
-                    texto: `${p.nome} atua como ponte entre ${s.alvo} (Casa ${cA}) e ${ap.alvo} (Casa ${cB}), transportando a influência de um ao outro por meio dos temas da Casa ${cP} (${HOUSE_THEMES[cP].curto}).`
+                    titulo: `Translação de Luz (Naql al-Nūr) por ${p.nome} na Casa ${cP}`,
+                    texto: `Na astrologia clássica, a Translação de Luz ocorre quando um planeta mais veloz atua como mensageiro vivo entre dois outros astros. Neste mapa, <strong>${p.nome}</strong> (em ${p.signo}, Casa ${cP}) acaba de se separar de um contato de ${aspSepNome} com <strong>${s.alvo}</strong> (Casa ${cA} · ${HOUSE_THEMES[cA].curto}) e leva essa carga imediatamente em direção a um contato aplicativo de ${aspAppNome} com <strong>${ap.alvo}</strong> (Casa ${cB} · ${HOUSE_THEMES[cB].curto}). Como ${p.nome} ${pCond}, você consegue destravar e conectar ${HOUSE_THEMES[cA].curto} a ${HOUSE_THEMES[cB].curto} sempre que usa a inteligência prática de ${p.nome} nos assuntos de <strong>${HOUSE_THEMES[cP].longo}</strong>.`
                 });
             }
         }
@@ -1313,10 +1522,11 @@ function computeTranslationAndCollection(calculo) {
                     const a1 = aplicantes[i], a2 = aplicantes[j];
                     if (!hasAspect(a1.planeta, a2.planeta)) {
                         const cC = col.house, c1 = calculo.planetas[a1.planeta].house, c2 = calculo.planetas[a2.planeta].house;
+                        const colCond = describeNatalPlanetCondition(col, calculo.seita || "Diurna");
                         resultados.push({
                             tipo: "Coleção de Luz",
-                            titulo: `Coleção de Luz por ${col.nome} na Casa ${cC}`,
-                            texto: `${a1.planeta} (Casa ${c1}) e ${a2.planeta} (Casa ${c2}), que não se enxergam diretamente, enviam seus aspectos a ${col.nome}, que reúne e organiza os interesses de ambos através da Casa ${cC} (${HOUSE_THEMES[cC].curto}).`
+                            titulo: `Coleção de Luz (Jamʿ al-Nūr) por ${col.nome} na Casa ${cC}`,
+                            texto: `Na tradição árabe e medieval, a Coleção de Luz acontece quando dois planetas que não se enxergam por aspecto enviam sua luz a um terceiro astro mais lento e mais pesado, que serve como árbitro e ponto de convergência. Aqui, <strong>${a1.planeta}</strong> (Casa ${c1} · ${HOUSE_THEMES[c1].curto}, via ${a1.asp.aspecto.toLowerCase()}) e <strong>${a2.planeta}</strong> (Casa ${c2} · ${HOUSE_THEMES[c2].curto}, via ${a2.asp.aspecto.toLowerCase()}) convergem para <strong>${col.nome}</strong> em ${col.signo} na Casa ${cC}, que ${colCond}. Na vida prática, questões que pareciam desconectadas entre a Casa ${c1} e a Casa ${c2} encontram síntese e solução madura por meio de <strong>${HOUSE_THEMES[cC].longo}</strong>.`
                         });
                     }
                 }
@@ -1400,58 +1610,42 @@ function enrichChapter7Prose(calculo, mapa) {
     const loteFortuna = (calculo.partes || []).find((pt) => pt.nome.toLowerCase().includes("fortuna"));
     const loteEspirito = (calculo.partes || []).find((pt) => pt.nome.toLowerCase().includes("espírito"));
 
-    const describePlanetCondition = (p) => {
-        if (!p) return "em condição equilibrada";
-        const digs = (p.dignidades || []).join(", ");
-        let ess = "atuando de modo peregrino, o que indica que seus frutos dependem sobretudo de escolhas conscientes e contexto";
-        if (digs.includes("Domicílio") || digs.includes("Exaltação")) {
-            ess = `com forte dignidade essencial (${digs}), o que lhe confere autonomia, clareza e boa capacidade de realização`;
-        } else if (digs.includes("Exílio") || digs.includes("Queda")) {
-            ess = `em posição exigente (${digs}), pedindo mais paciência, discernimento e amadurecimento prático`;
-        } else if (digs.includes("Triplicidade") || digs.includes("Termo") || digs.includes("Face")) {
-            ess = `com apoio essencial moderado (${digs}), capaz de gerar bons resultados quando bem cultivado`;
-        }
-        const casaAlc = p.houseAlcabitius || p.house;
-        const forcaCasa = [1, 4, 7, 10].includes(casaAlc)
-            ? "em casa angular (alta visibilidade e força concreta de ação)"
-            : [2, 5, 8, 11].includes(casaAlc)
-                ? "em casa sucedente (construção gradual e duradoura)"
-                : "em casa cadente (atuação mais reservada, reflexiva ou de bastidores)";
-        const extra = p.retrograde ? ", além de estar retrógrado, convidando a revisões cuidadosas antes de decisões definitivas" : "";
-        return `${ess}, posicionado ${forcaCasa}${extra}`;
-    };
+    const seitaCarta = calculo.seita || "Diurna";
+    const r7Info = RULER_7_IN_HOUSE[regDsc.house] || RULER_7_IN_HOUSE[7];
+    const r10Txt = RULER_10_IN_HOUSE[regMc.house] || RULER_10_IN_HOUSE[10];
+    const r4Txt = RULER_4_IN_HOUSE[regIc.house] || RULER_4_IN_HOUSE[4];
 
     /* ----------------------------------------------------------------------
        1. RELACIONAMENTOS E PARCERIAS
        ---------------------------------------------------------------------- */
     const erosTxt = loteEros
-        ? ` No plano da atração espontânea, o Lote de Eros em ${loteEros.formatado} na Casa ${loteEros.house} (sob o governo de ${loteEros.regente} na Casa ${loteEros.regenteCasa}) mostra que a faísca afetiva e o encantamento tendem a despertar em ambientes ligados a ${HOUSE_THEMES[loteEros.house].curto}.`
+        ? ` Como indicador complementar do desejo e da afinidade afetiva, o Lote de Eros em ${loteEros.formatado} na Casa ${loteEros.house} (regido por ${loteEros.regente} na Casa ${loteEros.regenteCasa}) mostra que o envolvimento costuma ganhar profundidade quando respeita a dinâmica da Casa ${loteEros.house} (${HOUSE_SHORT_LABEL[loteEros.house]}).`
         : "";
 
-    const relIntro = `Com ${ascSign} no Ascendente, a Sétima Casa — o setor que representa o outro, o casamento e as alianças duradouras — abre-se em ${dscSign}, governada por ${regDscNome} na Casa ${regDsc.house} em ${regDsc.signo}. Na prática, isso significa que você busca parcerias construídas sobre ${lDsc.estilo_acao}, valorizando ${lDsc.valor_central}. Como o regente da Casa 7 atua a partir da Casa ${regDsc.house}, os encontros mais significativos da sua trajetória costumam cruzar diretamente os temas de ${HOUSE_THEMES[regDsc.house].curto}.${erosTxt}`;
+    const relIntro = `Com ${ascSign} no Ascendente, a Casa 7 — setor que trata do casamento, das parcerias duradouras e dos acordos — abre-se em ${dscSign}, sob a regência de ${regDscNome} na Casa ${regDsc.house} em ${regDsc.signo} (${getPlanetConditionText(regDsc, seitaCarta, "short")}). Você tende a buscar vínculos baseados em ${lDsc.estilo_acao}, priorizando ${lDsc.valor_central}. Com o regente da Casa 7 posicionado na Casa ${regDsc.house}, ${r7Info.dinamica}${erosTxt}`;
 
     const ocup7 = Object.values(calculo.planetas || {}).filter((p) => p.house === 7);
     const ocup7Perfil = ocup7.length
-        ? ` A presença direta de ${ocup7.map((p) => `${p.nome} em ${p.signo}`).join(" e ")} na Casa 7 dá ainda mais peso à vida a dois, fazendo com que o relacionamento ocupe um lugar central na sua rotina e nas suas escolhas de vida.`
-        : ` Sem planetas ocupando diretamente a Casa 7, a dinâmica das parcerias é conduzida de forma clara pelo estado de ${regDscNome} e pelos significadores naturais do afeto, sem ruídos excessivos.`;
+        ? ` A presença direta de ${ocup7.map((p) => `${p.nome} em ${p.signo}`).join(" e ")} na Casa 7 dá ainda mais peso à vida a dois, fazendo com que o relacionamento ocupe um lugar central na sua rotina e nas suas decisões.`
+        : ` Sem planetas residentes na Casa 7, a dinâmica das parcerias responde de maneira direta ao estado de ${regDscNome} e aos significadores naturais do afeto.`;
 
-    const perfilBase = `Ter a Casa 7 em ${dscSign} revela uma inclinação natural para se conectar com ${PARTNER_SIGN_PROFILE[dscSign]}. Em vez de relações superficiais, esse posicionamento pede um par que traga ${lDsc.valor_central} para o cotidiano. A posição de ${regDscNome} em ${regDsc.signo} — ${describePlanetCondition(regDsc)} — acrescenta ${lRegDsc.habilidade_pratica} ao jeito de ser da pessoa com quem você constrói vida em comum.${ocup7Perfil} Na prática do dia a dia, o vínculo ganha estabilidade e profundidade por meio de ${PARTNER_HOUSE_STRENGTHENING[regDsc.house]}, mostrando que o amor amadurece quando ambos compartilham objetivos concretos nessa esfera.`;
+    const perfilBase = `A Casa 7 em ${dscSign} indica afinidade com ${PARTNER_SIGN_PROFILE[dscSign]}, valorizando ${lDsc.valor_central} na convivência diária. ${regDscNome} em ${regDsc.signo} (${getPlanetConditionText(regDsc, seitaCarta, "compact")}) acrescenta ${lRegDsc.habilidade_pratica} ao jeito como o vínculo se estrutura.${ocup7Perfil}`;
 
     let perfilSexo = "";
     if (isFem) {
         const comp = getAspectBetweenSigns(sol.signIndex, marte.signIndex);
         const relSM = ["trígono", "sextil", "conjunção"].includes(comp)
-            ? "Como Sol e Marte dialogam em harmonia por signo, admiração pelo caráter e atração cotidiana tendem a caminhar na mesma direção, facilitando escolhas afetivas mais coerentes."
-            : "Como Sol e Marte operam em registros diferentes, o que chama atenção à primeira vista pode ser distinto do que sustenta a convivência longa; a relação floresce quando química e respeito pelos mesmos valores caminham juntos.";
-        perfilSexo = `Na leitura clássica para cartas femininas, dois planetas ajudam a detalhar esse retrato: o Sol em ${sol.signo} (Casa ${sol.house}) descreve a postura de caráter que desperta respeito e admiração, inclinada a ${PARTNER_SIGN_PROFILE[sol.signo]}; já Marte em ${marte.signo} (Casa ${marte.house}) traduz a energia de atração e iniciativa, voltada a ${PARTNER_SIGN_PROFILE[marte.signo]}. ${relSM}`;
+            ? "Como Sol e Marte se entendem por signo, admiração pelo caráter e atração prática tendem a seguir a mesma direção, facilitando escolhas afetivas mais coerentes."
+            : "Como Sol e Marte operam em registros diferentes, o que desperta interesse inicial pode diferir do que sustenta a rotina longa; o vínculo se firma quando química e afinidade de valores caminham juntas.";
+        perfilSexo = `Na leitura clássica para cartas femininas, dois planetas complementam esse quadro: o Sol em ${sol.signo} (Casa ${sol.house}) descreve a postura de caráter que gera respeito, voltada a ${PARTNER_SIGN_PROFILE[sol.signo]}; já Marte em ${marte.signo} (Casa ${marte.house}) traduz a energia de atração e iniciativa, ligada a ${PARTNER_SIGN_PROFILE[marte.signo]}. ${relSM}`;
     } else if (isMasc) {
         const comp = getAspectBetweenSigns(venus.signIndex, lua.signIndex);
         const relVL = ["trígono", "sextil", "conjunção"].includes(comp)
-            ? "Como Vênus e Lua conversam de forma harmoniosa por signo, o encanto romântico e a paz doméstica tendem a se complementar com naturalidade, favorecendo vínculos leves e duradouros."
-            : "Como Vênus e Lua operam em registros distintos, o que desperta o encantamento inicial pode exigir um ajuste consciente para se encaixar no ritmo da casa e da rotina; quando o casal une afinidade e cuidado diário, o laço torna-se muito sólido.";
-        perfilSexo = `Na leitura clássica para cartas masculinas, dois planetas complementam esse retrato: Vênus em ${venus.signo} (Casa ${venus.house}) mostra o tipo de encanto, afeto e admiração que desperta o interesse amoroso — voltado para ${PARTNER_SIGN_PROFILE[venus.signo]} —, enquanto a Lua em ${lua.signo} (Casa ${lua.house}) revela com quem o coração encontra acolhimento e paz na vida doméstica, apontando para ${PARTNER_SIGN_PROFILE[lua.signo]}. ${relVL}`;
+            ? "Como Vênus e Lua formam aspecto harmônico por signo, atração romântica e tranquilidade na convivência diária tendem a se complementar com naturalidade."
+            : "Como Vênus e Lua operam em registros distintos, o que gera encantamento inicial pode pedir ajustes práticos para se adaptar ao ritmo do dia a dia; quando afinidade e cuidado cotidiano se alinham, o vínculo ganha estabilidade.";
+        perfilSexo = `Na leitura clássica para cartas masculinas, dois planetas detalham esse retrato: Vênus em ${venus.signo} (Casa ${venus.house}) aponta o perfil que desperta interesse e admiração — ligado a ${PARTNER_SIGN_PROFILE[venus.signo]} —, enquanto a Lua em ${lua.signo} (Casa ${lua.house}) mostra com quem você encontra conforto emocional e boa convivência cotidiana, indicando ${PARTNER_SIGN_PROFILE[lua.signo]}. ${relVL}`;
     } else {
-        perfilSexo = `Complementando a Casa 7, Vênus em ${venus.signo} (Casa ${venus.house}) revela a maneira como você demonstra afeto e o tipo de harmonia que busca — inclinado a ${PARTNER_SIGN_PROFILE[venus.signo]} —, enquanto a Lua em ${lua.signo} (Casa ${lua.house}) indica que o conforto emocional no dia a dia floresce ao lado de ${PARTNER_SIGN_PROFILE[lua.signo]}.`;
+        perfilSexo = `Em complemento à Casa 7, Vênus em ${venus.signo} (Casa ${venus.house}) mostra o estilo de afeto e harmonia que você valoriza — inclinado a ${PARTNER_SIGN_PROFILE[venus.signo]} —, enquanto a Lua em ${lua.signo} (Casa ${lua.house}) indica que o bem-estar diário na relação se sustenta junto a ${PARTNER_SIGN_PROFILE[lua.signo]}.`;
     }
 
     let blocoLoteCas = "";
@@ -1459,57 +1653,79 @@ function enrichChapter7Prose(calculo, mapa) {
         const regLote = loteCasPrincipal.regente;
         const regLoteCasa = loteCasPrincipal.regenteCasa;
         const valensTxt = loteCasValens && loteCasValens.nome !== loteCasPrincipal.nome
-            ? ` Em confirmação complementar, o Lote do Casamento de Valens ocupa ${loteCasValens.formatado} na Casa ${loteCasValens.house} (dispositor ${loteCasValens.regente} na Casa ${loteCasValens.regenteCasa}), reforçando a importância de escolhas maduras e consistentes.`
+            ? ` Em confirmação adicional, o Lote do Casamento de Valens ocupa ${loteCasValens.formatado} na Casa ${loteCasValens.house} (dispositor ${loteCasValens.regente} na Casa ${loteCasValens.regenteCasa}), reforçando a busca por acordos consistentes.`
             : "";
-        blocoLoteCas = ` Além dos planetas, o Lote de ${loteCasPrincipal.nome} em ${loteCasPrincipal.formatado} (Casa ${loteCasPrincipal.house}), regido por ${regLote} na Casa ${regLoteCasa}, mostra como o casal tende a resolver desacordos: as diferenças são superadas com mais facilidade por meio ${PLANET_CONFLICT_STYLE[regLote]}.${valensTxt}`;
+        blocoLoteCas = ` O Lote de ${loteCasPrincipal.nome} em ${loteCasPrincipal.formatado} (Casa ${loteCasPrincipal.house}), sob o comando de ${regLote} na Casa ${regLoteCasa}, mostra como o casal lida com divergências: os ajustes fluem melhor por meio ${PLANET_CONFLICT_STYLE[regLote]}.${valensTxt}`;
     }
 
-    const relacionamentos = `<p style="margin-top:6px;">${relIntro}</p><p style="margin-top:10px;"><strong>Perfil e Características da Parceria Amorosa:</strong> ${perfilBase}</p><p style="margin-top:8px;">${perfilSexo}${blocoLoteCas}</p>`;
+    const relacionamentos = `<p style="margin-top:6px;">${relIntro}</p><p style="margin-top:9px;"><strong>Perfil da Parceria e Dinâmica do Casal:</strong> ${perfilBase}</p><p style="margin-top:8px;">${perfilSexo}${blocoLoteCas}</p>`;
 
     const retroNota = regDsc.retrograde
-        ? " Como o regente da parceria está retrógrado, o amadurecimento afetivo pede calma, paciência e tempo real de convivência para consolidar confiança antes de passos definitivos — o que evita escolhas apressadas."
-        : " Com o regente da Casa 7 em movimento direto, os aprendizados afetivos tendem a avançar de forma objetiva sempre que há clareza de intenções.";
+        ? " Como o regente da Casa 7 está retrógrado, o vínculo tende a exigir tempo real de convivência e decisões sem pressa para consolidar confiança mútua."
+        : " Com o regente da Casa 7 em movimento direto, os compromissos tendem a avançar de forma objetiva quando há clareza de intenções.";
 
-    const relacionamentosGuia = `<strong>Potencial, Desafio e Propósito na Parceria:</strong> O maior potencial da sua vida amorosa está em construir uma aliança verdadeira, leal e produtiva em torno de ${HOUSE_THEMES[regDsc.house].curto}, unindo o seu jeito natural de agir (${lAsc.valor_central}) à força complementar da Casa 7 (${lDsc.valor_central}). O principal desafio consiste em não cair no excesso de ${lDsc.excesso_negativo}, nem deixar que ${lAsc.excesso_negativo} crie distâncias silenciosas: a relação prospera quando existe transparência emocional, acordos claros e respeito mútuo ao espaço de cada um.${retroNota} Em última análise, o propósito da parceria no seu mapa é servir como espelho de crescimento: ensinar você a equilibrar autonomia pessoal com entrega madura, transformando o vínculo afetivo em uma base segura de companheirismo, apoio prático e evolução compartilhada.`;
+    const relacionamentosGuia = `<strong>Amadurecimento e Cuidados na Relação:</strong> ${r7Info.amadurecimento.charAt(0).toUpperCase() + r7Info.amadurecimento.slice(1)} O equilíbrio no dia a dia pede atenção para não cair em ${lDsc.excesso_negativo}, nem deixar que ${lAsc.excesso_negativo} crie barreiras silenciosas.${retroNota} Quando autonomia pessoal e compromisso caminham com transparência, a vida a dois torna-se uma parceria leal e duradoura.`;
 
     /* ----------------------------------------------------------------------
        2. MENTALIDADE, VOCAÇÃO E CARREIRA
        ---------------------------------------------------------------------- */
     const espCarreiraTxt = loteEspirito
-        ? ` e o Lote do Espírito na Casa ${loteEspirito.house} em ${loteEspirito.signo} (que aponta para onde sua iniciativa consciente busca se realizar)`
+        ? ` acompanhada pelo Lote do Espírito na Casa ${loteEspirito.house} em ${loteEspirito.signo} (que sinaliza o foco da sua iniciativa consciente)`
         : "";
     const fortCarreiraTxt = loteFortuna
-        ? ` Já o Lote da Fortuna na Casa ${loteFortuna.house} em ${loteFortuna.signo} mostra que o retorno financeiro e a estabilidade material ganham força quando você organiza bem os assuntos de ${HOUSE_THEMES[loteFortuna.house].curto}.`
+        ? ` Já o Lote da Fortuna na Casa ${loteFortuna.house} em ${loteFortuna.signo} mostra que o retorno financeiro ganha tração quando você organiza bem ${HOUSE_SHORT_LABEL[loteFortuna.house]}.`
         : "";
 
-    const carIntro = `A Décima Casa (Meio do Céu) abre-se em ${mcSign}, governada por ${regMcNome} na Casa ${regMc.house} em ${regMc.signo}${espCarreiraTxt}. Na astrologia clássica, o Meio do Céu mostra como você constrói reputação e reconhecimento no mundo: no seu caso, você conquista respeito e credibilidade ao ${lMc.expressao_verbo}, valorizando ${lMc.valor_central}. Como ${regMcNome} atua na Casa ${regMc.house} — ${describePlanetCondition(regMc)} —, sua trajetória profissional tende a se entrelaçar diretamente com ${HOUSE_THEMES[regMc.house].curto}.${fortCarreiraTxt}`;
+    const carIntro = `A Casa 10 (Meio do Céu) abre-se em ${mcSign}, regida por ${regMcNome} na Casa ${regMc.house} em ${regMc.signo} (${getPlanetConditionText(regMc, seitaCarta, "short")}),${espCarreiraTxt}. Você conquista credibilidade profissional ao ${lMc.expressao_verbo}, priorizando ${lMc.valor_central}. Com o regente da Casa 10 atuando na Casa ${regMc.house}, ${r10Txt}${fortCarreiraTxt}`;
 
     const ocup10 = Object.values(calculo.planetas || {}).filter((p) => p.house === 10);
     const ocup10Car = ocup10.length
-        ? ` A presença de ${ocup10.map((p) => `${p.nome} em ${p.signo}`).join(" e ")} na Casa 10 coloca sua carreira em evidência pública, trazendo protagonismo, responsabilidade visível e oportunidades de destaque quando você assume o comando do próprio trabalho.`
-        : ` Sem planetas ocupando diretamente a Casa 10, sua ascensão profissional depende sobretudo da consistência de ${regMcNome} e da construção metódica da sua reputação ao longo do tempo.`;
+        ? ` A presença de ${ocup10.map((p) => `${p.nome} em ${p.signo}`).join(" e ")} na Casa 10 coloca o seu trabalho em evidência, favorecendo posições de responsabilidade visível e liderança técnica.`
+        : ` Sem planetas residentes na Casa 10, a progressão profissional apoia-se sobretudo na consistência de ${regMcNome} e na construção paciente da reputação.`;
 
     const aliancaVocacao = regMcNome === almNome
-        ? `No seu mapa, ${regMcNome} acumula o governo da carreira e o posto de Almuten da Natividade (o planeta mais forte da carta). Essa convergência rara indica vocação muito bem definida para áreas ligadas a ${VOCATION_DOMAINS[regMcNome]}, onde seu talento natural encontra espaço direto para crescer.`
-        : `A combinação entre ${regMcNome} como regente da carreira (${VOCATION_DOMAINS[regMcNome]}) e ${almNome} como Almuten da Natividade (${VOCATION_DOMAINS[almNome]}) revela um perfil versátil: você rende muito melhor quando une essas duas frentes em vez de se limitar a uma função rígida ou repetitiva.`;
+        ? `${regMcNome} reúne o governo da carreira e o papel de Almuten da Natividade. Essa convergência direciona sua vocação de maneira clara para áreas ligadas a ${VOCATION_DOMAINS[regMcNome]}.`
+        : `A combinação entre ${regMcNome} como regente da carreira (${VOCATION_DOMAINS[regMcNome]}) e ${almNome} como Almuten da Natividade (${VOCATION_DOMAINS[almNome]}) indica um perfil versátil, que rende muito melhor quando integra essas duas frentes em vez de ficar preso a uma função estritamente mecânica.`;
 
-    const mentalidadeTxt = `No plano intelectual, a mente tradicional é lida pelo diálogo entre Mercúrio e a Lua. Mercúrio em ${merc.signo} na Casa ${merc.house} (${describePlanetCondition(merc)}) mostra um raciocínio voltado para ${HOUSE_THEMES[merc.house].curto}, operando com ${lMerc.habilidade_pratica} e buscando ${lMerc.valor_central} nas análises e decisões. Em complemento, a Lua em ${lua.signo} na Casa ${lua.house} acrescenta memória prática e percepção sensível moldadas por ${lLua.estilo_acao}, ajudando você a ler pessoas e cenários com rapidez. O ponto de atenção na vida profissional é evitar ${lMc.excesso_negativo} ou ${lMerc.excesso_negativo}; ao unir método, constância e ${lRegMc.habilidade_pratica}, você constrói autoridade sólida e colhe reconhecimento duradouro.`;
+    const excessoCarreira = mcSign === merc.signo
+        ? `${lMc.excesso_negativo} ou ${lRegMc.excesso_negativo}`
+        : `${lMc.excesso_negativo} ou ${lMerc.excesso_negativo}`;
 
-    const carreira = `<p style="margin-top:6px;">${carIntro}</p><p style="margin-top:10px;"><strong>Vocação, Mentalidade e Natureza do Ofício:</strong> ${aliancaVocacao}${ocup10Car}</p><p style="margin-top:8px;">${mentalidadeTxt}</p>`;
+    const mentalidadeTxt = `No plano intelectual, Mercúrio em ${merc.signo} na Casa ${merc.house} (${getPlanetConditionText(merc, seitaCarta, "short")}) direciona o raciocínio para ${HOUSE_SHORT_LABEL[merc.house]}, atuando com ${lMerc.habilidade_pratica}. Em complemento, a Lua em ${lua.signo} na Casa ${lua.house} soma memória prática e percepção ágil moldadas por ${lLua.estilo_acao}, facilitando a leitura de pessoas e cenários. O cuidado principal na vida profissional é evitar ${excessoCarreira}; unindo método e ${lRegMc.habilidade_pratica}, você consolida autoridade respeitada.`;
+
+    // Triplicidades de Doroteu para Casa 4 e Casa 9 (concordância plural corrigida)
+    const buildDorotheusHouseTriplicity = (houseNum, temaLabel) => {
+        const ascIdx = Math.floor(norm360(calculo.angulos.asc.lon) / 30);
+        const sObj = SIGNS[(ascIdx + houseNum - 1) % 12];
+        const tr = TRIPLICITY[sObj.elemento];
+        if (!tr) return "";
+        const isDiurnalChart = (calculo.seita || "Diurna") === "Diurna";
+        const r1 = isDiurnalChart ? tr.day : tr.night;
+        const r2 = isDiurnalChart ? tr.night : tr.day;
+        const r3 = tr.part;
+        const p1 = calculo.planetas[r1], p2 = calculo.planetas[r2], p3 = calculo.planetas[r3];
+        const statusDe = (px) => (px?.totalScore ?? 0) >= 6 ? "forte e fluido" : (px?.totalScore ?? 0) >= 0 ? "estável e construtivo" : "exigente (pede método)";
+        return `Pelas Triplicidades de Doroteu para a Casa ${houseNum} (${sObj.nome} · ${sObj.elemento}), ${temaLabel} evoluem em três fases: na juventude sob <strong>${r1}</strong> (Casa ${p1?.house || "—"}, ${statusDe(p1)}); na maturidade sob <strong>${r2}</strong> (Casa ${p2?.house || "—"}, ${statusDe(p2)}); e com suporte contínuo do regente participante <strong>${r3}</strong> (Casa ${p3?.house || "—"}).`;
+    };
+
+    const tripCasa9Txt = buildDorotheusHouseTriplicity(9, "os estudos superiores, a visão filosófica e as viagens");
+    const tripCasa4Txt = buildDorotheusHouseTriplicity(4, "a vida familiar, a moradia e o patrimônio");
+
+    const carreira = `<p style="margin-top:6px;">${carIntro}</p><p style="margin-top:9px;"><strong>Vocação, Mentalidade e Natureza do Ofício:</strong> ${aliancaVocacao}${ocup10Car}</p><p style="margin-top:8px;">${mentalidadeTxt}</p><p style="margin-top:8px;"><strong>Estudos Superiores, Horizontes e Fases da Vida (Casa 9 · Doroteu):</strong> ${tripCasa9Txt}</p>`;
 
     /* ----------------------------------------------------------------------
        3. QUESTÕES FAMILIARES E RAÍZES
        ---------------------------------------------------------------------- */
     const ocup4 = Object.values(calculo.planetas || {}).filter((p) => p.house === 4);
     const ocup4Raizes = ocup4.length
-        ? ` A presença de ${ocup4.map((p) => `${p.nome} em ${p.signo}`).join(" e ")} na Casa 4 torna o ambiente familiar um espaço muito marcante na formação do seu caráter, nas decisões sobre moradia e na construção de patrimônio.`
-        : ` Sem planetas ocupando diretamente a Casa 4, a história familiar e o clima do lar são conduzidos principalmente pela atuação de ${regIcNome} e pela condição da Lua.`;
+        ? ` A presença de ${ocup4.map((p) => `${p.nome} em ${p.signo}`).join(" e ")} na Casa 4 torna o ambiente familiar e as decisões sobre moradia temas de forte presença na sua formação.`
+        : ` Sem planetas residentes na Casa 4, a dinâmica doméstica e o patrimônio acompanham sobretudo a atuação de ${regIcNome} e da Lua.`;
 
-    const raizIntro = `A Quarta Casa (Fundo do Céu) abre-se em ${icSign}, revelando que sua origem, a dinâmica familiar e o seu senso íntimo de pertencimento são marcados por ${ROOTS_SIGN_TONE[icSign]}. Governada por ${regIcNome} na Casa ${regIc.house} em ${regIc.signo} — ${describePlanetCondition(regIc)} —, essa base conecta a sua história doméstica e o patrimônio diretamente aos assuntos de ${HOUSE_THEMES[regIc.house].curto}.${ocup4Raizes} Na prática, isso mostra que o modo como você busca segurança interior reflete ${lIc.valor_central}, encontrando equilíbrio no lar quando cultiva ${lRegIc.habilidade_pratica}.`;
+    const raizIntro = `A Casa 4 (Fundo do Céu) abre-se em ${icSign}, indicando que sua história familiar e seu senso de pertencimento refletem ${ROOTS_SIGN_TONE[icSign]}. Governada por ${regIcNome} na Casa ${regIc.house} em ${regIc.signo} (${getPlanetConditionText(regIc, seitaCarta, "short")}), essa estrutura mostra que ${r4Txt}${ocup4Raizes}`;
 
-    const raizProfunda = `Na tradição clássica, a Casa 4 não fala apenas da infância e da família de origem, mas também da base emocional que você constrói para si e da serenidade que colhe na maturidade. Em seu mapa, a Lua em ${lua.signo} (Casa ${lua.house}) guarda as memórias afetivas mais profundas sob o tom de ${lLua.estilo_acao}, enquanto ${regIcNome} na Casa ${regIc.house} mostra que o amadurecimento pessoal passa por transformar experiências passadas em sabedoria prática aplicada a ${HOUSE_THEMES[regIc.house].curto}. O principal aprendizado familiar consiste em não repetir o excesso de ${lIc.excesso_negativo}, aprendendo a honrar o que houve de construtivo na sua origem sem carregar pesos que já não pertencem ao seu presente. Ao integrar a herança de ${regIcNome} com os recursos do seu Almuten ${almNome}, você conquista autonomia emocional, fortalece seu patrimônio com prudência e edifica um lar cada vez mais estável, livre e pacífico ao longo da vida.`;
+    const raizProfunda = `Na tradição clássica, a Casa 4 representa tanto a família de origem quanto o padrão de estabilidade que você constrói na vida adulta. A Lua em ${lua.signo} (Casa ${lua.house}) guarda as referências afetivas sob o tom de ${lLua.estilo_acao}, enquanto ${regIcNome} na Casa ${regIc.house} mostra que a serenidade doméstica se consolida ao cultivar ${lRegIc.habilidade_pratica}. O cuidado principal está em evitar ${lIc.excesso_negativo}, preservando o que há de construtivo nas suas origens e estruturando um lar cada vez mais autônomo e equilibrado.`;
 
-    const raizes = `<p style="margin-top:6px;">${raizIntro}</p><p style="margin-top:10px;"><strong>Raízes, Memórias do Passado e Amadurecimento Pessoal:</strong> ${raizProfunda}</p>`;
+    const raizes = `<p style="margin-top:6px;">${raizIntro}</p><p style="margin-top:10px;"><strong>Raízes, Memórias do Passado e Amadurecimento Pessoal:</strong> ${raizProfunda}</p><p style="margin-top:8px;"><strong>Evolução do Lar e Patrimônio por Fases da Vida (Casa 4 · Doroteu):</strong> ${tripCasa4Txt}</p>`;
 
     calculo.capitulo7 = { ...(calculo.capitulo7 || {}), relacionamentos, relacionamentosGuia, carreira, raizes };
 }
@@ -1517,6 +1733,396 @@ function enrichChapter7Prose(calculo, mapa) {
 /* ==========================================================================
    CAPÍTULO 9 — DUODÉCIMAS PARTES
    ========================================================================== */
+/* ==========================================================================
+   CAPÍTULO 9 — MANSÕES LUNARES (HIERARQUIA NATAL), TALISMÃS & VETOS CLÁSSICOS
+   Fontes: Al-Kindī (De Radiis), Al-Bīrūnī (Kitāb al-Tafhīm §164), Abū Maʿshar,
+   Ibn Ezra e Ghāyat al-Ḥakīm (Picatrix, Livro I Cap. 4 e Livro IV Cap. 9).
+   ========================================================================== */
+const MANSION_ELEMENT_AND_ANWA = {
+    1:  { elem: "Temperada", anwa: "Sheratan (β Ari) e Mesarthim (γ Ari)" },
+    2:  { elem: "Seca", anwa: "Botein (δ Ari), ε Ari e ρ Ari" },
+    3:  { elem: "Temperada", anwa: "Alcíone e as Plêiades (η Tau)" },
+    4:  { elem: "Seca", anwa: "Aldebarã (α Tau) e as Híades" },
+    5:  { elem: "Seca", anwa: "Meissa (λ Ori) e φ1/φ2 Ori" },
+    6:  { elem: "Temperada (tend. seca)", anwa: "Alhena (γ Gem) e Tejat (μ Gem)" },
+    7:  { elem: "Úmida", anwa: "Castor (α Gem) e Pólux (β Gem)" },
+    8:  { elem: "Temperada", anwa: "Praesepe (M44) e os Aselli (γ/δ Cnc)" },
+    9:  { elem: "Seca", anwa: "Alterf (λ Leo) e κ Cnc" },
+    10: { elem: "Úmida", anwa: "Regulus (α Leo), Algieba (γ Leo) e η/ζ Leo" },
+    11: { elem: "Temperada", anwa: "Zosma (δ Leo) e Chertan (θ Leo)" },
+    12: { elem: "Úmida", anwa: "Denebola (β Leo)" },
+    13: { elem: "Temperada", anwa: "Zavijava (β Vir), Porrima (γ Vir) e Vindemiatrix (ε Vir)" },
+    14: { elem: "Temperada", anwa: "Spica (α Vir)" },
+    15: { elem: "Úmida", anwa: "Syrma (ι Vir), κ Vir e λ Vir" },
+    16: { elem: "Temperada", anwa: "Zuben Elgenubi (α Lib) e Zuben Eschamali (β Lib)" },
+    17: { elem: "Úmida", anwa: "Dschubba (δ Sco), Graffias (β Sco) e π Sco" },
+    18: { elem: "Seca", anwa: "Antares (α Sco)" },
+    19: { elem: "Úmida", anwa: "Shaula (λ Sco) e Lesath (υ Sco)" },
+    20: { elem: "Temperada", anwa: "Kaus Australis (ε Sgr), Kaus Media (δ Sgr) e Nunki (σ Sgr)" },
+    21: { elem: "Temperada", anwa: "Região sem estrelas brilhantes entre Sagitário e Capricórnio" },
+    22: { elem: "Úmida", anwa: "Dabih (β Cap) e Algedi (α Cap)" },
+    23: { elem: "Temperada", anwa: "Albali (ε Aqr), μ Aqr e ν Aqr" },
+    24: { elem: "Temperada (Benéfica)", anwa: "Sadalsuud (β Aqr) e ξ Aqr" },
+    25: { elem: "Temperada", anwa: "Sadachbia (γ Aqr), π Aqr, ζ Aqr e η Aqr" },
+    26: { elem: "Seca / Temperada", anwa: "Markab (α Peg) e Scheat (β Peg)" },
+    27: { elem: "Úmida", anwa: "Algenib (γ Peg) e Alpheratz (α And)" },
+    28: { elem: "Úmida", anwa: "Mirach (β And)" }
+};
+
+function isSunHylegInChart(calculo) {
+    const isDiurna = (calculo.seita || "Diurna") === "Diurna";
+    const HYLEGIACAL_HOUSES = [1, 10, 11, 7, 9];
+    const PTOLEMAIC_DEGS = [0, 60, 90, 120, 180];
+    const MOIETIES = { Sol: 7.5, Lua: 6.0, Saturno: 4.5, Júpiter: 4.5, Marte: 4.0, Vênus: 3.5, Mercúrio: 3.5 };
+    const planetasList = Object.values(calculo.planetas || {});
+
+    const hasDignitaryTestimony = (target) => {
+        if (!target) return false;
+        const houseAlc = target.houseAlcabitius || target.house;
+        if (!HYLEGIACAL_HOUSES.includes(houseAlc)) return false;
+
+        if (target.nome === "Lua" && calculo.planetas?.Sol) {
+            const distLS = angularDiff(target.lon, calculo.planetas.Sol.lon);
+            if (distLS > (17 / 60) && distLS <= 12.0) return false; // Lua combusta
+        }
+
+        const rulers = getDignityRulersAt(target.lon, isDiurna);
+        const dignatarios = new Set([
+            rulers.domicilio, rulers.exaltacao, rulers.triplicidade, rulers.termo, rulers.face
+        ].filter(Boolean));
+
+        for (const p of planetasList) {
+            if (!dignatarios.has(p.nome)) continue;
+            if (p.nome === target.nome) {
+                if (rulers.domicilio === p.nome || rulers.exaltacao === p.nome) return true;
+                continue;
+            }
+            const diff = angularDiff(p.lon, target.lon);
+            const med = (MOIETIES[p.nome] || 4) + (MOIETIES[target.nome] || 4);
+            for (const deg of PTOLEMAIC_DEGS) {
+                if (Math.abs(diff - deg) <= med) return true;
+            }
+        }
+        return false;
+    };
+
+    const sol = calculo.planetas?.Sol;
+    const lua = calculo.planetas?.Lua;
+    if (!sol) return false;
+
+    if (isDiurna) {
+        return hasDignitaryTestimony(sol);
+    }
+    // Carta noturna: Lua é testada primeiro; Sol só é Hyleg se a Lua falhar
+    if (hasDignitaryTestimony(lua)) return false;
+    return hasDignitaryTestimony(sol);
+}
+
+function buildChapter9MansionsAndTalismans(calculo, mapa) {
+    const isDiurna = (calculo.seita || "Diurna") === "Diurna";
+    const seita = calculo.seita || "Diurna";
+    const asc = calculo.angulos.asc;
+    const mc = calculo.angulos.mc;
+    const ascSignIdx = Math.floor(norm360(asc.lon) / 30);
+    const ascSignObj = SIGNS[ascSignIdx];
+    const mcSignObj = SIGNS[Math.floor(norm360(mc.lon) / 30)];
+    const regAscNome = ascSignObj.regente;
+    const regCasa2Nome = SIGNS[(ascSignIdx + 1) % 12].regente;
+    const regCasa7Nome = SIGNS[(ascSignIdx + 6) % 12].regente;
+    const regMcNome = mcSignObj.regente;
+    const almutenNome = calculo.almuten?.vencedor || null;
+    const solEhHyleg = isSunHylegInChart(calculo);
+    const fortuna = (calculo.partes || []).find((pt) => pt.nome === "Fortuna") || calculo.partes?.[0];
+    const dispFortNome = fortuna ? (SIGNS[Math.floor(norm360(fortuna.lon) / 30)].regente) : "Lua";
+    const starHits = calculo.estrelasConjuncoes || [];
+
+    const picatrixByNum = new Map((LUNAR_MANSIONS_FULL || []).map((m) => [Number(m.numero), m]));
+    const isAngularPlanet = (p) => Boolean(p && ([1, 4, 7, 10].includes(p.house) || [1, 4, 7, 10].includes(p.houseAlcabitius)));
+
+    const buildStructuralRole = (p) => {
+        const roles = [];
+        if (p.nome === "Lua") roles.push("Significador Primário");
+        if (p.nome === regAscNome) roles.push("Regente do Ascendente");
+        if (p.nome === almutenNome && isAngularPlanet(p)) roles.push("Almuten do Mapa (Angular)");
+        if (p.nome === "Sol" && solEhHyleg) roles.push("Hyleg do Mapa");
+        if (isAngularPlanet(p)) roles.push(`Angular na Casa ${p.house}`);
+        if (p.nome === dispFortNome) roles.push("Dispositor da Fortuna");
+        if (p.nome === regCasa7Nome) roles.push("Regente da Casa 7");
+        if (p.nome === regCasa2Nome) roles.push("Regente da Casa 2");
+        if (p.nome === regMcNome) roles.push("Regente da Casa 10");
+        return [...new Set(roles)].slice(0, 3).join(" / ") || `Casa ${p.house}`;
+    };
+
+    const evaluatePhysicalEmitter = (p, prioridade) => {
+        const lon = norm360(p.lon);
+        const exactM = getLunarMansionByLon(lon);
+        const idx = exactM.numero - 1;
+        const nextBoundary = (idx + 1) * MANSION_SPAN;
+        const distToNext = Number((nextBoundary - lon).toFixed(4));
+        const distMinArc = Math.round(distToNext * 60);
+
+        // Regra de proximidade de cúspide (<= 0°30' para planeta direto)
+        const emTransicao = !p.retrograde && distToNext <= 0.5 && distToNext >= 0;
+        const nextNum = (exactM.numero % 28) + 1;
+        const activeM = emTransicao ? getLunarMansionByNumber(nextNum) : exactM;
+        const pic = picatrixByNum.get(activeM.numero) || {};
+        const extraMeta = MANSION_ELEMENT_AND_ANWA[activeM.numero] || { elem: "Temperada", anwa: "—" };
+
+        const estrelasNoPonto = starHits
+            .filter((s) => s.alvo === p.nome && Number(s.orb ?? 99) <= 1.2)
+            .map((s) => `${s.estrela} (${s.posicao}${Number(s.orb) <= 1.0 ? ", partil" : ""})`);
+
+        let notaTransicao = "";
+        if (emTransicao) {
+            const dMin = Math.floor(distToNext * 60);
+            const dSec = Math.round(((distToNext * 60) - dMin) * 60);
+            notaTransicao = ` A apenas ${dMin}'${String(dSec).padStart(2, "0")}'' da cúspide da ${activeM.numero}ª Mansão (${activeM.nome}), em movimento direto: carrega o método da ${exactM.numero}ª Mansão (${exactM.nome}) e projeta seus resultados externos na ${activeM.numero}ª Mansão (${activeM.nome}).`;
+        }
+
+        const estrelaTxt = estrelasNoPonto.length
+            ? ` Recebe fisicamente os raios de ${estrelasNoPonto.join(" e ")}, intensificando a atuação desta mansão.`
+            : "";
+
+        const isMalefico = ["Marte", "Saturno"].includes(p.nome);
+        const foraDeSeita = isPlanetInSect(p.nome, seita) === false;
+        const papelEstrutural = buildStructuralRole(p);
+
+        let leitura = "";
+        let notaUsoTalisma = "";
+
+        if (p.nome === "Lua") {
+            const fortExtra = dispFortNome === "Lua"
+                ? " Como dispositora física da Parte da Fortuna (Ṣāḥib al-Sahm), a Lua também governa a entrega concreta dos recursos materiais."
+                : "";
+            leitura = `Como significador primário do ritmo vital e emocional, a Lua recebe diretamente a irradiação da ${activeM.numero}ª Mansão (${activeM.nome} — ${activeM.titulo}): ${activeM.natal}${fortExtra} Favorece: ${activeM.sad} Convém evitar: ${activeM.nahs}${estrelaTxt}`;
+        } else if (isMalefico) {
+            const condMal = [foraDeSeita ? "fora de seita" : "em seita", p.retrograde ? "retrógrado" : "direto"].join(", ");
+            leitura = `Emissor físico ativo na Casa ${p.house} (${papelEstrutural}; ${condMal}), ${p.nome} opera no interior da ${activeM.numero}ª Mansão (${activeM.nome} — ${activeM.titulo}). ${pic.usoPratico || activeM.sad} Como se trata de um maléfico (${condMal}), a mansão canaliza essa força para firmeza e proteção de bases, exigindo controle da impulsividade ou rigidez nos temas da Casa ${p.house}${p.nome === regCasa7Nome ? " e da Casa 7 (parcerias)" : ""}.${notaTransicao}${estrelaTxt}`;
+            notaUsoTalisma = `Talismãs vs. Eleições (${p.nome}): por ser um maléfico natural${p.retrograde ? " e retrógrado no mapa natal" : ""}, não é recomendável confeccionar talismãs permanentes sob ${p.nome} para harmonia, finanças ou relacionamentos (o Picatrix reserva esses talismãs a fins defensivos específicos). Para uso prático, utilize a Lua Crescente bem aspectada cruzando a ${activeM.numero}ª Mansão (${activeM.faixaTropical}) — sem aplicação tensa a ${p.nome} em trânsito — quando precisar de firmeza, proteção patrimonial ou decisões que exijam coragem.`;
+        } else if (p.nome === regAscNome) {
+            leitura = `Substituindo fisicamente o grau matemático do Ascendente, ${p.nome} na Casa ${p.house} recebe e conduz a assinatura da ${activeM.numero}ª Mansão (${activeM.nome} — ${activeM.titulo}): ${pic.usoPratico || activeM.sad}${notaTransicao}${estrelaTxt}`;
+        } else if (p.nome === "Sol") {
+            const elemNota = extraMeta.elem.toLowerCase().includes("úmida")
+                ? " Por ser uma mansão úmida, recomenda equilíbrio físico para evitar dispersão."
+                : extraMeta.elem.toLowerCase().includes("seca")
+                    ? " Por ser uma mansão seca, recomenda moderação no ritmo e recuperação física."
+                    : "";
+            leitura = `${isDiurna ? "Atuando como Hyleg diurno e principal fonte de luz, o Sol" : "Como luminar solar, o Sol"} na ${activeM.numero}ª Mansão (${activeM.nome}) orienta vitalidade, honra e fechamento de ciclos: favorece ${activeM.sad.charAt(0).toLowerCase() + activeM.sad.slice(1)}${elemNota}${notaTransicao}${estrelaTxt}`;
+        } else {
+            leitura = `Atuando na Casa ${p.house} (${papelEstrutural}), ${p.nome} opera sob a ${activeM.numero}ª Mansão (${activeM.nome} — ${activeM.titulo}), direcionando ${PLANET_SHORT_ROLE[p.nome] || "sua atuação"} para ${pic.usoPratico ? pic.usoPratico.charAt(0).toLowerCase() + pic.usoPratico.slice(1) : activeM.sad}${notaTransicao}${estrelaTxt}`;
+        }
+
+        const estrelaColuna = estrelasNoPonto.length
+            ? estrelasNoPonto.slice(0, 2).join(" / ")
+            : `${extraMeta.anwa} (por mansão)`;
+
+        return {
+            prioridade,
+            ponto: p.nome,
+            papelEstrutural,
+            nomePlaneta: p.nome,
+            house: p.house,
+            posicao: `${p.formatado}${p.retrograde ? " (R)" : ""}`,
+            retrograde: Boolean(p.retrograde),
+            isMalefico,
+            mansaoNum: activeM.numero,
+            mansaoExataNum: exactM.numero,
+            emTransicao,
+            distMinArc,
+            mansaoNome: activeM.nome,
+            mansaoTitulo: activeM.titulo,
+            faixaTropical: activeM.faixaTropical,
+            natureza: activeM.natureza,
+            naturezaElementar: extraMeta.elem,
+            anwa: extraMeta.anwa,
+            estrelaColuna,
+            anjo: pic.anjo || activeM.anjo,
+            imagemPicatrix: pic.imagemPicatrix || "",
+            incenso: pic.incenso || "",
+            material: pic.material || "",
+            faseRecomendada: pic.faseRecomendada || "crescente",
+            sad: pic.sad || activeM.sad,
+            nahs: pic.nahs || activeM.nahs,
+            usoPratico: pic.usoPratico || activeM.sad,
+            estrelasPartil: estrelasNoPonto,
+            leitura,
+            notaUsoTalisma
+        };
+    };
+
+    // Hierarquia estrita de 5 critérios para EMISSORES FÍSICOS (ótica de Al-Kindī / De Radiis):
+    // 1. Lua (Significador Primário)
+    // 2. Regente do Ascendente
+    // 3. Planetas nos Ângulos (Casas 1, 10, 7, 4)
+    // 4. Sol (somente se for Hyleg no mapa)
+    // 5. Almuten do mapa (somente se estiver angular)
+    const emissoresLista = [];
+    const jaInclusos = new Set();
+    const addPlaneta = (nome, prio) => {
+        const p = calculo.planetas?.[nome];
+        if (!p || jaInclusos.has(nome)) return;
+        jaInclusos.add(nome);
+        emissoresLista.push(evaluatePhysicalEmitter(p, prio));
+    };
+
+    // 1. Lua (Significador Primário)
+    addPlaneta("Lua", "1ª");
+    // 2. Regente do Ascendente
+    addPlaneta(regAscNome, "2ª");
+    // 3. Planetas nos Ângulos (Casas 10, 1, 7, 4 em Signos Inteiros ou Alcabitius)
+    const ordemAng = [10, 1, 7, 4];
+    const angulares = Object.values(calculo.planetas || {})
+        .filter((p) => !jaInclusos.has(p.nome) && isAngularPlanet(p))
+        .sort((a, b) => {
+            const ia = ordemAng.indexOf(a.house);
+            const ib = ordemAng.indexOf(b.house);
+            return (ia === -1 ? 9 : ia) - (ib === -1 ? 9 : ib);
+        });
+    for (const p of angulares) addPlaneta(p.nome, "3ª");
+
+    // 4. Sol (somente se for Hyleg no mapa)
+    if (solEhHyleg) {
+        addPlaneta("Sol", "4ª");
+    }
+
+    // 5. Almuten do mapa (somente se estiver angular)
+    if (almutenNome && isAngularPlanet(calculo.planetas?.[almutenNome])) {
+        addPlaneta(almutenNome, "5ª");
+    }
+
+    // Explicação técnica da substituição de pontos matemáticos e dos 5 critérios adotados
+    const ptLua = emissoresLista[0];
+    const ptRegAsc = emissoresLista.find((x) => x.nomePlaneta === regAscNome);
+    const dispFortP = calculo.planetas?.[dispFortNome];
+    const ptDispFort = emissoresLista.find((x) => x.nomePlaneta === dispFortNome) || (dispFortP ? evaluatePhysicalEmitter(dispFortP, "—") : null);
+    const fortMansion = fortuna ? getLunarMansionByLon(fortuna.lon) : null;
+    const ascMansion = getLunarMansionByLon(asc.lon);
+
+    const statusSol = solEhHyleg
+        ? "o Sol entra na lista por cumprir os critérios de Hyleg neste mapa"
+        : "o Sol não entra como emissor adicional por não ser o Hyleg deste mapa";
+    const almAngular = Boolean(almutenNome && isAngularPlanet(calculo.planetas?.[almutenNome]));
+    const statusAlm = almutenNome
+        ? (almAngular
+            ? `o Almuten do mapa (${almutenNome}) é considerado por estar em posição angular`
+            : `o Almuten do mapa (${almutenNome}) não entra na lista por não estar angular`)
+        : "";
+
+    const notaPontosMatematicos = [
+        `Na ótica rigorosa da recepção física de raios (Al-Kindī, De Radiis), avaliam-se exclusivamente corpos planetários que emitem ou refletem luz, considerando apenas cinco critérios objetivos: Lua (Significador Primário), Regente do Ascendente, Planetas nos Ângulos (Casas 1, 10, 7 e 4), Sol (se for Hyleg) e Almuten do mapa (se estiver angular).`,
+        `Pontos matemáticos sem corpo — como o grau do Ascendente (${asc.formatado}, ${ascMansion.numero}ª Mansão ${ascMansion.nome}) e a Parte da Fortuna${fortuna ? ` (${fortuna.formatado}, ${fortMansion.numero}ª Mansão ${fortMansion.nome})` : ""} — são representados fisicamente por seus regentes (${regAscNome} e ${dispFortNome}). Neste mapa, ${statusSol}${statusAlm ? ` e ${statusAlm}` : ""}.`
+    ].join(" ");
+
+    // Seleção das 2 melhores Mansões de Ressonância Natal (apenas emissores benéficos/neutros, nunca maléfico para talismã de harmonia)
+    const candidatosTalisma = emissoresLista
+        .filter((pt) => !pt.isMalefico && pt.natureza !== "Naḥs")
+        .sort((a, b) => {
+            const score = (x) =>
+                (x.house === 10 ? 32 : [1, 7, 4].includes(x.house) ? 20 : 8) +
+                (x.nomePlaneta === regAscNome ? 26 : x.nomePlaneta === "Lua" ? 14 : 10) +
+                (x.natureza === "Saʿd" ? 20 : 5) +
+                (["Vênus", "Júpiter", "Mercúrio", "Sol", "Lua"].includes(x.nomePlaneta) ? 8 : 0);
+            return score(b) - score(a);
+        });
+
+    const talismasRessonancia = [];
+    const numsUsados = new Set();
+    for (const pt of candidatosTalisma) {
+        if (numsUsados.has(pt.mansaoNum)) continue;
+        numsUsados.add(pt.mansaoNum);
+        const faseTxt = pt.faseRecomendada === "minguante" ? "Lua Minguante" : "Lua Crescente";
+        talismasRessonancia.push({
+            mansaoNum: pt.mansaoNum,
+            mansaoNome: pt.mansaoNome,
+            mansaoTitulo: pt.mansaoTitulo,
+            faixaTropical: pt.faixaTropical,
+            planetaAtivado: `${pt.nomePlaneta} (${pt.posicao} · Casa ${pt.house})`,
+            motivoRessonancia: pt.nomePlaneta === regAscNome
+                ? `Mansão ocupada pelo regente físico do Ascendente (${pt.nomePlaneta}) na Casa ${pt.house}, atuando como canal direto de harmonia e projeção.`
+                : pt.house === 10
+                    ? `Ativada fisicamente na Casa 10 por ${pt.nomePlaneta}${pt.emTransicao ? " (em transição ativa à cúspide)" : ""}${pt.estrelasPartil.length ? ` com ${pt.estrelasPartil[0]}` : ""}, amplificando vocação, alianças e reconhecimento.`
+                    : `Ativada no mapa natal por ${pt.nomePlaneta} na Casa ${pt.house}, operando em ressonância natural com a carta.`,
+            finalidade: pt.sad,
+            imagemMaterial: `${pt.imagemPicatrix} Suporte tradicional: ${pt.material}`,
+            fumigacaoAnjo: `Incenso: ${pt.incenso} Anjo regente da mansão: ${pt.anjo}.`,
+            eleicaoPeriodica: `A cada ~27,3 dias, quando a Lua transitar por ${pt.faixaTropical} (preferencialmente em ${faseTxt}, livre de aflições de Marte ou Saturno e formando conjunção com ${pt.nomePlaneta} natal), abre-se uma janela propícia para ${pt.usoPratico.charAt(0).toLowerCase() + pt.usoPratico.slice(1)}`,
+            focoCurto: pt.usoPratico,
+            melhoresDias: `Lua em ${pt.faixaTropical} (${faseTxt})`
+        });
+        if (talismasRessonancia.length >= 2) break;
+    }
+
+    // Guia Eletivo Financeiro via Senhor da Parte da Fortuna (Ṣāḥib al-Sahm) + Regente da Casa 2
+    let guiaFinanceiroFortuna = null;
+    if (fortuna && ptDispFort) {
+        const fortDeg = Math.floor(norm360(fortuna.lon) % 30);
+        const fortSignIdx = Math.floor(norm360(fortuna.lon) / 30);
+        const degMin = Math.max(0, fortDeg - 3);
+        const degMax = Math.min(29, fortDeg + 1);
+        const sextil1 = SIGNS[(fortSignIdx + 2) % 12].nome;
+        const sextil2 = SIGNS[(fortSignIdx + 10) % 12].nome;
+        const trig1 = SIGNS[(fortSignIdx + 4) % 12].nome;
+        const trig2 = SIGNS[(fortSignIdx + 8) % 12].nome;
+
+        const reg2P = calculo.planetas[regCasa2Nome];
+        const dispFortP = calculo.planetas[dispFortNome];
+        const temRecepcaoCasa2 = dispFortP && reg2P && (SIGNS[dispFortP.signIndex].regente === regCasa2Nome || dispFortNome === regCasa2Nome);
+        const ptReg2 = emissoresLista.find((x) => x.nomePlaneta === regCasa2Nome) || (reg2P ? evaluatePhysicalEmitter(reg2P, "4ª") : null);
+
+        const fortExigente = fortMansion && (fortMansion.natureza === "Naḥs" || [4, 9, 18].includes(fortMansion.numero));
+        const notaConjFort = fortExigente
+            ? `Como essa região cai na ${fortMansion.numero}ª Mansão (${fortMansion.nome}), que pede cautela, a conjunção direta é ideal para auditar gastos, proteger patrimônio, quitar dívidas e reorganizar reservas, evitando riscos financeiros altos.`
+            : `Nessa passagem pela ${fortMansion.numero}ª Mansão (${fortMansion.nome}), a Lua acende diretamente o ponto material do mapa, favorecendo iniciativas financeiras concretas.`;
+
+        const reg2Deg = reg2P ? Math.floor(norm360(reg2P.lon) % 30) : 0;
+        const reg2Trig1 = reg2P ? SIGNS[(reg2P.signIndex + 4) % 12].nome : "";
+        const reg2Trig2 = reg2P ? SIGNS[(reg2P.signIndex + 8) % 12].nome : "";
+
+        guiaFinanceiroFortuna = {
+            dispositorNome: dispFortNome,
+            dispositorPos: ptDispFort.posicao,
+            dispositorMansao: `${ptDispFort.mansaoNum}ª Mansão (${ptDispFort.mansaoNome})`,
+            fortunaPos: fortuna.formatado,
+            fortunaMansao: fortMansion ? `${fortMansion.numero}ª Mansão (${fortMansion.nome})` : "—",
+            regenteCasa2: regCasa2Nome,
+            regra1: `Ativar ${dispFortNome} na sua própria Mansão Natal (${ptDispFort.mansaoNum}ª — ${ptDispFort.mansaoNome}): aguarde a Lua em trânsito entrar em ${ptDispFort.faixaTropical}, preferencialmente aplicando à conjunção com ${dispFortNome} natal (${ptDispFort.posicao}). Como ${ptDispFort.mansaoNome} favorece ${ptDispFort.sad.charAt(0).toLowerCase() + ptDispFort.sad.slice(1)} este é o gatilho mais ressonante para propor acordos, negociar remuneração ou apresentar valor.`,
+            regra2: `Transferir Luz ao lugar da Parte da Fortuna (${fortuna.formatado}): (a) Conjunção Direta — quando a Lua cruza ${degMin}°–${degMax}° de ${fortuna.signo}. ${notaConjFort} (b) Aspecto Aplicativo Benéfico — eleger a Lua formando sextil exato (${degMin}°–${degMax}° de ${sextil1} ou ${sextil2}) ou trígono exato (${degMin}°–${degMax}° de ${trig1} ou ${trig2}) à Parte da Fortuna natal.`,
+            regrasQualidadeLua: [
+                { condicao: "Fase Lunar", regra: "Lua Crescente (do 2º dia após a Lua Nova até a Lua Cheia). A Lua minguante tende a reduzir ou atrasar o retorno material." },
+                { condicao: "Aspectos de Maléficos", regra: "A Lua não deve aplicar a conjunção, quadratura ou oposição com Marte ou Saturno (salvo recepção mútua forte)." },
+                { condicao: "Velocidade e Luz", regra: "Lua rápida (acima de 13°/dia) e livre de combustão ou dos raios do Sol." },
+                { condicao: "Angulação", regra: "Posicionar a Lua ou o regente da 2ª casa eletiva nos ângulos (Ascendente ou Meio do Céu) para dar força imediata de execução." }
+            ],
+            regra4: `Integração com o Regente da 2ª Casa Natal (${regCasa2Nome}${ptReg2 ? ` em ${ptReg2.posicao}, Casa ${ptReg2.house}, ${ptReg2.mansaoNum}ª Mansão ${ptReg2.mansaoNome}` : ""}): ${temRecepcaoCasa2 ? `há ligação direta de domicílio entre o dispositor da Fortuna (${dispFortNome} em ${dispFortP.signo}) e o regente da 2ª Casa (${regCasa2Nome}), conectando os dois pilares financeiros do mapa.` : `acompanhar em conjunto ${dispFortNome} e ${regCasa2Nome} alinha o fluxo da Fortuna com os bens próprios.`} Ao realizar uma eleição financeira, verifique se ${regCasa2Nome} no céu está direto e bem aspectado${reg2P ? ` (especialmente com a Lua em trígono a ${regCasa2Nome} natal em ${Math.max(0, reg2Deg - 3)}°–${Math.min(29, reg2Deg + 1)}° de ${reg2Trig1} ou ${reg2Trig2})` : ""}.`
+        };
+    }
+
+    const maleficosAtivos = emissoresLista.filter((x) => x.isMalefico && x.notaUsoTalisma);
+
+    const sinteseFinal = talismasRessonancia.length >= 2
+        ? `Sob a ótica dos emissores físicos, ${talismasRessonancia[0].planetaAtivado.split(" (")[0]} na ${talismasRessonancia[0].mansaoNum}ª Mansão (${talismasRessonancia[0].mansaoNome}) e ${talismasRessonancia[1].planetaAtivado.split(" (")[0]} na ${talismasRessonancia[1].mansaoNum}ª Mansão (${talismasRessonancia[1].mansaoNome}) formam os principais canais benéficos de ressonância e projeção. A Lua na ${ptLua.mansaoNum}ª Mansão (${ptLua.mansaoNome}) sustenta esse movimento no plano cotidiano${dispFortNome === "Lua" ? " e atua como agente financeiro da Parte da Fortuna" : ""}${maleficosAtivos.length ? `, enquanto ${maleficosAtivos[0].nomePlaneta} na ${maleficosAtivos[0].mansaoNum}ª Mansão (${maleficosAtivos[0].mansaoNome}) opera como eixo de firmeza e proteção de bases` : ""}.`
+        : `A Lua na ${ptLua.mansaoNum}ª Mansão (${ptLua.mansaoNome}) conduz a recepção física basal da carta, apoiada por ${regAscNome} na ${ptRegAsc?.mansaoNum || ""}ª Mansão (${ptRegAsc?.mansaoNome || ""}).`;
+
+    const checklistVetos = [
+        { titulo: "Sem Grau de Poço (al-Ḥufar)", texto: "A Lua eletiva, o Ascendente eletivo e o planeta regente do al-Wafq não devem ocupar graus de poço." },
+        { titulo: "Sem Via Combusta", texto: "Evite a Lua entre 15° de Libra e 15° de Escorpião (salvo exceção rara de conjunção exata a Spica)." },
+        { titulo: "Sem Lua Fora de Curso", texto: "A Lua deve formar ao menos um aspecto aplicativo maior (conjunção, sextil ou trígono) antes de deixar o signo." },
+        { titulo: "Separar os Maléficos", texto: "Saturno e Marte não devem ocupar os ângulos (Casas 1, 10, 7 ou 4) nem afligir a Lua ou o regente do Ascendente por quadratura ou oposição aplicativa." },
+        { titulo: "Dia e Hora Planetária", texto: "O traçado do al-Wafq (preenchido de 1 a n²) e a sufumigação ocorrem estritamente dentro da hora planetária correspondente ao planeta regente da operação." }
+    ];
+
+    return {
+        notaTradicao: notaPontosMatematicos,
+        pontosPrioritarios: emissoresLista,
+        sinteseFinal,
+        talismasRessonancia,
+        maleficosAtivos,
+        guiaFinanceiroFortuna,
+        notaExecucao: "Na regra de Al-Kindī e do Picatrix, a eficácia da eleição ou do talismã depende de a Lua não estar combusta nem em quadratura ou oposição aplicativa a Saturno ou Marte, e de o regente do signo da mansão não estar debilitado nos ângulos.",
+        checklistVetos
+    };
+}
+
 function buildDuodecimasPure(calculo) {
     const pontos = [
         { nome: "Ascendente", lon: calculo.angulos.asc.lon, signo: calculo.angulos.asc.signo, formatado: calculo.angulos.asc.formatado },
@@ -1539,9 +2145,25 @@ function buildDuodecimasPure(calculo) {
         const fmtDM = (m) => `${Math.floor(m / 60)}°${String(m % 60).padStart(2, "0")}'`;
         const faixa = `${porcaoIdx + 1}.ª porção (${fmtDM(iniMin)}–${fmtDM(fimMin)})`;
 
+        const POINT_DUO_CONTEXT = {
+            Ascendente: "à postura espontânea e ao modo de abrir caminhos",
+            "Descendente (Casa 7)": "ao perfil das parcerias e aos acordos de longo prazo",
+            "Meio do Céu": "à reputação pública e à vocação profissional",
+            Sol: "ao propósito central e à busca por reconhecimento",
+            Lua: "ao ritmo emocional e à rotina cotidiana",
+            Mercúrio: "ao estilo de raciocínio, comunicação e estudo",
+            Vênus: "ao modo de construir vínculos e ao senso estético",
+            Marte: "à iniciativa executiva e à reação diante de desafios",
+            Júpiter: "ao critério ético e à expansão de horizontes",
+            Saturno: "à disciplina estrutural e aos compromissos de longo prazo"
+        };
+        const ptCtx = POINT_DUO_CONTEXT[pt.nome] || "à expressão prática deste ponto";
+        const regHouse = regP?.house || 1;
+        const regCondShort = regP ? getPlanetConditionText(regP, calculo.seita || "Diurna", "short") : "condição regular";
+
         const nuance = duoSign.nome === pt.signo
-            ? `Reforça a natureza pura de ${pt.signo} com ${lDuo.habilidade_pratica}, ligando-se a ${htReg.curto} na Casa ${regP?.house}.`
-            : `Traz uma camada discreta de ${duoSign.nome} (${lDuo.habilidade_pratica}), conectando este ponto a ${htReg.curto} na Casa ${regP?.house} via ${duoSign.regente}.`;
+            ? `Repetindo o signo natal (${pt.signo}), reforça ${ptCtx} com ${lDuo.estilo_acao} e foco em ${lDuo.valor_central}. Conecta-se à Casa ${regHouse} (${htReg.curto}) via <strong>${duoSign.regente}</strong> (${regCondShort}).`
+            : `Acrescenta um matiz de ${lDuo.estilo_acao} ${ptCtx}, inclinando você a ${lDuo.expressao_verbo}. Liga esse ponto aos temas de <strong>${htReg.curto}</strong> (Casa ${regHouse}) por meio de <strong>${duoSign.regente}</strong> (${regCondShort}).`;
 
         return { ponto: pt.nome, posicao: pt.formatado, faixa, signo12: duoSign.nome, regente12: `${duoSign.regente} · Casa ${regP?.house || "—"}`, nuance };
     });
@@ -1599,18 +2221,21 @@ function enrichFirdariaProse(firdariaObj, calculo, mapa) {
         const tM = PLANET_FIRDARIA_TONE[rMaior] || "estruturação", tS = PLANET_FIRDARIA_TONE[rSub] || "foco específico";
 
         if (rMaior === rSub && pM) {
-            return `Abertura sob governo exclusivo de ${rMaior} (Casa ${pM.house} em ${pM.signo}), entregando com clareza a promessa integral deste astro sobre ${HOUSE_THEMES[pM.house].longo}. ${getLifeStageSentence(idIni)}`;
+            return `Abertura sob comando exclusivo de ${rMaior} (Casa ${pM.house} em ${pM.signo}), colocando em destaque direto os assuntos de ${HOUSE_THEMES[pM.house].longo}.`;
         }
         if (pM && pS) {
             const rel = getAspectBetweenSigns(pM.signIndex, pS.signIndex);
             const relTxt = ["trígono", "sextil", "conjunção"].includes(rel)
-                ? `Como ${rMaior} e ${rSub} dialogam em harmonia no mapa natal, o período flui com boa cooperação.`
+                ? `Como ${rMaior} e ${rSub} cooperam no mapa natal, a fase tende a avançar com fluidez.`
                 : ["quadratura", "oposição"].includes(rel)
-                    ? `Como ${rMaior} e ${rSub} formam contraste no mapa natal, o período pede paciência para conciliar ritmos distintos.`
-                    : `Por atuarem em setores distintos, pede-se organização deliberada para integrar as duas frentes.`;
-            return `Sob o governo maior de ${rMaior} (Casa ${pM.house}), ${rSub} assume a execução prática a partir da Casa ${pS.house} (${pS.signo}), unindo ${HOUSE_THEMES[pM.house].curto} a ${HOUSE_THEMES[pS.house].curto}. ${relTxt} ${getLifeStageSentence(idIni)}`;
+                    ? `Como ${rMaior} e ${rSub} formam tensão no mapa natal, o período pede organização para conciliar ritmos distintos.`
+                    : `Por ocuparem signos sem aspecto direto, o período rende mais quando você integra essas duas frentes com planejamento.`;
+            const ponteCasas = pM.house === pS.house
+                ? `reforçando em dose dupla os assuntos da Casa ${pM.house} (${HOUSE_THEMES[pM.house].curto})`
+                : `conectando ${HOUSE_THEMES[pM.house].curto} aos temas de ${HOUSE_THEMES[pS.house].curto}`;
+            return `Sob a regência maior de ${rMaior} (Casa ${pM.house}), ${rSub} conduz a execução prática a partir da Casa ${pS.house} (${pS.signo}), ${ponteCasas}. ${relTxt}`;
         }
-        return `Regência maior de ${rMaior} associada à sub-regência de ${rSub}, combinando ${tM} com ${tS}. ${getLifeStageSentence(idIni)}`;
+        return `Regência maior de ${rMaior} associada à sub-regência de ${rSub}, combinando ${tM} com ${tS}.`;
     };
 
     const formatRange = (item) => ({
@@ -1666,15 +2291,17 @@ function enrichPredictiveTexts(target, calculo) {
         const htSenhor = HOUSE_THEMES[senhorP?.house || casaProf] || HOUSE_THEMES[1];
         const ocupProf = Object.values(calculo.planetas || {}).filter((p) => p.house === casaProf);
 
-        const ocupStr = ocupProf.length
-            ? ` Como ${ocupProf.map((p) => `${p.nome} em ${p.signo}`).join(" e ")} ocupam esta casa no mapa natal, esses astros despertam de modo visível ao longo do ano.`
-            : ` Sem planetas residentes na casa profectada, o andamento do ano depende diretamente da condição e dos trânsitos sobre ${senhorNome}.`;
+        const ocupStr = ocupProf.length === 1
+            ? ` Como ${ocupProf[0].nome} em ${ocupProf[0].signo} ocupa esta casa no mapa natal, esse astro ganha evidência direta ao longo do ano.`
+            : ocupProf.length > 1
+                ? ` Como ${ocupProf.map((p) => `${p.nome} em ${p.signo}`).join(" e ")} ocupam esta casa no mapa natal, esses astros ganham evidência direta ao longo do ano.`
+                : ` Sem planetas residentes na casa profectada, o andamento do ano responde sobretudo à condição e aos trânsitos sobre ${senhorNome}.`;
 
         const ligacao = senhorP && senhorP.house === casaProf
-            ? `${senhorNome} habita a própria Casa ${casaProf}, trazendo autonomia direta neste setor.`
+            ? `${senhorNome} habita a própria Casa ${casaProf}, conferindo autonomia direta neste setor.`
             : senhorP ? `${senhorNome} atua a partir da Casa ${senhorP.house} (${senhorP.signo}), conectando ${htProf.curto} aos temas de ${htSenhor.curto}.` : "";
 
-        const leituraProf = `Neste ano de vida, a Profecção Anual ativa a Casa ${casaProf} em ${signoProf}, trazendo para o primeiro plano ${htProf.longo}, conduzidos com ${lProf.habilidade_pratica}. O Senhor do Ano é ${senhorNome}: ${ligacao}${senhorP ? ` Na raiz natal, ${senhorNome} ${describeNatalPlanetCondition(senhorP, seita)}.` : ""}${ocupStr}`;
+        const leituraProf = `Neste ano de vida, a Profecção Anual ativa a Casa ${casaProf} em ${signoProf}, destacando ${htProf.longo} com ${lProf.habilidade_pratica}. O Senhor do Ano é ${senhorNome}: ${ligacao}${senhorP ? ` Na carta natal, ${senhorNome} ${getPlanetConditionText(senhorP, seita, "compact")}.` : ""}${ocupStr}`;
         profAtual.leitura = leituraProf;
         profAtual.descricao = leituraProf;
         profAtual.resumo = leituraProf;
@@ -1745,6 +2372,7 @@ function enrichPredictiveTexts(target, calculo) {
    CAPÍTULO 11 & ABA PREVISÕES — TRÂNSITOS E PROFECÇÕES MENSAIS (12 MESES)
    ========================================================================== */
 function buildNext12MonthsTransitsAndProfections(calculo, mapa, refDate = new Date()) {
+    const transitLedger = createProseLedger(`tr_${mapa?.id || mapa?.nome || "natal"}`);
     const MESES_FULL = ["JANEIRO", "FEVEREIRO", "MARÇO", "ABRIL", "MAIO", "JUNHO", "JULHO", "AGOSTO", "SETEMBRO", "OUTUBRO", "NOVEMBRO", "DEZEMBRO"];
     const MESES_SHORT = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
     const ascSignIdx = Math.floor(norm360(calculo.angulos.asc.lon) / 30);
@@ -1979,27 +2607,7 @@ function buildNext12MonthsTransitsAndProfections(calculo, mapa, refDate = new Da
                     ? `ao longo do mês, pico em ${String(ev.picoDia).padStart(2, "0")} de ${MESES_SHORT[m]}`
                     : `de ${String(ev.iniDia).padStart(2, "0")} a ${String(ev.fimDia).padStart(2, "0")} de ${MESES_SHORT[m]}, pico em ${String(ev.picoDia).padStart(2, "0")}`;
 
-            let texto = "";
-            if (ev.isNodeTransit) {
-                texto = ev.transito === "Nodo Norte"
-                    ? `Passagem do Nodo Norte sobre ${ev.natal}: acelera oportunidades de união e conexões marcantes na Casa ${cN}.`
-                    : `Passagem do Nodo Sul sobre ${ev.natal}: pede seletividade, desapego e clareza afetiva na Casa ${cN}.`;
-            } else if (ev.isRelationshipLot) {
-                const syncNota = syncMotivos.length ? ` Sincronizado ao ciclo anual (${syncMotivos.join(", ")}).` : "";
-                texto = ev.lotCategory === "dodecatemoria"
-                    ? `${ev.transito} ativa em conjunção exata a ${ev.natal}, despertando afinidade oculta na Casa ${cN}.${syncNota}`
-                    : `${ev.transito} em ${ev.aspecto.toLowerCase()} ao ${ev.natal}: movimenta encontros, namoro ou definições afetivas ligadas à Casa ${cN} (${HOUSE_THEMES[cN].curto}).${syncNota}`;
-            } else if (ev.transito === "Saturno" && ev.tipo !== "harm") {
-                texto = `Prova de constância que cobra método e paciência entre a Casa ${cT} e ${HOUSE_THEMES[cN].curto}.`;
-            } else if (ev.transito === "Marte" && ev.tipo !== "harm") {
-                texto = `Trânsito incisivo entre ${HOUSE_THEMES[cT].curto} e ${HOUSE_THEMES[cN].curto}; convém agir com calma estratégica.`;
-            } else if (["Júpiter", "Vênus"].includes(ev.transito) && ev.tipo !== "tens") {
-                texto = `Passagem benéfica de ${ev.transito} favorecendo ${HOUSE_THEMES[cN].curto} a partir da Casa ${cT}.`;
-            } else if (ev.tipo === "tens") {
-                texto = `Aspecto de ajuste de ${ev.transito} pedindo equilíbrio entre ${HOUSE_THEMES[cT].curto} e ${HOUSE_THEMES[cN].curto}.`;
-            } else {
-                texto = `Fluxo produtivo de ${ev.transito} conectando ${HOUSE_THEMES[cT].curto} aos temas de ${HOUSE_THEMES[cN].curto}.`;
-            }
+            const texto = buildTransitNarrative(ev, transitLedger);
 
             const tagsExtras = [];
             if (isCronocrator) tagsExtras.push(`Cronocrator · ${tags.join(", ")}`);
@@ -2007,7 +2615,6 @@ function buildNext12MonthsTransitsAndProfections(calculo, mapa, refDate = new Da
             else if (!ev.isRelationshipLot && dispLotes.length && (["Júpiter", "Saturno", "Vênus", "Sol"].includes(ev.transito) || ev.transito === pDay.senhorAno)) {
                 const resumoLotes = dispLotes.slice(0, 2).join(" / ");
                 tagsExtras.push(`Dispositor de ${resumoLotes}`);
-                texto += ` Pela Regra de Ouro, ativar ${ev.natal} (dispositor de ${resumoLotes}) movimenta diretamente relacionamentos.`;
             }
 
             return { ...ev, isCronocrator, prio, faixa, cronocratorTag: tagsExtras.length ? `[${tagsExtras.join(" · ")}]` : "", texto };
@@ -2063,9 +2670,78 @@ function enrichConclusionProse(calculo, mapa) {
 /* ==========================================================================
    ORQUESTRADORES EXPORTADOS
    ========================================================================== */
+/* ==========================================================================
+   ENRIQUECIMENTO COMPLETO DOS LOTES ÁRABES GERAIS (ESPÍRITO, PIEDADE, VITÓRIA,
+   NECESSIDADE, NÊMESIS, CORAGEM E FILHOS) NO MESMO NÍVEL DE FORTUNA & ROMANCE
+   ========================================================================== */
+function enrichGeneralArabicParts(calculo) {
+    if (!Array.isArray(calculo.partes)) return;
+    const seita = calculo.seita || "Diurna";
+    const isDiurna = seita === "Diurna";
+
+    const LOT_SPECS = {
+        "Espírito": {
+            conceito: "O Lote do Espírito (Sahm al-Ghayb — Lote do Oculto e do Intelecto) é o par complementar da Fortuna e representa a mente ativa, a vocação consciente, a autonomia de escolha e as ações que você inicia por vontade própria.",
+            formula: isDiurna ? "ASC + Sol − Lua (Diurno)" : "ASC + Lua − Sol (Noturno)",
+            acao: "sua iniciativa consciente, seus projetos autorais e o senso de propósito"
+        },
+        "Piedade": {
+            conceito: "O Lote da Piedade e Religião (Sahm al-Dīn) mede a retidão ética, a busca por sentido elevado, a fé, a conduta moral e a relação com estudos filosóficos ou espirituais profundos.",
+            formula: isDiurna ? "ASC + Mercúrio − Lua (Diurno)" : "ASC + Lua − Mercúrio (Noturno)",
+            acao: "seus princípios éticos, sua busca por sabedoria e sua integridade nas decisões"
+        },
+        "Vitória": {
+            conceito: "O Lote da Vitória (Sahm al-Ghalaba) combina Júpiter e o Espírito para revelar por onde chegam triunfos legítimos, aprovações em provas ou concursos, superação de concorrentes e êxito em empreitadas exigentes.",
+            formula: isDiurna ? "ASC + Júpiter − Espírito (Diurno)" : "ASC + Espírito − Júpiter (Noturno)",
+            acao: "suas conquistas competitivas, aprovações e capacidade de vencer impasses"
+        },
+        "Necessidade": {
+            conceito: "O Lote da Necessidade (Sahm al-Ḍarūra) mostra os compromissos inevitáveis, as pressões que moldam o caráter e os pontos onde a disciplina estratégica transforma limitações externas em competência real.",
+            formula: isDiurna ? "ASC + Fortuna − Mercúrio (Diurno)" : "ASC + Mercúrio − Fortuna (Noturno)",
+            acao: "a gestão de obrigações práticas e a superação de restrições externas"
+        },
+        "Nêmesis": {
+            conceito: "O Lote de Nêmesis (Sahm al-Qiṣāṣ) atua na tradição hermética e árabe como um radar de prudência: aponta áreas sujeitas a testes silenciosos, desgastes ocultos ou cobranças kármicas que exigem sobriedade e vigilância.",
+            formula: isDiurna ? "ASC + Fortuna − Saturno (Diurno)" : "ASC + Saturno − Fortuna (Noturno)",
+            acao: "a proteção preventiva contra desgastes e a maturidade diante de testes ocultos"
+        },
+        "Coragem": {
+            conceito: "O Lote da Coragem e Audácia (Sahm al-Shajāʿa) liga Marte e a Fortuna para revelar onde você demonstra bravura prática, prontidão para assumir riscos calculados e força para defender o que construiu.",
+            formula: isDiurna ? "ASC + Fortuna − Marte (Diurno)" : "ASC + Marte − Fortuna (Noturno)",
+            acao: "sua iniciativa corajosa, firmeza de posicionamento e vigor diante de desafios"
+        },
+        "Filhos": {
+            conceito: "O Lote dos Filhos (Sahm al-Awlād) avalia a relação com a descendência, a fertilidade criativa, a continuidade do legado familiar e o cuidado dedicado às obras ou pessoas que você ajuda a formar.",
+            formula: isDiurna ? "ASC + Saturno − Júpiter (Diurno)" : "ASC + Júpiter − Saturno (Noturno)",
+            acao: "os temas de descendência, proteção familiar e continuidade do seu legado"
+        }
+    };
+
+    for (const pt of calculo.partes) {
+        const spec = LOT_SPECS[pt.nome];
+        if (!spec) continue;
+        const lSign = getLayer(pt.signo);
+        const ht = HOUSE_THEMES[pt.house] || HOUSE_THEMES[1];
+        const regNome = pt.regente || SIGNS[pt.signIndex]?.regente || "Sol";
+        const regP = calculo.planetas[regNome];
+        const regCasa = regP?.house || pt.regenteCasa || 1;
+        const htReg = HOUSE_THEMES[regCasa] || HOUSE_THEMES[1];
+        const regCond = regP ? getPlanetConditionText(regP, seita, "short") : "condição regular";
+        const emAversao = [2, 6, 8, 12].includes(pt.house);
+        const testAsc = emAversao
+            ? "Em casa sem aspecto direto ao Ascendente, pede cultivo intencional."
+            : "Em testemunho direto ao Ascendente, integra-se de modo prático às suas escolhas.";
+
+        pt.formula = pt.formula || spec.formula;
+        pt.texto = `${spec.conceito} Em ${pt.formatado} na Casa ${pt.house} (${ht.curto}), orienta ${spec.acao} com ${lSign.habilidade_pratica}. Responde a ${regNome} (Casa ${regCasa} em ${regP?.signo || pt.signo} · ${regCond}), vinculando o tema a ${htReg.curto}. ${testAsc}`;
+    }
+}
+
 function applyNatalEditorialReform(calculo, mapa, refDate = new Date()) {
+    const ledger = createProseLedger(`${mapa?.id || mapa?.nome || "natal"}_${mapa?.dataNascimento || ""}`);
     syncMarriageAndErosLots(calculo, mapa);
     enrichIntroTriadAndCap1(calculo, mapa);
+    enrichGeneralArabicParts(calculo);
 
     const ascIdx = Math.floor(norm360(calculo.angulos.asc.lon) / 30);
     const ascSignObj = SIGNS[ascIdx];
@@ -2084,15 +2760,16 @@ function applyNatalEditorialReform(calculo, mapa, refDate = new Date()) {
     }
 
     calculo.nodosTextos = buildNodesProse(calculo);
-    calculo.dozeCasas = buildTwelveHousesProse(calculo);
+    calculo.dozeCasas = buildTwelveHousesProse(calculo, ledger);
     calculo.cenarioGeralCap5 = buildCenarioGeralCap5(calculo, mapa);
 
-    enrichChapter6AspectsProse(calculo);
+    enrichChapter6AspectsProse(calculo, ledger);
     calculo.dinamicasLuz = computeTranslationAndCollection(calculo);
     calculo.contrastesNatureza = computePlanetaryContrasts(calculo);
 
     enrichChapter7Prose(calculo, mapa);
 
+    calculo.mansoesPrioritariasCap9 = buildChapter9MansionsAndTalismans(calculo, mapa);
     calculo.duodecimasPuras = buildDuodecimasPure(calculo);
     if (calculo.capitulo9Extras) {
         calculo.capitulo9Extras.duodecimasExplicacao = "As Duodécimas Partes dividem cada signo em doze fatias iguais de 2°30', revelando uma tonalidade secundária discreta dentro de cada planeta ou ângulo e suas conexões com outras casas do mapa.";

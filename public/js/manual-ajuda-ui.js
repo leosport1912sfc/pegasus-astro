@@ -37,6 +37,7 @@ window.ManualAjudaUI = (() => {
               <p style="font-size:0.81rem; margin-top:4px; color:var(--text-primary);">• <strong>Mediedades (Moiety):</strong> Sol 7,5° · Lua 6,0° · Sat/Júp 4,5° · Mar 4,0° · Vên/Mer 3,5° (orbe = Moiety A + Moiety B; aplicação pela velocidade real).</p>
               <p style="font-size:0.81rem; margin-top:4px; color:var(--text-primary);">• <strong>Condições Solares:</strong> Cazimi ≤ 17' · Combusto ≤ 8°30' (Lua ≤ 12°) · Sob os Raios ≤ 15° (Lua ≤ 17°).</p>
               <p style="font-size:0.81rem; margin-top:4px; color:var(--text-primary);">• <strong>Direções Primárias:</strong> Ascensão Oblíqua (ASC/Lotes), Descensão Oblíqua (DSC), Ascensão Reta (MC/IC) e Semi-Arco Placidus/Alcabitius (Chave de Naibod).</p>
+              <p style="font-size:0.81rem; margin-top:4px; color:var(--text-primary);">• <strong>Camada Clássica Avançada:</strong> Matriz Essencial × Acidental (Alcabitius), Cadeia de Dispositores, Bonificação e Maltrato (<em>al-Suʿūd wa-l-Nuḥūs</em>: cerco e superação destra), Estações/Velocidades natais e Doriforia (Escolta Solar e Lunar).</p>
             </div>
           </div>
         </details>
@@ -80,11 +81,11 @@ window.ManualAjudaUI = (() => {
           <div class="qe-grid-3" style="margin-top:10px;">
             <div class="qe-card" style="background:var(--bg-elevated);">
               <h4>Mapa Natal &amp; PDF Modular</h4>
-              <p style="font-size:0.8rem; margin-top:4px;">Leia na ordem: <strong>Seita → Temperamento → Almuten → Tríade → Dignidades (Casa SI / Alc.) → 12 Casas → Aspectos &amp; Recepção → Relacionamentos, Carreira e Raízes</strong>. Use <em>Filtros</em> (salvos por mapa), <em>Modo Editor</em> e o <strong>PDF Modular</strong> em <em>💾 Backup</em>.</p>
+              <p style="font-size:0.8rem; margin-top:4px;">Leia na ordem: <strong>Seita → Temperamento → Almuten, Cadeia de Dispositores &amp; Doriforia → Tríade → Dignidades (SI / Alc., Estações &amp; Bonificação/Maltrato) → 12 Casas (com síntese de múltiplos ocupantes) → Aspectos &amp; Recepção → Relacionamentos, Carreira e Raízes (Triplicidades C.4/C.9)</strong>. Use <em>Filtros</em>, <em>Modo Editor</em> e o <strong>PDF Modular</strong> em <em>💾 Backup</em>.</p>
             </div>
             <div class="qe-card" style="background:var(--bg-elevated);">
               <h4>Previsões &amp; Revolução Lunar</h4>
-              <p style="font-size:0.8rem; margin-top:4px;">Cruze <strong>Firdaria</strong> (<em>Abū Maʿshar</em> × <em>Bonatti</em>), <strong>Divisor</strong>, <strong>Profecção Anual</strong>, <strong>Revolução Solar</strong> e a <strong>Revolução Lunar Mensal (al-Taḥwīl al-Shahrī)</strong> com Roda Dupla e navegação entre ciclos.</p>
+              <p style="font-size:0.8rem; margin-top:4px;">Organizada em <strong>4 sub-abas</strong> sob a hierarquia <strong>Macro → Meso → Micro</strong>: <em>Visão Geral &amp; Síntese</em>, <em>Anual &amp; Mensal</em> (RS, Revolução Lunar e 12 Meses), <em>Grandes Ciclos</em> (Firdaria <em>Abū Maʿshar × Bonatti</em>, Liberação Zodiacal e Retornos) e <em>Direções &amp; Lotes</em>.</p>
             </div>
             <div class="qe-card" style="background:var(--bg-elevated);">
               <h4>Eleições, Talismãs &amp; Mansões</h4>
@@ -92,11 +93,11 @@ window.ManualAjudaUI = (() => {
             </div>
             <div class="qe-card" style="background:var(--bg-elevated);">
               <h4>Céu de Hoje &amp; Astrologia Horária</h4>
-              <p style="font-size:0.8rem; margin-top:4px;">No <strong>Céu de Hoje</strong> acompanhe Hora Planetária, Lua e 6 Áreas. Em <strong>⏳ Horária (al-Masāʾil)</strong> julgue perguntas objetivas com radicalidade (Bonatti/Lilly), Roda SVG, leitura didática em 4 blocos, salvamento e exportação em PDF/JSON.</p>
+              <p style="font-size:0.8rem; margin-top:4px;">No <strong>Céu de Hoje</strong> acompanhe Hora Planetária, Lua, 6 Áreas e o <strong>Calendário Anual Mundano</strong> (4 Ingressos, retrogradações e Grande Conjunção). Em <strong>⏳ Horária (al-Masāʾil)</strong> julgue perguntas com radicalidade e impedimentos clássicos avançados (<em>Māshāʾallāh, Sahl ibn Bishr, Bonatti</em>: Proibição, Frustração, Refranação, Corte/Retorno, Translação e Coleção de Luz), Roda SVG e PDF/JSON.</p>
             </div>
             <div class="qe-card" style="background:var(--bg-elevated);">
               <h4>Relacionamentos &amp; Carreira</h4>
-              <p style="font-size:0.8rem; margin-top:4px;">Em <strong>Relacionamentos</strong>, use as 5 Direções Romance e o <strong>Teste de Vínculo (al-Muwāfaqa)</strong>. Na aba <strong>Carreira (al-ʿAmal wa-l-Māl)</strong>, veja Senhor da Ação, Triplicidades C.2/C.10, Lotes, Liberação do Espírito e Radar 12 Meses.</p>
+              <p style="font-size:0.8rem; margin-top:4px;">Em <strong>Relacionamentos</strong>, use as 5 Direções Romance e o <strong>Teste de Vínculo (al-Muwāfaqa)</strong> com barra empilhada dos 5 pilares. Em <strong>Carreira (al-ʿAmal wa-l-Māl)</strong>, veja Senhor da Ação (com critério de vitória), <strong>Doriforia</strong>, Triplicidades C.2/C.10, Lotes, Liberação do Espírito e Radar 12 Meses.</p>
             </div>
             <div class="qe-card" style="background:var(--bg-elevated);">
               <h4>Retificação, Diário &amp; Vitalidade</h4>
@@ -159,10 +160,83 @@ window.ManualAjudaUI = (() => {
     else targetParent.appendChild(btn);
   }
 
-  window.addEventListener("DOMContentLoaded", mountTriggerButton);
+
+  /* Tooltips curtos de glossário aplicados automaticamente a termos clássicos visíveis */
+  const GLOSSARIO_TOOLTIPS = {
+    "al-Qabūl": "Recepção clássica: quando um planeta está hospedado no signo de dignidade do outro, gerando apoio e boa vontade mútua.",
+    "al-Waḥsha": "Rejeição Mútua: quando dois planetas ocupam mutuamente o signo de exílio ou queda um do outro.",
+    "Hayz": "Domínio próprio: harmonia simultânea de seita, hemisfério e gênero do signo, fortalecendo o planeta.",
+    "al-Ḥufar": "Graus Poços: graus clássicos que pedem apoio externo ou paciência antes de fluir plenamente.",
+    "al-Qāsim": "Divisor: regente do Termo Egípcio atingido pelo Ascendente dirigido nas Direções Primárias.",
+    "Tasyīr": "Direção Primária esférica no equador celeste (~1° = 1 ano pela Chave de Naibod).",
+    "Hyleg": "Doador da Vida: ponto vital principal da natividade avaliado em Alcabitius.",
+    "Alcocoden": "Doador dos Anos: planeta com maior dignidade no grau do Hyleg que o enxerga por aspecto.",
+    "Animodar": "Método clássico de retificação baseado na Sizígia Pré-Natal (Ptolomeu, Al-Bīrūnī e Bonatti).",
+    "Via Combusta": "Faixa de 15° de Libra a 15° de Escorpião associada a instabilidade lunar em eleições e horária.",
+    "Almuten": "Planeta vencedor em pontuação de dignidades essenciais sobre os 5 lugares hilegíacos.",
+    "al-Muwāfaqa": "Compatibilidade de naturezas e sincronia temporal no Teste de Vínculo entre dois mapas.",
+    "al-Taḥwīl al-Shahrī": "Revolução Lunar Mensal: retorno exato da Lua à longitude natal (~27,3 dias).",
+    "al-Munāsabāt": "Correspondências materiais e simbólicas (metal, pedra, cor, erva e incenso) de um planeta ou estrela.",
+    "Doriforia": "Escolta Solar e Lunar: planetas orientais ao Sol ou ocidentais à Lua em boa condição, indicando proteção, aliados e destaque profissional.",
+    "al-Suʿūd wa-l-Nuḥūs": "Bonificação e Maltrato: condições de cerco (entre benéficos ou maléficos) e superação por quadratura destra dominante.",
+    "al-Manʿ": "Proibição na Horária: quando um terceiro planeta intercepta um dos significadores antes da perfeição do aspecto.",
+    "Naql al-Nūr": "Translação de Luz: planeta mais rápido que separa de um significador e aplica ao outro, trazendo desfecho por mediação.",
+    "Jamʿ al-Nūr": "Coleção de Luz: planeta mais lento que recebe aspectos aplicativos de ambos os significadores, reunindo interesses por meio de terceiros."
+  };
+
+  function applyGlossaryTooltips(rootEl = document.getElementById("main-content")) {
+    if (!rootEl) return;
+    const keys = Object.keys(GLOSSARIO_TOOLTIPS);
+    const walker = document.createTreeWalker(rootEl, NodeFilter.SHOW_TEXT, {
+      acceptNode(node) {
+        const p = node.parentElement;
+        if (!p || ["SCRIPT", "STYLE", "INPUT", "TEXTAREA", "SELECT", "OPTION", "CODE", "ABBR"].includes(p.tagName)) return NodeFilter.FILTER_REJECT;
+        if (p.closest("[contenteditable='true']")) return NodeFilter.FILTER_REJECT;
+        return keys.some((k) => node.nodeValue && node.nodeValue.includes(k)) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+      }
+    });
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+
+    const escaped = keys.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+    const rx = new RegExp(`(${escaped})`, "g");
+
+    for (const node of nodes.slice(0, 120)) {
+      const txt = node.nodeValue;
+      const frag = document.createDocumentFragment();
+      let last = 0;
+      txt.replace(rx, (match, _g1, offset) => {
+        if (offset > last) frag.appendChild(document.createTextNode(txt.slice(last, offset)));
+        const abbr = document.createElement("abbr");
+        abbr.textContent = match;
+        abbr.title = GLOSSARIO_TOOLTIPS[match];
+        abbr.style.cssText = "text-decoration:underline dotted var(--accent); cursor:help;";
+        frag.appendChild(abbr);
+        last = offset + match.length;
+      });
+      if (last < txt.length) frag.appendChild(document.createTextNode(txt.slice(last)));
+      node.parentNode?.replaceChild(frag, node);
+    }
+  }
+
+  function observeGlossary() {
+    const main = document.getElementById("main-content");
+    if (!main) return;
+    let t = null;
+    const obs = new MutationObserver(() => {
+      clearTimeout(t);
+      t = setTimeout(() => applyGlossaryTooltips(main), 180);
+    });
+    obs.observe(main, { childList: true });
+  }
+
+  window.addEventListener("DOMContentLoaded", () => {
+    mountTriggerButton();
+    observeGlossary();
+  });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") close();
   });
 
-  return { open, close };
+  return { open, close, applyGlossaryTooltips, GLOSSARIO_TOOLTIPS };
 })();

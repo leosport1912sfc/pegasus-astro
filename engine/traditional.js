@@ -277,6 +277,193 @@ function isPlanetDebilitatedInSign(planetName, signIndex) {
     return { inExile, inFall, debilitated: inExile || inFall };
 }
 
+const PLANET_SPEED_THRESHOLDS = {
+    Sol: { stationary: 0, slow: 0.97, fast: 1.005 },
+    Lua: { stationary: 0, slow: 12.2, fast: 13.6 },
+    Mercúrio: { stationary: 0.12, slow: 0.85, fast: 1.55 },
+    Vênus: { stationary: 0.08, slow: 0.75, fast: 1.22 },
+    Marte: { stationary: 0.05, slow: 0.35, fast: 0.65 },
+    Júpiter: { stationary: 0.015, slow: 0.06, fast: 0.16 },
+    Saturno: { stationary: 0.008, slow: 0.03, fast: 0.09 }
+};
+
+function classifyPlanetMotion(planetName, speed, lon, sunLon) {
+    const v = Number.isFinite(speed) ? speed : 0;
+    const absV = Math.abs(v);
+    const th = PLANET_SPEED_THRESHOLDS[planetName] || { stationary: 0.02, slow: 0.2, fast: 1.0 };
+
+    let velocidadeStatus = "Médio";
+    let velocidadeNota = "ritmo regular";
+    if (th.stationary > 0 && absV <= th.stationary) {
+        velocidadeStatus = "Estacionário";
+        velocidadeNota = "ênfase intensa e marca duradoura no tema";
+    } else if (v < 0) {
+        velocidadeStatus = "Retrógrado";
+        velocidadeNota = "movimento de revisão e amadurecimento interno";
+    } else if (absV >= th.fast) {
+        velocidadeStatus = "Rápido";
+        velocidadeNota = "desenvolvimento ágil e resposta pronta";
+    } else if (absV <= th.slow) {
+        velocidadeStatus = "Lento";
+        velocidadeNota = "amadurecimento gradual e passo cauteloso";
+    }
+
+    let faseVisibilidade = "";
+    if (planetName !== "Sol") {
+        const diffSun = norm360(sunLon - lon);
+        const oriental = diffSun > 0 && diffSun < 180;
+        faseVisibilidade = oriental ? "Oriental (Matinal)" : "Ocidental (Vespertino)";
+    }
+
+    return {
+        velocidadeStatus,
+        velocidadeNota,
+        estacionario: velocidadeStatus === "Estacionário",
+        faseVisibilidade
+    };
+}
+
+/* Doriforia (Doryphory / Escolta Solar e Lunar — Ptolomeu, Vettius Valens, Abū Maʿshar) */
+function calcDoryphory(evaluatedPlanets, isDiurnal) {
+    const sol = evaluatedPlanets?.Sol;
+    const lua = evaluatedPlanets?.Lua;
+    if (!sol || !lua) {
+        return { escoltaSolar: [], escoltaLunar: [], nivel: "Discreta", resumo: "Sem escolta planetária destacada.", aplicacaoCarreira: "" };
+    }
+
+    const escoltaSolar = [];
+    const escoltaLunar = [];
+
+    for (const p of Object.values(evaluatedPlanets)) {
+        if (p.nome === "Sol" || p.nome === "Lua") continue;
+        const combusto = String(p.solarCondition || "").includes("Combusto");
+        const casaAlc = p.houseAlcabitius || p.house || 1;
+        const boaCasa = [1, 2, 4, 5, 7, 9, 10, 11].includes(casaAlc);
+        const dignificado = (p.essentialScore || 0) >= 2;
+        const direto = !p.retrograde;
+
+        // Escolta Solar: planeta oriental ao Sol (nasce antes do Sol, entre 15° e 120° antes do Sol)
+        const distAntesSol = norm360(sol.lon - p.lon);
+        if (distAntesSol >= 15 && distAntesSol <= 120 && !combusto && (boaCasa || dignificado)) {
+            const forca = (dignificado ? 2 : 0) + (boaCasa ? 2 : 0) + (direto ? 1 : 0) + (isDiurnal ? 1 : 0) + (distAntesSol <= 60 ? 1 : 0);
+            escoltaSolar.push({
+                planeta: p.nome,
+                posicao: p.formatado,
+                casa: p.house,
+                casaAlc,
+                distancia: Number(distAntesSol.toFixed(1)),
+                dignidades: (p.dignidades || []).join(", "),
+                qualidade: forca >= 5 ? "Forte" : "Moderada",
+                score: forca
+            });
+        }
+
+        // Escolta Lunar: planeta ocidental à Lua (segue a Lua, entre 5° e 120° após a Lua)
+        const distAposLua = norm360(p.lon - lua.lon);
+        if (distAposLua >= 5 && distAposLua <= 120 && !combusto && (boaCasa || dignificado)) {
+            const forca = (dignificado ? 2 : 0) + (boaCasa ? 2 : 0) + (direto ? 1 : 0) + (!isDiurnal ? 1 : 0) + (distAposLua <= 60 ? 1 : 0);
+            escoltaLunar.push({
+                planeta: p.nome,
+                posicao: p.formatado,
+                casa: p.house,
+                casaAlc,
+                distancia: Number(distAposLua.toFixed(1)),
+                dignidades: (p.dignidades || []).join(", "),
+                qualidade: forca >= 5 ? "Forte" : "Moderada",
+                score: forca
+            });
+        }
+    }
+
+    escoltaSolar.sort((a, b) => b.score - a.score || a.distancia - b.distancia);
+    escoltaLunar.sort((a, b) => b.score - a.score || a.distancia - b.distancia);
+
+    const totalFortes = [...escoltaSolar, ...escoltaLunar].filter((x) => x.qualidade === "Forte").length;
+    const nivel = totalFortes >= 2 ? "Forte" : (escoltaSolar.length + escoltaLunar.length) >= 2 ? "Moderada" : "Discreta";
+
+    const solTxt = escoltaSolar.length
+        ? `Escolta Solar (orientais ao Sol): ${escoltaSolar.slice(0, 3).map((x) => `${x.planeta} (${x.distancia}°, C.${x.casa})`).join(", ")}.`
+        : "Sem escolta solar destacada.";
+    const luaTxt = escoltaLunar.length
+        ? `Escolta Lunar (ocidentais à Lua): ${escoltaLunar.slice(0, 3).map((x) => `${x.planeta} (${x.distancia}°, C.${x.casa})`).join(", ")}.`
+        : "Sem escolta lunar destacada.";
+
+    const aplicacaoCarreira = nivel === "Forte"
+        ? "Na tradição de Ptolomeu, Valens e Abū Maʿshar, uma Doriforia forte indica proteção de aliados influentes, respaldo institucional e capacidade de ocupar posições de destaque e confiança."
+        : nivel === "Moderada"
+            ? "A Doriforia moderada sinaliza apoio concreto de colegas, mentores ou parceiros técnicos quando você cultiva constância e boa reputação."
+            : "Com Doriforia discreta, o avanço profissional apoia-se sobretudo no mérito técnico próprio, na disciplina diária e na construção gradual de redes.";
+
+    return {
+        nivel,
+        luminarPrincipal: isDiurnal ? "Sol" : "Lua",
+        escoltaSolar: escoltaSolar.slice(0, 4),
+        escoltaLunar: escoltaLunar.slice(0, 4),
+        resumo: `${solTxt} ${luaTxt} ${aplicacaoCarreira}`,
+        aplicacaoCarreira
+    };
+}
+
+function calcDispositorTree(evaluatedPlanets) {
+    const list = Object.values(evaluatedPlanets || {});
+    const mapDisp = {};
+    for (const p of list) {
+        mapDisp[p.nome] = SIGNS[p.signIndex].regente;
+    }
+
+    const finais = list.filter((p) => mapDisp[p.nome] === p.nome).map((p) => p.nome);
+    const cadeias = [];
+    const ciclos = [];
+    const ciclosKeys = new Set();
+
+    for (const p of list) {
+        const path = [p.nome];
+        const visited = new Set([p.nome]);
+        let cur = p.nome;
+        while (true) {
+            const next = mapDisp[cur];
+            if (!next) break;
+            if (next === cur) {
+                break;
+            }
+            if (visited.has(next)) {
+                const startIdx = path.indexOf(next);
+                const cycleNodes = path.slice(startIdx);
+                const sortedKey = [...cycleNodes].sort().join("_");
+                if (!ciclosKeys.has(sortedKey)) {
+                    ciclosKeys.add(sortedKey);
+                    ciclos.push(cycleNodes);
+                }
+                path.push(next);
+                break;
+            }
+            path.push(next);
+            visited.add(next);
+            cur = next;
+        }
+        const terminaEmFinal = finais.includes(path[path.length - 1]);
+        cadeias.push({
+            planeta: p.nome,
+            dispositorDireto: mapDisp[p.nome],
+            caminho: path,
+            texto: path.join(" → ") + (terminaEmFinal ? " ★" : "")
+        });
+    }
+
+    let resumo = "";
+    if (finais.length === 1) {
+        resumo = `${finais[0]} atua como Dispositor Final único, concentrando a palavra final sobre a cadeia de regências do mapa.`;
+    } else if (finais.length > 1) {
+        resumo = `${finais.join(" e ")} atuam como Dispositores Finais em seus próprios domicílios, dividindo a liderança estrutural das casas.`;
+    } else if (ciclos.length) {
+        resumo = `O mapa é sustentado por ${ciclos.length === 1 ? "um ciclo fechado de recepção mútua" : "ciclos fechados de recepção mútua"} (${ciclos.map((c) => c.join(" ⇄ ")).join("; ")}), criando interdependência entre esses setores.`;
+    } else {
+        resumo = "A cadeia de dispositores distribui a autoridade entre diferentes planetas conforme cada assunto da carta.";
+    }
+
+    return { finais, ciclos, cadeias, resumo };
+}
+
 function evaluatePlanet(planet, sunLon, ascSignIndex, isDiurnal, alcabitiusCusps = null) {
     const pos = decomposeLon(planet.lon);
     const rulers = getDignityRulersAt(planet.lon, isDiurnal);
@@ -325,6 +512,7 @@ function evaluatePlanet(planet, sunLon, ascSignIndex, isDiurnal, alcabitiusCusps
     }
 
     const pitted = PITTED_DEGREES[pos.signIndex].includes(pos.ordinalDeg);
+    const motion = classifyPlanetMotion(planet.nome, planet.speed, planet.lon, sunLon);
 
     return {
         ...planet,
@@ -341,6 +529,10 @@ function evaluatePlanet(planet, sunLon, ascSignIndex, isDiurnal, alcabitiusCusps
         totalScore: essentialScore + houseScore,
         solarCondition,
         pitted,
+        velocidadeStatus: motion.velocidadeStatus,
+        velocidadeNota: motion.velocidadeNota,
+        estacionario: motion.estacionario,
+        faseVisibilidade: motion.faseVisibilidade,
         duodecima: calcTwelfthPart(planet.lon)
     };
 }
@@ -655,6 +847,94 @@ function calcChartConditions(raw, evaluatedPlanets, partes, ascPos, isDiurnal) {
         });
     }
 
+    // Bonificação & Maltrato (al-Suʿūd wa-l-Nuḥūs): Cerco (Besieging) e Superação (Overcoming)
+    const isBetweenShortArc = (lonTarget, lonA, lonB, maxSpan = 60) => {
+        const spanAB = norm360(lonB - lonA);
+        if (spanAB <= maxSpan) {
+            const off = norm360(lonTarget - lonA);
+            return off > 0.2 && off < spanAB - 0.2;
+        }
+        const spanBA = norm360(lonA - lonB);
+        if (spanBA <= maxSpan) {
+            const off = norm360(lonTarget - lonB);
+            return off > 0.2 && off < spanBA - 0.2;
+        }
+        return false;
+    };
+
+    const pVen = evaluatedPlanets.Vênus;
+    const pJup = evaluatedPlanets.Júpiter;
+    const pMar = evaluatedPlanets.Marte;
+    const pSat = evaluatedPlanets.Saturno;
+
+    const cercadosBeneficos = [];
+    const cercadosMaleficos = [];
+    for (const p of list) {
+        if (!["Vênus", "Júpiter"].includes(p.nome) && pVen && pJup) {
+            if (isBetweenShortArc(p.lon, pVen.lon, pJup.lon, 60)) {
+                const malNoMeio = [pMar, pSat].some((m) => m && isBetweenShortArc(m.lon, pVen.lon, pJup.lon, 60));
+                if (!malNoMeio) cercadosBeneficos.push(p.nome);
+            }
+        }
+        if (!["Marte", "Saturno"].includes(p.nome) && pMar && pSat) {
+            if (isBetweenShortArc(p.lon, pMar.lon, pSat.lon, 60)) {
+                const benNoMeio = [pVen, pJup].some((b) => b && isBetweenShortArc(b.lon, pMar.lon, pSat.lon, 60));
+                if (!benNoMeio) cercadosMaleficos.push(p.nome);
+            }
+        }
+    }
+
+    if (cercadosBeneficos.length) {
+        fortunas.push({
+            titulo: `Cerco Benéfico (Bonificação): ${cercadosBeneficos.join(", ")}`,
+            texto: "Posicionado entre Vênus e Júpiter sem interferência maléfica no intervalo — testemunho clássico de proteção, amparo e boa vontade ao redor desses temas."
+        });
+    }
+    if (cercadosMaleficos.length) {
+        cautelas.push({
+            titulo: `Cerco Maléfico (Besieging): ${cercadosMaleficos.join(", ")}`,
+            texto: "Posicionado entre Marte e Saturno sem mediação benéfica — na tradição árabe (Abū Maʿshar / Bonatti), sinaliza área que pede prudência, planejamento extra e rede de apoio."
+        });
+    }
+
+    // Superação (Overcoming): planeta no 10º signo contado a partir do outro (quadratura destra dominante)
+    const superacoesBen = [];
+    const superacoesMal = [];
+    const regAscNomeCond = SIGNS[ascPos.signIndex].regente;
+    for (const dom of list) {
+        for (const sub of list) {
+            if (dom.nome === sub.nome) continue;
+            const signDist = (dom.signIndex - sub.signIndex + 12) % 12;
+            if (signDist !== 9) continue; // 10º signo a partir de sub (quadratura destra)
+            if (["Vênus", "Júpiter"].includes(dom.nome) && ["Sol", "Lua", regAscNomeCond].includes(sub.nome)) {
+                superacoesBen.push(`${dom.nome} (C.${dom.house}) supera ${sub.nome} (C.${sub.house})`);
+            } else if (["Marte", "Saturno"].includes(dom.nome) && ["Sol", "Lua", regAscNomeCond].includes(sub.nome)) {
+                const subInDom = SIGNS[sub.signIndex].regente === dom.nome;
+                if (!subInDom) superacoesMal.push(`${dom.nome} (C.${dom.house}) supera ${sub.nome} (C.${sub.house})`);
+            }
+        }
+    }
+    if (superacoesBen.length) {
+        fortunas.push({
+            titulo: `Bonificação por Superação Destra: ${superacoesBen.join(" · ")}`,
+            texto: "Na doutrina medieval, um benéfico em quadratura destra (10º signo a partir do astro) projeta suporte ativo e ajuda a elevar os resultados do planeta favorecido."
+        });
+    }
+    if (superacoesMal.length) {
+        cautelas.push({
+            titulo: `Exigência por Superação Destra: ${superacoesMal.join(" · ")}`,
+            texto: "Um maléfico em quadratura destra (10º signo a partir do astro) impõe testes de resistência e disciplina; pede ritmo calculado para evitar desgaste."
+        });
+    }
+
+    const estacionarios = list.filter((p) => p.estacionario);
+    if (estacionarios.length) {
+        fortunas.push({
+            titulo: `Planetas Estacionários no Nascimento: ${estacionarios.map((p) => `${p.nome} (${p.signo})`).join(", ")}`,
+            texto: "Na tradição de Ptolomeu e Al-Bīrūnī, um planeta estacionário concentra foco incomum, tornando seus temas altamente marcantes e persistentes na biografia."
+        });
+    }
+
     const rejeicoesMutuas = [];
     for (let i = 0; i < list.length; i++) {
         for (let j = i + 1; j < list.length; j++) {
@@ -738,6 +1018,8 @@ function analyzeTraditionalChart(raw, options = {}) {
     const temperamento = calcTemperament(raw, ascPos.signIndex);
     const mansaoLunar = calcLunarMansion(raw.planets.Lua.lon);
     const condicoesFigura = calcChartConditions(raw, evaluatedPlanets, partes, ascPos, effectiveDiurnal);
+    const cadeiaDispositores = calcDispositorTree(evaluatedPlanets);
+    const doriforia = calcDoryphory(evaluatedPlanets, effectiveDiurnal);
 
     return {
         seita: effectiveDiurnal ? "Diurna" : "Noturna",
@@ -759,7 +1041,9 @@ function analyzeTraditionalChart(raw, options = {}) {
         mansaoLunar,
         almuten,
         temperamento,
-        condicoesFigura
+        condicoesFigura,
+        cadeiaDispositores,
+        doriforia
     };
 }
 
@@ -776,5 +1060,7 @@ module.exports = {
     getDignityRulersAt,
     isAboveHorizon,
     calcAlcabitiusCusps,
-    getHouseAlcabitius
+    getHouseAlcabitius,
+    calcDispositorTree,
+    calcDoryphory
 };

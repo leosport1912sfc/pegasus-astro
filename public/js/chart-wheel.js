@@ -458,6 +458,213 @@
         }
 
         svg.push("</svg>");
+        svg.push(`<p class="muted" style="text-align:center; margin-top:6px; font-size:0.75rem;">Anel interno: <strong>Mapa Natal</strong> · Anel externo (círculos): <strong>Trânsito</strong></p>`);
+        return svg.join("");
+    }
+
+    /* ==========================================================================
+       RODA EM TEMPO REAL DAS 28 MANSÕES LUNARES ÁRABES (ESTILO CLÁSSICO JANUS)
+       ========================================================================== */
+    const MANSION_NAMES_WHEEL = [
+        "Al Sharatain", "Al Butain", "Al Thurayya", "Al Dabaran",
+        "Al Hak'ah", "Al Han'ah", "Al Dhira", "Al Nathrah",
+        "Al Tarf", "Al Jabbah", "Al Zubrah", "Al Sarfah",
+        "Al Awwa", "Al Simak", "Al Ghafr", "Al Jubana",
+        "Iklil al Jabhah", "Al Kalb", "Al Shaula", "Al Na'am",
+        "Al Baldah", "Al Sa'd al Dhabih", "Al Sa'd al Bula", "Al Sa'd al Su'ud",
+        "Al Sa'd al Ahbiyah", "Al Fargh al Mukdim", "Al Fargh al Thani", "Al Batn al Hut"
+    ];
+
+    const SIGN_RING_COLORS_LIGHT = [
+        "#f7b2a8", "#f7cfa8", "#f7e7a8", "#e8f0a8", "#c2ebaa", "#a6e6b8",
+        "#a6e6d8", "#a8dcf5", "#a8c7f7", "#b8b8f7", "#d8b4f7", "#f5b4d9"
+    ];
+    const SIGN_RING_COLORS_DARK = [
+        "#5c2c2c", "#5c3f28", "#5c5024", "#485226", "#2b5230", "#224f3c",
+        "#214d4a", "#234459", "#273b5e", "#343461", "#492f5e", "#592b48"
+    ];
+
+    function buildLunarMansionsWheelSVG(data, options = {}) {
+        const isDark = (options.theme || "dark") === "dark";
+        const size = options.size || 560;
+        const cx = size / 2;
+        const cy = size / 2;
+        const R = size * 0.445;
+
+        const rOuter = R;
+        const rSignIn = R * 0.89;
+        const rPlanet = R * 0.77;
+        const rNumOut = R * 0.65;
+        const rNumIn = R * 0.56;
+        const rHub = R * 0.055;
+
+        const pal = isDark
+            ? {
+                bg: "#111928",
+                ringBg: "#192438",
+                mansionNumBg: "#1f2e47",
+                activeFill: "rgba(235, 196, 102, 0.28)",
+                activeNumBg: "rgba(235, 196, 102, 0.45)",
+                stroke: "rgba(226, 178, 86, 0.50)",
+                strokeSoft: "rgba(226, 178, 86, 0.24)",
+                text: "#f0ebe0",
+                muted: "#a9b7cf",
+                accent: "#ebd089",
+                signColors: SIGN_RING_COLORS_DARK
+            }
+            : {
+                bg: "#fdfaf2",
+                ringBg: "#f9f3e3",
+                mansionNumBg: "#e7eef9",
+                activeFill: "rgba(218, 165, 52, 0.28)",
+                activeNumBg: "rgba(218, 165, 52, 0.48)",
+                stroke: "#5c4a2a",
+                strokeSoft: "rgba(92, 74, 42, 0.35)",
+                text: "#1d1812",
+                muted: "#5e503d",
+                accent: "#8f6114",
+                signColors: SIGN_RING_COLORS_LIGHT
+            };
+
+        const ascLon = norm360(data?.angulos?.asc?.lon ?? 0);
+        const mcLon = norm360(data?.angulos?.mc?.lon ?? norm360(ascLon + 270));
+        const dscLon = norm360(ascLon + 180);
+        const icLon = norm360(mcLon + 180);
+        const activeMansionNum = Number(data?.mansao?.numero || 1);
+
+        // Converte longitude eclíptica para ângulo SVG (ASC sempre às 9h = 180°, sentido anti-horário)
+        const lonToRad = (lon) => ((180 - norm360(lon - ascLon)) * Math.PI) / 180;
+        const ptAt = (r, lon) => polarToXY(cx, cy, r, lonToRad(lon));
+
+        const arcSector = (r1, r2, lonStart, lonEnd) => {
+            const p1 = ptAt(r2, lonStart);
+            const p2 = ptAt(r2, lonEnd);
+            const p3 = ptAt(r1, lonEnd);
+            const p4 = ptAt(r1, lonStart);
+            return `M ${p1.x.toFixed(1)} ${p1.y.toFixed(1)} A ${r2.toFixed(1)} ${r2.toFixed(1)} 0 0 0 ${p2.x.toFixed(1)} ${p2.y.toFixed(1)} L ${p3.x.toFixed(1)} ${p3.y.toFixed(1)} A ${r1.toFixed(1)} ${r1.toFixed(1)} 0 0 1 ${p4.x.toFixed(1)} ${p4.y.toFixed(1)} Z`;
+        };
+
+        const svg = [
+            `<svg viewBox="0 0 ${size} ${size}" style="width:100%; max-width:${size}px; height:auto; display:block; margin:0 auto;" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Roda das 28 Mansões Lunares Árabes">`,
+            `<circle cx="${cx}" cy="${cy}" r="${rOuter}" fill="${pal.ringBg}" stroke="${pal.stroke}" stroke-width="1.4" />`
+        ];
+
+        // 1. Anel externo colorido dos 12 Signos Zodiacais + traços de grau
+        for (let s = 0; s < 12; s++) {
+            const l1 = s * 30;
+            const l2 = (s + 1) * 30;
+            svg.push(`<path d="${arcSector(rSignIn, rOuter, l1, l2)}" fill="${pal.signColors[s]}" stroke="${pal.stroke}" stroke-width="0.9" />`);
+            const mid = ptAt((rSignIn + rOuter) / 2, l1 + 15);
+            svg.push(`<text x="${mid.x.toFixed(1)}" y="${mid.y.toFixed(1)}" fill="${pal.text}" font-size="13" font-weight="700" text-anchor="middle" dominant-baseline="central">${SIGN_INFO[s].glyph}</text>`);
+
+            // Ticks de 5° e 10°
+            for (let g = 5; g < 30; g += 5) {
+                const tickLen = g % 10 === 0 ? 7 : 4;
+                const a = ptAt(rSignIn, l1 + g);
+                const b = ptAt(rSignIn + tickLen, l1 + g);
+                svg.push(`<line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" stroke="${pal.stroke}" stroke-width="0.7" opacity="0.65" />`);
+            }
+        }
+
+        // 2. As 28 Mansões Lunares (faixas de 12°51'25.7" a partir de 0° Áries)
+        const spanM = 360 / 28;
+        for (let i = 0; i < 28; i++) {
+            const num = i + 1;
+            const mStart = i * spanM;
+            const mEnd = (i + 1) * spanM;
+            const isAtiva = num === activeMansionNum;
+
+            // Fundo do setor da mansão (do centro até o anel de signos se ativa)
+            if (isAtiva) {
+                svg.push(`<path d="${arcSector(rHub, rSignIn, mStart, mEnd)}" fill="${pal.activeFill}" />`);
+            }
+            // Anel dos números 1–28
+            svg.push(`<path d="${arcSector(rNumIn, rNumOut, mStart, mEnd)}" fill="${isAtiva ? pal.activeNumBg : pal.mansionNumBg}" stroke="${pal.stroke}" stroke-width="0.75" />`);
+
+            // Linha radial divisória da mansão (do miolo até rSignIn)
+            const pInner = ptAt(rHub, mStart);
+            const pOuter = ptAt(rSignIn, mStart);
+            svg.push(`<line x1="${pInner.x.toFixed(1)}" y1="${pInner.y.toFixed(1)}" x2="${pOuter.x.toFixed(1)}" y2="${pOuter.y.toFixed(1)}" stroke="${pal.strokeSoft}" stroke-width="${isAtiva ? "1.2" : "0.7"}" />`);
+
+            // Número da Mansão (1–28)
+            const mMidLon = mStart + spanM / 2;
+            const pNum = ptAt((rNumIn + rNumOut) / 2, mMidLon);
+            svg.push(`<text x="${pNum.x.toFixed(1)}" y="${pNum.y.toFixed(1)}" fill="${isAtiva ? pal.accent : pal.text}" font-size="${isAtiva ? "11.5" : "10"}" font-weight="${isAtiva ? "800" : "600"}" text-anchor="middle" dominant-baseline="central">${num}</text>`);
+
+            // Nome árabe radial dentro do círculo central
+            const rad = lonToRad(mMidLon);
+            let degRot = (rad * 180) / Math.PI;
+            let anchor = "end";
+            let rLabel = rNumIn - 7;
+            if (degRot > 90 || degRot < -90) {
+                degRot += 180;
+                anchor = "start";
+            }
+            const pLbl = ptAt(rLabel, mMidLon);
+            svg.push(`<text x="${pLbl.x.toFixed(1)}" y="${pLbl.y.toFixed(1)}" transform="rotate(${degRot.toFixed(1)} ${pLbl.x.toFixed(1)} ${pLbl.y.toFixed(1)})" fill="${isAtiva ? pal.accent : pal.text}" font-size="${isAtiva ? "9.2" : "8.3"}" font-weight="${isAtiva ? "700" : "500"}" text-anchor="${anchor}" dominant-baseline="central">${escapeXml(MANSION_NAMES_WHEEL[i])}</text>`);
+        }
+
+        // Círculos estruturais limpos
+        svg.push(`<circle cx="${cx}" cy="${cy}" r="${rSignIn}" fill="none" stroke="${pal.stroke}" stroke-width="1.2" />`);
+        svg.push(`<circle cx="${cx}" cy="${cy}" r="${rNumOut}" fill="none" stroke="${pal.stroke}" stroke-width="1.0" />`);
+        svg.push(`<circle cx="${cx}" cy="${cy}" r="${rNumIn}" fill="none" stroke="${pal.stroke}" stroke-width="1.0" />`);
+
+        // 3. Eixos dos Ângulos (ASC, DSC, MC, IC) no anel externo
+        const angleDefs = [
+            { label: "ASC", lon: ascLon, color: "#c0392b" },
+            { label: "DSC", lon: dscLon, color: "#2980b9" },
+            { label: "MC", lon: mcLon, color: "#8e44ad" },
+            { label: "IC", lon: icLon, color: "#8e44ad" }
+        ];
+        for (const a of angleDefs) {
+            const pA = ptAt(rSignIn, a.lon);
+            const pB = ptAt(rOuter + 12, a.lon);
+            const pTxt = ptAt(rOuter + 21, a.lon);
+            svg.push(`<line x1="${pA.x.toFixed(1)}" y1="${pA.y.toFixed(1)}" x2="${pB.x.toFixed(1)}" y2="${pB.y.toFixed(1)}" stroke="${a.color}" stroke-width="1.8" />`);
+            svg.push(`<text x="${pTxt.x.toFixed(1)}" y="${pTxt.y.toFixed(1)}" fill="${a.color}" font-size="9.5" font-weight="800" text-anchor="middle" dominant-baseline="central">${a.label}</text>`);
+        }
+
+        // 4. Planetas clássicos, Nodos e Fortuna no anel intermediário
+        const bodies = [];
+        const planetas = data?.planetas || {};
+        for (const [nome, p] of Object.entries(planetas)) {
+            if (p && p.lon !== undefined) {
+                const meta = PLANET_META[nome] || { glyph: nome[0], dark: pal.text, light: pal.text };
+                bodies.push({
+                    nome,
+                    lon: norm360(p.lon),
+                    glyph: meta.glyph,
+                    color: nome === "Lua" ? pal.accent : (isDark ? (meta.dark || pal.text) : (meta.light || pal.text)),
+                    isMoon: nome === "Lua",
+                    label: `${nome}: ${p.formatado || fmtDM(p.lon)}${p.retrograde ? " ℞" : ""}`
+                });
+            }
+        }
+        if (data?.angulos?.nodoNorte?.lon !== undefined) {
+            bodies.push({ nome: "Nodo Norte", lon: norm360(data.angulos.nodoNorte.lon), glyph: "☊", color: pal.muted, label: `Nodo Norte: ${data.angulos.nodoNorte.formatado || ""}` });
+            bodies.push({ nome: "Nodo Sul", lon: norm360(data.angulos.nodoSul?.lon ?? (data.angulos.nodoNorte.lon + 180)), glyph: "☋", color: pal.muted, label: "Nodo Sul" });
+        }
+        if (data?.fortuna?.lon !== undefined) {
+            bodies.push({ nome: "Fortuna", lon: norm360(data.fortuna.lon), glyph: "⊗", color: pal.accent, label: `Fortuna: ${data.fortuna.formatado || ""}` });
+        }
+
+        const spread = spreadBodies(bodies, 9);
+        for (const b of spread) {
+            const pTick1 = ptAt(rSignIn, b.lon);
+            const pTick2 = ptAt(rSignIn - 6, b.lon);
+            svg.push(`<line x1="${pTick1.x.toFixed(1)}" y1="${pTick1.y.toFixed(1)}" x2="${pTick2.x.toFixed(1)}" y2="${pTick2.y.toFixed(1)}" stroke="${b.color}" stroke-width="${b.isMoon ? "2.0" : "1.1"}" />`);
+
+            const pPos = ptAt(rPlanet, b.displayLon);
+            if (b.isMoon) {
+                svg.push(`<circle cx="${pPos.x.toFixed(1)}" cy="${pPos.y.toFixed(1)}" r="11.5" fill="${pal.activeNumBg}" stroke="${pal.accent}" stroke-width="1.6" />`);
+            }
+            svg.push(`<text x="${pPos.x.toFixed(1)}" y="${pPos.y.toFixed(1)}" fill="${b.color}" font-size="${b.isMoon ? "15" : "13"}" font-weight="800" text-anchor="middle" dominant-baseline="central"><title>${escapeXml(b.label)}</title>${b.glyph}</text>`);
+        }
+
+        // Hub central
+        svg.push(`<circle cx="${cx}" cy="${cy}" r="${rHub}" fill="${pal.bg}" stroke="${pal.stroke}" stroke-width="1.2" />`);
+        svg.push(`<circle cx="${cx}" cy="${cy}" r="3" fill="${pal.accent}" />`);
+        svg.push("</svg>");
         return svg.join("");
     }
 
@@ -465,6 +672,7 @@
         buildWholeSignDiagramSVG,
         buildChartWheelSVG: buildWholeSignDiagramSVG,
         buildBiWheelSVG,
+        buildLunarMansionsWheelSVG,
         computeClassicalAspects
     };
 
