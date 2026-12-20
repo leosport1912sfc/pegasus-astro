@@ -14,7 +14,7 @@ window.ManualAjudaUI = (() => {
 
         <div class="guide-note module-intro-box" style="margin-top:12px;">
           <strong>Base Doutrinária Unificada:</strong>
-          Todo o motor do Pégasus cobre os <strong>4 pilares clássicos</strong> (Natal, Previsões, Eleições/Talismãs e Horária) sob parâmetros coerentes com <em>Al-Bīrūnī</em>, <em>Abū Maʿshar</em>, <em>Māshāʾallāh</em>, <em>Sahl ibn Bishr</em>, <em>Doroteu de Sídon</em>, <em>Vettius Valens</em>, <em>Ibn Ezra</em>, <em>Guido Bonatti</em> e <em>Ghāyat al-Ḥakīm (Picatrix)</em>.
+          Todo o motor do Pégasus cobre os <strong>4 pilares clássicos</strong> (Natal, Previsões, Eleições/Talismãs e Horária) sob parâmetros coerentes com <em>Al-Kindī (De Radiis)</em>, <em>Al-Bīrūnī</em>, <em>Abū Maʿshar</em>, <em>Māshāʾallāh</em>, <em>Al-Khayyāṭ</em>, <em>Sahl ibn Bishr</em>, <em>Doroteu de Sídon</em>, <em>Vettius Valens</em>, <em>Ibn Ezra</em>, <em>Guido Bonatti</em> e <em>Ghāyat al-Ḥakīm (Picatrix)</em>.
         </div>
 
         <!-- 1. PARÂMETROS BASE -->
@@ -29,7 +29,7 @@ window.ManualAjudaUI = (() => {
               <p style="font-size:0.81rem; margin-top:4px; color:var(--text-primary);">• <strong>Zodíaco:</strong> Tropical (0° Áries no equinócio) · Coordenadas geocêntricas.</p>
               <p style="font-size:0.81rem; margin-top:4px; color:var(--text-primary);">• <strong>Planetas &amp; Nodos:</strong> 7 planetas clássicos + Nodos Lunares Médios (<em>Mean Nodes</em>).</p>
               <p style="font-size:0.81rem; margin-top:4px; color:var(--text-primary);">• <strong>Signos Inteiros + Alcabitius Semi-Arco (Regra dos 5°):</strong> Signos Inteiros para regências, assuntos das casas e profecções; <strong>Alcabitius Semi-Arco</strong> (cúspides reais de quadrante com <em>regra dos 5°</em> antes da cúspide) para força acidental e angularidade no Mapa Natal (<code>Casa SI / Alc.</code>), casas hilegíacas e Alcocoden em Vitalidade, além de Eleições e Talismãs (Casas 6, 8 e 12 proibidas para talismãs).</p>
-              <p style="font-size:0.81rem; margin-top:4px; color:var(--text-primary);">• <strong>28 Mansões Lunares:</strong> Divisão tropical de 12°51'26" a partir de 0°00' Áries (<em>Picatrix</em>).</p>
+              <p style="font-size:0.81rem; margin-top:4px; color:var(--text-primary);">• <strong>28 Mansões Lunares (Manāzil al-Qamar):</strong> Divisão tropical de 12°51'26" a partir de 0°00' Áries (<em>Picatrix</em> · <em>Al-Kindī</em>), com avaliação natal estrita pelos <strong>5 Emissores Físicos</strong> (Lua, Regente do ASC, Planetas Angulares, Sol se Hyleg e Almuten se angular) e detecção de transição de cúspide (≤ 30').</p>
             </div>
             <div class="qe-card" style="background:var(--bg-elevated);">
               <h4>Dignidades, Orbes &amp; Condições Solares</h4>
@@ -81,7 +81,7 @@ window.ManualAjudaUI = (() => {
           <div class="qe-grid-3" style="margin-top:10px;">
             <div class="qe-card" style="background:var(--bg-elevated);">
               <h4>Mapa Natal &amp; PDF Modular</h4>
-              <p style="font-size:0.8rem; margin-top:4px;">Leia na ordem: <strong>Seita → Temperamento → Almuten, Cadeia de Dispositores &amp; Doriforia → Tríade → Dignidades (SI / Alc., Estações &amp; Bonificação/Maltrato) → 12 Casas (com síntese de múltiplos ocupantes) → Aspectos &amp; Recepção → Relacionamentos, Carreira e Raízes (Triplicidades C.4/C.9)</strong>. Use <em>Filtros</em>, <em>Modo Editor</em> e o <strong>PDF Modular</strong> em <em>💾 Backup</em>.</p>
+              <p style="font-size:0.8rem; margin-top:4px;">Leia na ordem: <strong>Seita → Temperamento → Almuten, Cadeia de Dispositores &amp; Doriforia → Tríade → Dignidades (SI / Alc.) → 12 Casas → Aspectos &amp; Recepção → Relacionamentos, Carreira e Raízes → Cap. 9 (Mansões Lunares, Emissores Físicos, Talismãs de Ressonância, Ṣāḥib al-Sahm, 5 Vetos, Daemon e Duodécimas)</strong>. Use <em>Filtros</em>, <em>Modo Editor</em> e o <strong>PDF Modular</strong> em <em>💾 Backup</em>.</p>
             </div>
             <div class="qe-card" style="background:var(--bg-elevated);">
               <h4>Previsões &amp; Revolução Lunar</h4>
@@ -89,7 +89,7 @@ window.ManualAjudaUI = (() => {
             </div>
             <div class="qe-card" style="background:var(--bg-elevated);">
               <h4>Eleições, Talismãs &amp; Mansões</h4>
-              <p style="font-size:0.8rem; margin-top:4px;">Valida casas em <strong>Alcabitius + regra dos 5°</strong> (proibindo Casas 6, 8 e 12 para talismãs). Em <strong>28 Mansões</strong>, varre de 20 em 20 min com 6 critérios clássicos, <em>Prece Dinâmica</em> e exportação <code>.ics</code>.</p>
+              <p style="font-size:0.8rem; margin-top:4px;">Valida casas em <strong>Alcabitius + regra dos 5°</strong> (proibindo Casas 6, 8 e 12 para talismãs) e aplica os <strong>5 Vetos Clássicos</strong> (sem Grau de Poço, sem Via Combusta, sem Lua Fora de Curso, separar maléficos e Dia/Hora Planetária). Em <strong>28 Mansões</strong>, varre de 20 em 20 min com <em>Prece Dinâmica</em> e <code>.ics</code>.</p>
             </div>
             <div class="qe-card" style="background:var(--bg-elevated);">
               <h4>Céu de Hoje &amp; Astrologia Horária</h4>
@@ -97,7 +97,7 @@ window.ManualAjudaUI = (() => {
             </div>
             <div class="qe-card" style="background:var(--bg-elevated);">
               <h4>Relacionamentos &amp; Carreira</h4>
-              <p style="font-size:0.8rem; margin-top:4px;">Em <strong>Relacionamentos</strong>, use as 5 Direções Romance e o <strong>Teste de Vínculo (al-Muwāfaqa)</strong> com barra empilhada dos 5 pilares. Em <strong>Carreira (al-ʿAmal wa-l-Māl)</strong>, veja Senhor da Ação (com critério de vitória), <strong>Doriforia</strong>, Triplicidades C.2/C.10, Lotes, Liberação do Espírito e Radar 12 Meses.</p>
+              <p style="font-size:0.8rem; margin-top:4px;">Em <strong>Relacionamentos</strong>, use as 5 Direções Romance, o <strong>Teste de Vínculo (al-Muwāfaqa)</strong> com barra empilhada dos 5 pilares e o <strong>Dossiê em PDF</strong> (incluindo o <em>Calendário de Convergência — 12 Meses</em> completo, Ingresso de Áries, Datas Exatas e Profecções de 60h). Em <strong>Carreira (al-ʿAmal wa-l-Māl)</strong>, veja Senhor da Ação (com critério de vitória), <strong>Doriforia</strong>, Triplicidades C.2/C.10, Lotes, Liberação do Espírito e Radar 12 Meses.</p>
             </div>
             <div class="qe-card" style="background:var(--bg-elevated);">
               <h4>Retificação, Diário &amp; Vitalidade</h4>
@@ -181,7 +181,11 @@ window.ManualAjudaUI = (() => {
     "al-Suʿūd wa-l-Nuḥūs": "Bonificação e Maltrato: condições de cerco (entre benéficos ou maléficos) e superação por quadratura destra dominante.",
     "al-Manʿ": "Proibição na Horária: quando um terceiro planeta intercepta um dos significadores antes da perfeição do aspecto.",
     "Naql al-Nūr": "Translação de Luz: planeta mais rápido que separa de um significador e aplica ao outro, trazendo desfecho por mediação.",
-    "Jamʿ al-Nūr": "Coleção de Luz: planeta mais lento que recebe aspectos aplicativos de ambos os significadores, reunindo interesses por meio de terceiros."
+    "Jamʿ al-Nūr": "Coleção de Luz: planeta mais lento que recebe aspectos aplicativos de ambos os significadores, reunindo interesses por meio de terceiros.",
+    "Manāzil al-Qamar": "As 28 Mansões Lunares Tropicais (12°51'26\" cada), usadas na tradição árabe para leitura lunar, eleições periódicas e talismãs do Picatrix.",
+    "Ṣāḥib al-Sahm": "Senhor da Parte: planeta corporal que rege o signo de um Lote Árabe (como a Parte da Fortuna), atuando como agente físico que entrega seus resultados.",
+    "anwāʾ": "Estrelas determinantes de cada Mansão Lunar na astronomia árabe tradicional, cujo contato direto intensifica os efeitos da mansão.",
+    "al-Wafq": "Quadrado Mágico planetário (Kamea) traçado e consagrado na hora planetária correspondente para operações talismânicas."
   };
 
   function applyGlossaryTooltips(rootEl = document.getElementById("main-content")) {
