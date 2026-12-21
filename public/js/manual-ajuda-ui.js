@@ -32,12 +32,12 @@ window.ManualAjudaUI = (() => {
               <p style="font-size:0.81rem; margin-top:4px; color:var(--text-primary);">• <strong>28 Mansões Lunares (Manāzil al-Qamar):</strong> Divisão tropical de 12°51'26" a partir de 0°00' Áries (<em>Picatrix</em> · <em>Al-Kindī</em>), com avaliação natal estrita pelos <strong>5 Emissores Físicos</strong> (Lua, Regente do ASC, Planetas Angulares, Sol se Hyleg e Almuten se angular) e detecção de transição de cúspide (≤ 30').</p>
             </div>
             <div class="qe-card" style="background:var(--bg-elevated);">
-              <h4>Dignidades, Orbes &amp; Condições Solares</h4>
+              <h4>Dignidades, Orbes (Jirm) &amp; Condições Solares</h4>
               <p style="font-size:0.81rem; margin-top:4px; color:var(--text-primary);">• <strong>Dignidades:</strong> Domicílio (+5), Exaltação (+4), Triplicidade de Doroteu (+3/+2), Termos Egípcios (+2), Faces Caldeias (+1), Exílio (−5), Queda (−4).</p>
-              <p style="font-size:0.81rem; margin-top:4px; color:var(--text-primary);">• <strong>Mediedades (Moiety):</strong> Sol 7,5° · Lua 6,0° · Sat/Júp 4,5° · Mar 4,0° · Vên/Mer 3,5° (orbe = Moiety A + Moiety B; aplicação pela velocidade real).</p>
-              <p style="font-size:0.81rem; margin-top:4px; color:var(--text-primary);">• <strong>Condições Solares:</strong> Cazimi ≤ 17' · Combusto ≤ 8°30' (Lua ≤ 12°) · Sob os Raios ≤ 15° (Lua ≤ 17°).</p>
-              <p style="font-size:0.81rem; margin-top:4px; color:var(--text-primary);">• <strong>Direções Primárias:</strong> Ascensão Oblíqua (ASC/Lotes), Descensão Oblíqua (DSC), Ascensão Reta (MC/IC) e Semi-Arco Placidus/Alcabitius (Chave de Naibod).</p>
-              <p style="font-size:0.81rem; margin-top:4px; color:var(--text-primary);">• <strong>Camada Clássica Avançada:</strong> Matriz Essencial × Acidental (Alcabitius), Cadeia de Dispositores, Bonificação e Maltrato (<em>al-Suʿūd wa-l-Nuḥūs</em>: cerco e superação destra), Estações/Velocidades natais e Doriforia (Escolta Solar e Lunar).</p>
+              <p style="font-size:0.81rem; margin-top:4px; color:var(--text-primary);">• <strong>Mediedades (Jirm · Al-Bīrūnī §492):</strong> Sol 7,5° · Lua 6,0° · Sat/Júp 4,5° · Mar 4,0° · Vên/Mer 3,5° (orbe = soma das metades para planetas; metade do planeta físico para Ângulos/Partes; 2°–3° em trânsitos).</p>
+              <p style="font-size:0.81rem; margin-top:4px; color:var(--text-primary);">• <strong>Condições Solares:</strong> <strong>Cazimi</strong> (≤ 17') e <strong>Em Sua Carruagem (In Curru Suo)</strong> (em domicílio/exaltação) são tratados como testemunhos positivos (<code>✓</code>), separados de <strong>Combusto</strong> (≤ 8°30'; Lua ≤ 12°), <strong>Sob os Raios</strong> (≤ 15°; Lua ≤ 17°) e <strong>Retrógrado</strong>.</p>
+              <p style="font-size:0.81rem; margin-top:4px; color:var(--text-primary);">• <strong>Direções Primárias:</strong> Ascensão Oblíqua (ASC/Lotes), Descensão Oblíqua (DSC), Ascensão Reta (MC/IC) e Semi-Arco Placidus/Alcabitius (Chave de Naibod <code>0,985647°/ano</code>).</p>
+              <p style="font-size:0.81rem; margin-top:4px; color:var(--text-primary);">• <strong>Camada Clássica Avançada:</strong> Matriz Essencial × Acidental (Alcabitius), Partes Árabes pela regra de dois eixos (<em>Regente → Parte → Ascendente</em>), Cadeia de Dispositores, Bonificação e Maltrato (<em>al-Suʿūd wa-l-Nuḥūs</em>) e Doriforia (Escolta Solar e Lunar).</p>
             </div>
           </div>
         </details>
@@ -81,27 +81,27 @@ window.ManualAjudaUI = (() => {
           <div class="qe-grid-3" style="margin-top:10px;">
             <div class="qe-card" style="background:var(--bg-elevated);">
               <h4>Mapa Natal &amp; PDF Modular</h4>
-              <p style="font-size:0.8rem; margin-top:4px;">Leia na ordem: <strong>Seita → Temperamento → Almuten, Cadeia de Dispositores &amp; Doriforia → Tríade → Dignidades (SI / Alc.) → 12 Casas → Aspectos &amp; Recepção → Relacionamentos, Carreira e Raízes → Cap. 9 (Mansões Lunares, Emissores Físicos, Talismãs de Ressonância, Ṣāḥib al-Sahm, 5 Vetos, Daemon e Duodécimas)</strong>. Use <em>Filtros</em>, <em>Modo Editor</em> e o <strong>PDF Modular</strong> em <em>💾 Backup</em>.</p>
+              <p style="font-size:0.8rem; margin-top:4px;">Leia na ordem: <strong>Seita → Temperamento → Almuten, Cadeia de Dispositores &amp; Doriforia → Tríade → Dignidades (SI / Alc., Cazimi &amp; In Curru Suo) → 12 Casas &amp; Partes Árabes (2 eixos) → Aspectos (Jirm) &amp; Recepção → Relacionamentos, Carreira e Raízes → Cap. 9 (Emissores Físicos, Talismãs de Ressonância, Ṣāḥib al-Sahm, 5 Vetos, Daemon e Duodécimas)</strong>. No celular, use o botão <em>⊞ Cartões</em> para saltar entre capítulos.</p>
             </div>
             <div class="qe-card" style="background:var(--bg-elevated);">
               <h4>Previsões &amp; Revolução Lunar</h4>
-              <p style="font-size:0.8rem; margin-top:4px;">Organizada em <strong>4 sub-abas</strong> sob a hierarquia <strong>Macro → Meso → Micro</strong>: <em>Visão Geral &amp; Síntese</em>, <em>Anual &amp; Mensal</em> (RS, Revolução Lunar e 12 Meses), <em>Grandes Ciclos</em> (Firdaria <em>Abū Maʿshar × Bonatti</em>, Liberação Zodiacal e Retornos) e <em>Direções &amp; Lotes</em>.</p>
+              <p style="font-size:0.8rem; margin-top:4px;">Organizada em <strong>4 sub-abas</strong> sob a hierarquia <strong>Macro → Meso → Micro</strong> e a <strong>Síntese dos 4 Relógios</strong> (Firdaria + Direções/Divisor + Profecção Anual + Revolução Solar): <em>Visão Geral &amp; Síntese</em>, <em>Anual &amp; Mensal</em> (RS, Revolução Lunar e 12 Meses), <em>Grandes Ciclos</em> e <em>Direções &amp; Lotes</em>.</p>
             </div>
             <div class="qe-card" style="background:var(--bg-elevated);">
               <h4>Eleições, Talismãs &amp; Mansões</h4>
-              <p style="font-size:0.8rem; margin-top:4px;">Valida casas em <strong>Alcabitius + regra dos 5°</strong> (proibindo Casas 6, 8 e 12 para talismãs) e aplica os <strong>5 Vetos Clássicos</strong> (sem Grau de Poço, sem Via Combusta, sem Lua Fora de Curso, separar maléficos e Dia/Hora Planetária). Em <strong>28 Mansões</strong>, varre de 20 em 20 min com <em>Prece Dinâmica</em> e <code>.ics</code>.</p>
+              <p style="font-size:0.8rem; margin-top:4px;">Valida casas em <strong>Alcabitius + regra dos 5°</strong> (proibindo Casas 6, 8 e 12 para talismãs) e aplica os <strong>5 Vetos Clássicos</strong> (sem Grau de Poço <em>al-Ḥufar</em>, sem Via Combusta, sem Lua Fora de Curso, separar maléficos e Dia/Hora Planetária), bloqueando talismãs permanentes sob maléficos ou retrógrados.</p>
             </div>
             <div class="qe-card" style="background:var(--bg-elevated);">
               <h4>Céu de Hoje &amp; Astrologia Horária</h4>
-              <p style="font-size:0.8rem; margin-top:4px;">No <strong>Céu de Hoje</strong> acompanhe Hora Planetária, Lua, 6 Áreas e o <strong>Calendário Anual Mundano</strong> (4 Ingressos, retrogradações e Grande Conjunção). Em <strong>⏳ Horária (al-Masāʾil)</strong> julgue perguntas com radicalidade e impedimentos clássicos avançados (<em>Māshāʾallāh, Sahl ibn Bishr, Bonatti</em>: Proibição, Frustração, Refranação, Corte/Retorno, Translação e Coleção de Luz), Roda SVG e PDF/JSON.</p>
+              <p style="font-size:0.8rem; margin-top:4px;">No <strong>Céu de Hoje</strong> acompanhe Hora Planetária, Lua, 6 Áreas, trânsitos filtrados por <strong>Cronocratores</strong> (≤ 2°) e o <strong>Calendário Anual Mundano</strong>. Em <strong>⏳ Horária (al-Masāʾil)</strong> julgue perguntas com radicalidade (incluindo <em>Khāliya al-Sayr</em> com exceção dos signos de força) e impedimentos clássicos (Proibição, Frustração, Refranação, Corte/Retorno, Translação e Coleção de Luz).</p>
             </div>
             <div class="qe-card" style="background:var(--bg-elevated);">
               <h4>Relacionamentos &amp; Carreira</h4>
-              <p style="font-size:0.8rem; margin-top:4px;">Em <strong>Relacionamentos</strong>, use as 5 Direções Romance, o <strong>Teste de Vínculo (al-Muwāfaqa)</strong> com barra empilhada dos 5 pilares e o <strong>Dossiê em PDF</strong> (incluindo o <em>Calendário de Convergência — 12 Meses</em> completo, Ingresso de Áries, Datas Exatas e Profecções de 60h). Em <strong>Carreira (al-ʿAmal wa-l-Māl)</strong>, veja Senhor da Ação (com critério de vitória), <strong>Doriforia</strong>, Triplicidades C.2/C.10, Lotes, Liberação do Espírito e Radar 12 Meses.</p>
+              <p style="font-size:0.8rem; margin-top:4px;">Em <strong>Relacionamentos</strong>, use as 5 Direções Romance, o <strong>Teste de Vínculo (al-Muwāfaqa)</strong> com os <strong>4 Pilares Clássicos</strong> e o <strong>Dossiê em PDF</strong> (com o <em>Calendário de Convergência — 12 Meses</em>). Em <strong>Carreira (al-ʿAmal wa-l-Māl)</strong>, veja o <strong>Senhor da Ação</strong> (integrado a Alcabitius e ao Lote do Espírito), <strong>Doriforia</strong>, Triplicidades C.2/C.10, Lotes e Radar 12 Meses.</p>
             </div>
             <div class="qe-card" style="background:var(--bg-elevated);">
               <h4>Retificação, Diário &amp; Vitalidade</h4>
-              <p style="font-size:0.8rem; margin-top:4px;">Salve datas marcantes no <strong>📅 Diário Biográfico</strong> e clique em <em>📥 Puxar do Diário</em> na <strong>Retificação</strong> (Animodar + Engenharia Reversa + Zoom 5s). Em <strong>Vitalidade</strong>, acompanhe Hyleg e Alcocoden em Alcabitius (com trava de Lua combusta), Anos Climatéricos e Radar Preventivo.</p>
+              <p style="font-size:0.8rem; margin-top:4px;">Salve datas marcantes no <strong>📅 Diário Biográfico</strong> e use a <strong>Retificação</strong> (Animodar da Sizígia + Engenharia Reversa + Calibração Naibod + Zoom 5s). Em <strong>Vitalidade</strong>, acompanhe Hyleg e Alcocoden em Alcabitius (com trava de Lua combusta), Anos Climatéricos e Radar Preventivo.</p>
             </div>
           </div>
         </details>
@@ -160,19 +160,18 @@ window.ManualAjudaUI = (() => {
     else targetParent.appendChild(btn);
   }
 
-
-  /* Tooltips curtos de glossário aplicados automaticamente a termos clássicos visíveis */
+  /* Tooltips curtos de glossário aplicados automaticamente a termos clássicos visíveis (26 termos) */
   const GLOSSARIO_TOOLTIPS = {
     "al-Qabūl": "Recepção clássica: quando um planeta está hospedado no signo de dignidade do outro, gerando apoio e boa vontade mútua.",
     "al-Waḥsha": "Rejeição Mútua: quando dois planetas ocupam mutuamente o signo de exílio ou queda um do outro.",
     "Hayz": "Domínio próprio: harmonia simultânea de seita, hemisfério e gênero do signo, fortalecendo o planeta.",
-    "al-Ḥufar": "Graus Poços: graus clássicos que pedem apoio externo ou paciência antes de fluir plenamente.",
+    "al-Ḥufar": "Graus Poços: graus clássicos (Al-Bīrūnī §454) que pedem apoio externo ou paciência antes de fluir plenamente.",
     "al-Qāsim": "Divisor: regente do Termo Egípcio atingido pelo Ascendente dirigido nas Direções Primárias.",
     "Tasyīr": "Direção Primária esférica no equador celeste (~1° = 1 ano pela Chave de Naibod).",
     "Hyleg": "Doador da Vida: ponto vital principal da natividade avaliado em Alcabitius.",
     "Alcocoden": "Doador dos Anos: planeta com maior dignidade no grau do Hyleg que o enxerga por aspecto.",
     "Animodar": "Método clássico de retificação baseado na Sizígia Pré-Natal (Ptolomeu, Al-Bīrūnī e Bonatti).",
-    "Via Combusta": "Faixa de 15° de Libra a 15° de Escorpião associada a instabilidade lunar em eleições e horária.",
+    "Via Combusta": "Faixa de 15° de Libra a 15° de Escorpião associada a instabilidade lunar em eleições e horária (salvo conjunção a Spica).",
     "Almuten": "Planeta vencedor em pontuação de dignidades essenciais sobre os 5 lugares hilegíacos.",
     "al-Muwāfaqa": "Compatibilidade de naturezas e sincronia temporal no Teste de Vínculo entre dois mapas.",
     "al-Taḥwīl al-Shahrī": "Revolução Lunar Mensal: retorno exato da Lua à longitude natal (~27,3 dias).",
@@ -185,7 +184,10 @@ window.ManualAjudaUI = (() => {
     "Manāzil al-Qamar": "As 28 Mansões Lunares Tropicais (12°51'26\" cada), usadas na tradição árabe para leitura lunar, eleições periódicas e talismãs do Picatrix.",
     "Ṣāḥib al-Sahm": "Senhor da Parte: planeta corporal que rege o signo de um Lote Árabe (como a Parte da Fortuna), atuando como agente físico que entrega seus resultados.",
     "anwāʾ": "Estrelas determinantes de cada Mansão Lunar na astronomia árabe tradicional, cujo contato direto intensifica os efeitos da mansão.",
-    "al-Wafq": "Quadrado Mágico planetário (Kamea) traçado e consagrado na hora planetária correspondente para operações talismânicas."
+    "al-Wafq": "Quadrado Mágico planetário (Kamea) traçado e consagrado na hora planetária correspondente para operações talismânicas.",
+    "In Curru Suo": "Em Sua Carruagem: planeta sob os raios ou combusto dentro do próprio domicílio ou exaltação, protegido contra o dano solar e atuando com autonomia nos bastidores.",
+    "jirm": "Raio de luz próprio de cada planeta (Al-Bīrūnī §492); a soma das metades (moiety) define o orbe clássico de um aspecto.",
+    "Khāliya al-Sayr": "Lua Fora de Curso: quando a Lua não aperfeiçoa nenhum aspecto ptolomaico maior antes de deixar o signo atual."
   };
 
   function applyGlossaryTooltips(rootEl = document.getElementById("main-content")) {

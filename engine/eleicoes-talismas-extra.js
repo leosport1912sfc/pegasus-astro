@@ -3,6 +3,7 @@ const { calculateChartPositions, norm360, getPlanetLon } = require("./ephemeris"
 const { SIGNS, decomposeLon, getDignityRulersAt } = require("./traditional");
 const { angularDiff, calcPlanetaryHours } = require("./today");
 const { KAMEAS, BEHENIAN_STARS } = require("./elections");
+const { isPitDegree, isViaCombusta } = require("./lunar-mansions");
 
 const OBJECTIVES_CONFIG = {
     comunicacao: { label: "Comunicação, Mensagem & Escritos", casa: 3, significador: "Mercúrio", faseIdeal: "crescente" },
@@ -1021,6 +1022,18 @@ function evaluateMansionWindow(dateUtc, mapa, calculoNatal, mansaoObj) {
         }
     }
 
+    // 10b. Graus de Poço (al-Ḥufar — Al-Bīrūnī §454) na Lua ou no Ascendente eletivo
+    const luaEmPoco = isPitDegree(luaLon);
+    const ascEmPoco = isPitDegree(ascLon);
+    if (luaEmPoco) {
+        score -= 12;
+        alertas.push("Lua em Grau de Poço (al-Ḥufar) — trava clássica que reduz a eficácia do talismã");
+    }
+    if (ascEmPoco) {
+        score -= 8;
+        alertas.push("Ascendente eletivo em Grau de Poço (al-Ḥufar)");
+    }
+
     // 11. [CRITÉRIO CLÁSSICO 6] Margem Segura de Borda da Mansão + Nodo Sul conjunto à Lua
     const degRemaining = Math.max(0, mansaoObj.endLon - luaLon);
     const horasRestantes = Number(((degRemaining / (velLua || 13.176)) * 24).toFixed(1));
@@ -1292,9 +1305,41 @@ function getTalismanRitualSheet(planeta = "Vênus") {
     };
 }
 
+/* Regra de Al-Kindī & Picatrix: Elegibilidade do Emissor Natal para Talismã Permanente */
+function evaluateNatalTalismanEligibility(emitter) {
+    const planet = emitter?.planet || emitter?.nomePlaneta || emitter?.nome || "";
+    const isMalefic = ["Marte", "Saturno"].includes(planet);
+    const isDebilitated = Number(emitter?.dignityScore ?? emitter?.essentialScore ?? 0) < 0;
+    const isRetro = Boolean(emitter?.isRetrograde ?? emitter?.retrograde);
+    const isCombust = Boolean(emitter?.isCombust) || (String(emitter?.solarCondition || "") === "Combusto");
+    const inChariot = Boolean(emitter?.inChariot) || String(emitter?.solarCondition || "").includes("em sua carruagem");
+
+    if (isMalefic || isDebilitated || isRetro || (isCombust && !inChariot)) {
+        const motivos = [];
+        if (isMalefic) motivos.push("ser um maléfico natural");
+        if (isRetro) motivos.push("estar retrógrado");
+        if (isCombust && !inChariot) motivos.push("estar combusto fora de sua carruagem");
+        if (isDebilitated) motivos.push("estar em debilidade essencial (exílio/queda)");
+        const mNum = emitter?.mansionNumber || emitter?.mansaoNum || "correspondente";
+        return {
+            allowPermanentTalisman: false,
+            mode: "Eleição Periódica Lunar (Sem Talismã Permanente)",
+            warning: `Por ${motivos.join(", ")} no mapa natal, a tradição (Picatrix / Al-Kindī) desaconselha gravar talismãs permanentes sob ${planet}. Utilize apenas eleições periódicas quando a Lua Crescente bem aspectada transitar pela ${mNum}ª Mansão.`
+        };
+    }
+    return {
+        allowPermanentTalisman: true,
+        mode: "Talismã de Ressonância Natal & Eleição Periódica",
+        warning: null
+    };
+}
+
 module.exports = {
     OBJECTIVES_CONFIG,
     LUNAR_MANSIONS_FULL,
+    isPitDegree,
+    isViaCombusta,
+    evaluateNatalTalismanEligibility,
     auditElectionMoment,
     searchTopElectionsExtra,
     validatePlanetaryTalismanMoment,

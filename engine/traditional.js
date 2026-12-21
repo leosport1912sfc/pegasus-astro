@@ -836,15 +836,41 @@ function calcChartConditions(raw, evaluatedPlanets, partes, ascPos, isDiurnal) {
         });
     }
 
-    const combustosOuRx = list.filter((p) => p.retrograde || (p.solarCondition && p.solarCondition !== "Livre" && p.solarCondition !== "Cazimi"));
-    for (const p of combustosOuRx) {
-        const flags = [];
-        if (p.retrograde) flags.push("Retrógrado (Rājiʿ)");
-        if (p.solarCondition !== "Livre" && p.solarCondition !== "Cazimi") flags.push(p.solarCondition);
-        cautelas.push({
-            titulo: `${p.nome}: ${flags.join(" · ")}`,
-            texto: `${p.nome} requer revisão, tempo extra de amadurecimento ou atuação mais reservada nos temas da Casa ${p.house}.`
+    const emCazimi = list.filter((p) => p.solarCondition === "Cazimi");
+    for (const p of emCazimi) {
+        fortunas.push({
+            titulo: `✓ ${p.nome}: Cazimi (No Coração do Sol)`,
+            texto: `${p.nome} encontra-se no coração do Sol (≤ 0°17'), condição rara de exaltação acidental em que a luz solar fortalece e distingue a atuação do astro na Casa ${p.house}.`
         });
+    }
+
+    const emCarruagem = list.filter((p) => String(p.solarCondition || "").includes("em sua carruagem"));
+    for (const p of emCarruagem) {
+        fortunas.push({
+            titulo: `✓ ${p.nome}: ${p.solarCondition}`,
+            texto: `Por habitar sua própria dignidade maior (domicílio ou exaltação), ${p.nome} está "em sua carruagem" (in curru suo): o calor solar não destrói seus significados, convertendo a visibilidade reduzida em proteção, autonomia e atuação estratégica na Casa ${p.house}.`
+        });
+    }
+
+    const combustosOuRx = list.filter((p) =>
+        p.retrograde || (p.solarCondition && !["Livre", "Cazimi"].includes(p.solarCondition) && !p.solarCondition.includes("em sua carruagem"))
+    );
+    for (const p of combustosOuRx) {
+        if (p.retrograde) {
+            cautelas.push({
+                titulo: `${p.nome}: Retrógrado (Rājiʿ)`,
+                texto: `${p.nome} caminha em movimento retrógrado, pedindo revisão cuidadosa, paciência e tempo extra de amadurecimento antes de concluir assuntos da Casa ${p.house}.`
+            });
+        }
+        if (p.solarCondition && !["Livre", "Cazimi"].includes(p.solarCondition) && !p.solarCondition.includes("em sua carruagem")) {
+            const isComb = p.solarCondition === "Combusto";
+            cautelas.push({
+                titulo: `${p.nome}: ${p.solarCondition}`,
+                texto: isComb
+                    ? `${p.nome} atua sob forte ofuscamento solar (≤ 8°30'), exigindo discrição, prudência diante de autoridades e atuação nos bastidores nos temas da Casa ${p.house}.`
+                    : `${p.nome} encontra-se sob os raios solares (entre 8°30' e 15°), o que reduz sua visibilidade imediata e favorece o amadurecimento gradual nos bastidores da Casa ${p.house}.`
+            });
+        }
     }
 
     // Bonificação & Maltrato (al-Suʿūd wa-l-Nuḥūs): Cerco (Besieging) e Superação (Overcoming)
@@ -1047,8 +1073,33 @@ function analyzeTraditionalChart(raw, options = {}) {
     };
 }
 
+/* Mediedades clássicas (Metade do Jirm — Al-Bīrūnī, Kitāb al-Tafhīm §492) */
+const PLANETARY_MOIETIES = {
+    Sol: 7.5,
+    Lua: 6.0,
+    Saturno: 4.5,
+    Júpiter: 4.5,
+    Marte: 4.0,
+    Vênus: 3.5,
+    Mercúrio: 3.5
+};
+
+function validatePlanetToPointOrb(planetName, actualOrb, isTransit = false) {
+    const maxAllowedOrb = isTransit
+        ? (["Saturno", "Júpiter", "Marte"].includes(planetName) ? 3.0 : 2.0)
+        : (PLANETARY_MOIETIES[planetName] || 3.0);
+    return {
+        isValid: actualOrb <= maxAllowedOrb,
+        actualOrb: Number(actualOrb.toFixed(2)),
+        maxAllowedOrb,
+        isPartile: actualOrb <= 1.0
+    };
+}
+
 module.exports = {
     analyzeTraditionalChart,
+    PLANETARY_MOIETIES,
+    validatePlanetToPointOrb,
     calcArabicParts,
     calcTwelfthPart,
     SIGNS,

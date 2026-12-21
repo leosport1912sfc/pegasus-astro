@@ -2985,6 +2985,7 @@ function calculateSynastryAndSynchrony(calcA, mapaA, calcB, mapaB, refDate = new
         sincroniaRevolucaoSolar: rsSyncNotas,
         notaGatilhoDiario: REL_DICT.sinastria_temporal_sincronia.gatilho_diario_transito,
         calendarioConvergencia,
+        pilaresClassicos4: generateTraditionalSynastryReport(calcA, mapaA, calcB, mapaB, lotsA, lotsB),
         introducaoSinastria: {
             metodo: REL_DICT.introducao_sinastria.metodo,
             criterioRessonancia: REL_DICT.introducao_sinastria.criterio_ressonancia,
@@ -2993,7 +2994,117 @@ function calculateSynastryAndSynchrony(calcA, mapaA, calcB, mapaB, refDate = new
     };
 }
 
+/* ==========================================================================
+   SINASTRIA TRADICIONAL PELOS 4 PILARES CLÁSSICOS (AL-BĪRŪNĪ §492 / ABŪ MAʿSHAR)
+   ========================================================================== */
+const SYNASTRY_MOIETIES = {
+    Sol: 7.5, Lua: 6.0, Saturno: 4.5, Júpiter: 4.5, Marte: 4.0, Vênus: 3.5, Mercúrio: 3.5
+};
+
+const SYNASTRY_ASPECT_ANGLES = [
+    { name: "Conjunção", angle: 0, symbol: "☌", harmony: "forte" },
+    { name: "Sextil", angle: 60, symbol: "⚹", harmony: "harmônico" },
+    { name: "Quadratura", angle: 90, symbol: "□", harmony: "tenso" },
+    { name: "Trígono", angle: 120, symbol: "△", harmony: "harmônico" },
+    { name: "Oposição", angle: 180, symbol: "☍", harmony: "polarizado" }
+];
+
+function checkClassicalSynastryAspect(planetA, lonA, planetB, lonB, isPointB = false) {
+    const signA = Math.floor(norm360(lonA) / 30);
+    const signB = Math.floor(norm360(lonB) / 30);
+    const signDiff = Math.abs(signA - signB);
+    const wholeSignDist = signDiff > 6 ? 12 - signDiff : signDiff;
+    const expectedSignDist = { 0: 0, 60: 2, 90: 3, 120: 4, 180: 6 };
+
+    const diff = angularDiff(lonA, lonB);
+    const maxOrb = isPointB
+        ? (SYNASTRY_MOIETIES[planetA] || 3.5)
+        : ((SYNASTRY_MOIETIES[planetA] || 3.5) + (SYNASTRY_MOIETIES[planetB] || 3.5));
+
+    for (const asp of SYNASTRY_ASPECT_ANGLES) {
+        const orb = Math.abs(diff - asp.angle);
+        if (wholeSignDist === expectedSignDist[asp.angle] && orb <= maxOrb) {
+            return {
+                hasAspect: true,
+                aspectName: asp.name,
+                symbol: asp.symbol,
+                harmony: asp.harmony,
+                orb: Number(orb.toFixed(2)),
+                isPartile: orb <= 1.0
+            };
+        }
+    }
+    return { hasAspect: false };
+}
+
+function generateTraditionalSynastryReport(calcA, mapaA, calcB, mapaB, lotsA = [], lotsB = []) {
+    const nameA = mapaA?.nome || "Mapa A";
+    const nameB = mapaB?.nome || "Mapa B";
+    const tempA = calcA.temperamento?.principal || "Equilibrado";
+    const tempB = calcB.temperamento?.principal || "Equilibrado";
+    const rulerA = SIGNS[Math.floor(norm360(calcA.angulos.asc.lon) / 30)].regente;
+    const rulerB = SIGNS[Math.floor(norm360(calcB.angulos.asc.lon) / 30)].regente;
+
+    // Pilar 1: Temperamento & Regentes dos Ascendentes
+    const tempText = tempA === tempB
+        ? `Ambos possuem temperamento ${tempA}, gerando sintonia natural de ritmo biológico e estilo de comunicação.`
+        : `${nameA} (${tempA}) e ${nameB} (${tempB}) combinam ritmos complementares que pedem ajuste consciente na rotina.`;
+    const aspRulers = checkClassicalSynastryAspect(rulerA, calcA.planetas[rulerA].lon, rulerB, calcB.planetas[rulerB].lon);
+    const rulerText = aspRulers.hasAspect
+        ? `Os regentes dos Ascendentes — ${rulerA} (${nameA}) e ${rulerB} (${nameB}) — formam ${aspRulers.aspectName} (${aspRulers.orb}°), alinhando direção de vida e cooperação prática.`
+        : `Os regentes dos Ascendentes (${rulerA} e ${rulerB}) não formam aspecto ptolomaico direto, conectando-se por outros pilares da sinastria.`;
+
+    // Pilar 2: Aliança das Luminares (Sol & Lua)
+    const lumPairs = [
+        ["Sol", calcA, nameA, "Lua", calcB, nameB],
+        ["Lua", calcA, nameA, "Sol", calcB, nameB],
+        ["Lua", calcA, nameA, "Lua", calcB, nameB],
+        ["Sol", calcA, nameA, "Sol", calcB, nameB]
+    ];
+    const lumNotes = [];
+    for (const [p1, c1, n1, p2, c2, n2] of lumPairs) {
+        const asp = checkClassicalSynastryAspect(p1, c1.planetas[p1].lon, p2, c2.planetas[p2].lon);
+        if (asp.hasAspect) {
+            lumNotes.push(`${p1} (${n1}) ${asp.symbol} ${p2} (${n2}) — ${asp.aspectName} (${asp.orb}°${asp.isPartile ? " · Partil" : ""})`);
+        }
+    }
+
+    // Pilar 3: Significadores Afetivos (Vênus, Marte, Sol, Júpiter)
+    const affPairs = [
+        ["Vênus", "Marte"], ["Marte", "Vênus"], ["Vênus", "Sol"],
+        ["Sol", "Vênus"], ["Vênus", "Júpiter"], ["Júpiter", "Vênus"]
+    ];
+    const affNotes = [];
+    for (const [p1, p2] of affPairs) {
+        const asp = checkClassicalSynastryAspect(p1, calcA.planetas[p1].lon, p2, calcB.planetas[p2].lon);
+        if (asp.hasAspect) {
+            affNotes.push(`${p1} (${nameA}) ${asp.symbol} ${p2} (${nameB}) — ${asp.aspectName} (${asp.orb}°${asp.isPartile ? " · Partil" : ""})`);
+        }
+    }
+
+    // Pilar 4: Cruzamento de Partes Árabes (orbe estrito <= 3.0°)
+    const lotNotes = [];
+    const beneficsAndLights = ["Sol", "Lua", "Vênus", "Júpiter"];
+    for (const lot of (lotsA || []).slice(0, 6)) {
+        for (const pB of beneficsAndLights) {
+            const asp = checkClassicalSynastryAspect(pB, calcB.planetas[pB].lon, lot.nome, lot.lon, true);
+            if (asp.hasAspect && asp.orb <= 3.0 && ["Conjunção", "Sextil", "Trígono"].includes(asp.aspectName)) {
+                lotNotes.push(`${pB} (${nameB}) ${asp.symbol} ${lot.nome} (${nameA}) — ${asp.aspectName} (${asp.orb}°)`);
+            }
+        }
+    }
+
+    return [
+        { pilar: "1. Temperamento e Regentes dos Ascendentes", resumo: `${tempText} ${rulerText}` },
+        { pilar: "2. Aliança das Luminares (Sol & Lua)", resumo: lumNotes.length ? lumNotes.join(" · ") : "Sem aspecto ptolomaico estreito entre os luminares." },
+        { pilar: "3. Química Afetiva e Significadores", resumo: affNotes.length ? affNotes.join(" · ") : "Significadores afetivos operam de forma discreta, dependendo dos ciclos temporais." },
+        { pilar: "4. Cruzamento de Partes Árabes (≤ 3°)", resumo: lotNotes.length ? lotNotes.join(" · ") : "Sem conjunção ou aspecto harmônico estrito (≤ 3°) aos Lotes principais." }
+    ];
+}
+
 module.exports = {
     calculateIndividualRelationships,
-    calculateSynastryAndSynchrony
+    calculateSynastryAndSynchrony,
+    checkClassicalSynastryAspect,
+    generateTraditionalSynastryReport
 };

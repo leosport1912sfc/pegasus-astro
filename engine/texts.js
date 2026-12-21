@@ -400,7 +400,13 @@ function enrichChartWithTexts(calculo, mapa, refDate = new Date(), options = {})
         const condExtra = [
             p.inJoy ? `Encontra-se na sua casa de júbilo (Casa ${p.house}), o que favorece a sua atuação.` : "",
             p.retrograde ? "Em movimento retrógrado (Rājiʿ), volta parte da força para dentro, pedindo revisão e paciência antes de concluir assuntos." : "",
-            p.solarCondition !== "Livre" ? `Condição solar: ${p.solarCondition}, o que reduz a sua visibilidade imediata e exige cautela.` : "",
+            p.solarCondition === "Cazimi"
+                ? "Condição solar: Cazimi (no coração do Sol), condição rara de máxima honra e clareza."
+                : String(p.solarCondition || "").includes("em sua carruagem")
+                    ? `Condição solar: ${p.solarCondition} (in curru suo), protegido por sua dignidade maior, atuando com discrição estratégica e autonomia nos bastidores.`
+                    : p.solarCondition !== "Livre"
+                        ? `Condição solar: ${p.solarCondition}, o que reduz a sua visibilidade imediata e pede discrição.`
+                        : "",
             p.pitted ? "Situado em Grau Poço (al-Ḥufar), pode encontrar travas no começo, superadas com persistência." : ""
         ].filter(Boolean).join(" ");
 
@@ -525,7 +531,7 @@ function enrichChartWithTexts(calculo, mapa, refDate = new Date(), options = {})
         cap5: "As doze casas por Signos Inteiros distribuem a experiência humana em áreas concretas, governadas pelo signo que as ocupa e pela condição de seu regente. Antes da leitura casa por casa, a tabela abaixo sintetiza a força essencial, acidental e as condições de cada um dos sete planetas.",
         estrelas: "Na tradição astrológica árabe, as estrelas fixas em conjunção corporal estreita com planetas ou ângulos conferem brilho, testes ou vocações específicas. As posições abaixo já consideram a precessão exata dos equinócios (50,29''/ano) para o ano do nascimento.",
         partes: "As Partes Árabes são pontos sensíveis calculados pela distância entre dois planetas projetada a partir do Ascendente, com inversão por Seita. Elas funcionam como lentes de precisão sobre temas como prosperidade, vocação, desejo, casamento e conquistas.",
-        cap6: "Os aspectos ptolemaicos revelam como os planetas cooperam ou se contrastam na natividade — tanto entre si quanto ao projetar raios sobre o Ascendente e o Meio do Céu pela mediedade clássica. Avaliamos aqui a orbe, o movimento aplicativo ou separativo, a direção (Dextro/Sinistro) e a presença de Recepção.",
+        cap6: "Os aspectos ptolemaicos revelam como os planetas cooperam ou se contrastam na natividade — tanto entre si quanto ao projetar raios sobre o Ascendente e o Meio do Céu. Na tradição árabe-medieval (Al-Bīrūnī, Kitāb al-Tafhīm §492), a validade de um aspecto é medida pela soma das metades de orbe (jirm) dos astros envolvidos (Sol 7,5°; Lua 6°; Saturno e Júpiter 4,5°; Marte 4°; Vênus e Mercúrio 3,5°), razão pela qual contatos com luminares permanecem ativos entre 7° e 10°. Avaliamos aqui a orbe, o movimento aplicativo ou separativo, a direção (Dextro/Sinistro) e a presença de Recepção.",
         cap7: "Este capítulo integra os principais testemunhos clássicos sobre três pilares da vida prática: os relacionamentos afetivos e parcerias (Casa 7, seu regente, Vênus e os Lotes de Eros e do Casamento), a vocação e carreira (Meio do Céu, Almuten e Lote do Espírito) e as raízes familiares e patrimônio imóvel (Casa 4 e seu regente).",
         cap8: "Na astrologia árabe e medieval, a análise da aparência física e da constituição corporal é feita por meio de um conjunto específico de testemunhos ligados à Casa 1, ao Temperamento e aos Planetas que afetam o corpo. Já para questões de Saúde, as partes do corpo que merecem mais atenção são aquelas ligadas ao Ascendente, à Lua e à Sexta Casa. Para manter o vigor, convém equilibrar os excessos contrários ao seu temperamento e pontos vitais do mapa.",
         cap9: "Além das camadas visíveis do mapa, a tradição árabe preservou três instrumentos sutis de refinamento: a Mansão Lunar natal (Manāzil al-Qamar), a Natureza Perfeita ou Daemon (Ghāyat al-Ḥakīm) e o diálogo entre as Duodécimas Partes e as Faces Caldeias de cada planeta."
@@ -630,7 +636,7 @@ function enrichChartWithTexts(calculo, mapa, refDate = new Date(), options = {})
         {
             dimensao: "Tez, Cabelos e Vitalidade",
             testemunhos: `Temperamento ${calculo.temperamento.principal} · Seita ${calculo.seita} · Almuten ${calculo.almuten.vencedor}`,
-            leitura: `A tez e os cabelos seguem a assinatura de ${ascRuler.nome} e do temperamento ${calculo.temperamento.principal}: ${regPhys.tezCabelo}, com fios matizados por ${solPhys.tezCabelo}. Como Almuten da carta (${calculo.almuten.pontos} pts), ${calculo.almuten.vencedor} atua como temperador final da aparência (${almPhys.estrutura}). ${isDiurna ? `Na Seita Diurna, o Sol na Casa ${sun.house} favorece o calor vital e a resistência física` : `Na Seita Noturna, a Lua na Casa ${moon.house} sustenta o ritmo orgânico e a recuperação diária`}, com apoio de ${segundoAlmuten}.`
+            leitura: `A tez e os cabelos seguem a assinatura de ${ascRuler.nome} e do temperamento ${calculo.temperamento.principal}: ${regPhys.tezCabelo}, com nuances solares de ${solPhys.tezCabelo}. Como Almuten da carta (${calculo.almuten.pontos} pts), ${calculo.almuten.vencedor} atua como temperador final da aparência (${almPhys.estrutura}). ${isDiurna ? `Na Seita Diurna, o Sol na Casa ${sun.house} favorece o calor vital e a resistência física` : `Na Seita Noturna, a Lua na Casa ${moon.house} sustenta o ritmo orgânico e a recuperação diária`}, com apoio de ${segundoAlmuten}.`
         }
     ];
 
@@ -797,4 +803,22 @@ function enrichChartWithTexts(calculo, mapa, refDate = new Date(), options = {})
     return applyNatalEditorialReform(resultado, mapa, refDate);
 }
 
-module.exports = { enrichChartWithTexts };
+function sanitizeAstroText(text) {
+    if (!text) return "";
+    return String(text)
+        .replace(/\bde Sol\b/g, "do Sol")
+        .replace(/\bem Sol\b/g, "no Sol")
+        .replace(/\ba Sol\b/g, "ao Sol")
+        .replace(/\bde Lua\b/g, "da Lua")
+        .replace(/\bem Lua\b/g, "na Lua")
+        .replace(/\ba Lua\b/g, "à Lua")
+        .replace(/\bde Ascendente\b/g, "do Ascendente")
+        .replace(/\bem Ascendente\b/g, "no Ascendente")
+        .replace(/\breforça ao propósito\b/g, "reforça o propósito")
+        .replace(/\bdiante de contrariedades diante de pressões\b/gi, "diante de contrariedades e pressões")
+        .replace(/\s{2,}/g, " ")
+        .replace(/\.\./g, ".")
+        .trim();
+}
+
+module.exports = { enrichChartWithTexts, sanitizeAstroText };

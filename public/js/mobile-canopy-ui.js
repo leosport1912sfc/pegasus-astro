@@ -448,6 +448,37 @@ window.MobileCanopyUI = (() => {
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && currentSheet) closeSheet();
     });
+
+    // Suporte ao botão/gesto Voltar nativo do Android (Capacitor)
+    const capApp = window.Capacitor?.Plugins?.App;
+    if (capApp && typeof capApp.addListener === "function") {
+      capApp.addListener("backButton", () => {
+        if (currentSheet) {
+          closeSheet();
+          return;
+        }
+        const manualOverlay = document.getElementById("pegasus-manual-overlay");
+        if (manualOverlay && manualOverlay.style.display !== "none") {
+          window.ManualAjudaUI?.close?.();
+          return;
+        }
+        const compModal = document.getElementById("pegasus-complementos-modal");
+        if (compModal && compModal.style.display !== "none") {
+          compModal.style.display = "none";
+          return;
+        }
+        const openModal = document.querySelector(".modal-backdrop:not(.hidden)");
+        if (openModal) {
+          openModal.classList.add("hidden");
+          return;
+        }
+        if (getActiveTab() !== "natal") {
+          switchTab("natal");
+          return;
+        }
+        if (typeof capApp.exitApp === "function") capApp.exitApp();
+      });
+    }
   }
 
   function init() {

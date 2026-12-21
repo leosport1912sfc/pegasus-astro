@@ -244,9 +244,32 @@ function findAntisciaContacts(calculo, maxOrb = 2.0) {
     return contatos.sort((a, b) => a.orb - b.orb);
 }
 
+/* Catálogo Oficial das Partes Árabes (al-Sihām) com nomenclatura técnica padronizada (Sahm) */
+const ARABIC_LOTS_CATALOG = {
+    Fortuna: { titulo: "Fortuna", arabe: "Sahm al-Saʿāda", definicao: "O Lote da Fortuna (Sahm al-Saʿāda) sintetiza corpo, sustento material e o curso espontâneo dos eventos." },
+    Espirito: { titulo: "Espírito", arabe: "Sahm al-Ghayb", definicao: "O Lote do Espírito (Sahm al-Ghayb) representa a mente ativa, a vocação consciente e as ações iniciadas por deliberação própria." },
+    Piedade: { titulo: "Piedade", arabe: "Sahm al-Dīn", definicao: "O Lote da Piedade e Religião (Sahm al-Dīn) avalia a retidão ética, a busca por sentido elevado e a conduta moral." },
+    Vitoria: { titulo: "Vitória", arabe: "Sahm al-Ghalaba", definicao: "O Lote da Vitória (Sahm al-Ghalaba) combina Júpiter e o Espírito para revelar triunfos legítimos, aprovações em exames e superação de concorrentes." },
+    Necessidade: { titulo: "Necessidade", arabe: "Sahm al-Ḍarūra", definicao: "O Lote da Necessidade (Sahm al-Ḍarūra) mostra os compromissos inevitáveis e as exigências que lapidam sua competência prática." },
+    Nemesis: { titulo: "Nêmesis", arabe: "Sahm al-Qiṣāṣ", definicao: "O Lote de Nêmesis (Sahm al-Qiṣāṣ) atua na tradição hermética como um radar de prudência diante de desgastes ocultos ou cobranças silenciosas." },
+    Coragem: { titulo: "Coragem", arabe: "Sahm al-Shajāʿa", definicao: "O Lote da Coragem e Audácia (Sahm al-Shajāʿa) une Marte e a Fortuna para revelar onde você mobiliza firmeza e iniciativa diante de desafios." },
+    Filhos: { titulo: "Filhos", arabe: "Sahm al-Awlād", definicao: "O Lote dos Filhos (Sahm al-Awlād) avalia a descendência, a fertilidade criativa e a continuidade do legado pessoal." },
+    CasamentoArabe: { titulo: "Casamento (Árabe)", arabe: "Sahm al-Tazwīj", definicao: "O Lote do Casamento (Tradição Árabe) mede a distância de Vênus ao Descendente (sem inversão noturna) como marcador direto de união formal." },
+    CasamentoValens: { titulo: "Casamento (Valens)", arabe: "Sahm al-Tazwīj (Wālīs)", definicao: "O Lote do Casamento (Vettius Valens) relaciona Vênus e Júpiter para avaliar harmonia conjugal, suporte mútuo e formalização duradoura." },
+    CasamentoHomens: { titulo: "Casamento (Homens · Hermes)", arabe: "Sahm al-Tazwīj li-l-Rijāl", definicao: "O Lote do Casamento dos Homens (Hermes / Abū Maʿshar) é o principal indicador tradicional de estrutura matrimonial." },
+    CasamentoMulheresValens: { titulo: "Casamento (Mulheres · Valens)", arabe: "Sahm al-Tazwīj li-l-Nisāʾ (Wālīs)", definicao: "O Lote do Casamento das Mulheres (Valens / Abū Maʿshar) indica o ritmo dos encontros e a concretização do vínculo conjugal." },
+    CasamentoMulheresHermes: { titulo: "Casamento (Mulheres · Hermes)", arabe: "Sahm al-Tazwīj li-l-Nisāʾ", definicao: "O Lote do Casamento das Mulheres (Hermes / Abū Maʿshar) julga a firmeza e a durabilidade do matrimônio a partir da condição de seu dispositor." },
+    UniaoEncontro: { titulo: "União / Encontro", arabe: "Sahm al-Ijtimāʿ", definicao: "O Lote da União e do Encontro (Abū Maʿshar) sinaliza o ato de se unir, o primeiro encontro marcante e o início de um laço afetivo." },
+    Eros: { titulo: "Eros", arabe: "Sahm al-ʿIshq", definicao: "O Lote Hermético de Eros revela o desejo, a atração mútua e os envolvimentos afetivos que precedem ou definem um relacionamento." },
+    AmorPrazer: { titulo: "Amor e Prazer", arabe: "Sahm al-Maḥabba wa-l-Ladhdha", definicao: "O Lote do Amor e Prazer (Abū Maʿshar) conecta o eixo Espírito–Fortuna para descrever o romance, o namoro e o deleite afetivo." },
+    FacilidadeCasamento: { titulo: "Facilidade no Casamento", arabe: "Sahm Taysīr al-Tazwīj", definicao: "O Lote da Facilidade no Casamento (Abū Maʿshar) mede a fluidez e a ausência de entraves para encontrar um par e avançar ao compromisso." },
+    Nupcias: { titulo: "Núpcias / Celebração", arabe: "Sahm al-ʿUrs", definicao: "O Lote das Núpcias e Celebração (Al-Bīrūnī) rege a cerimônia, a formalização social, o acordo público e a festa de casamento." }
+};
+
 module.exports = {
     CLASSICAL_CONSTELLATIONS,
     THIRTY_SIX_DECANS,
+    ARABIC_LOTS_CATALOG,
     getDecanByLon,
     getAntiscion,
     getContraAntiscion,

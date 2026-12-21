@@ -111,9 +111,18 @@ function calcLordOfAction(calculo) {
         const motivos = [];
 
         const orbMc = angularDiff(p.lon, mcLon);
+        const alcH = p.houseAlcabitius || p.house;
         if (orbMc <= 8.0) { pts += 12; motivos.push(`Conjunto ao grau do Meio do Céu (${orbMc.toFixed(1)}°)`); }
-        else if (p.house === 10) { pts += 9; motivos.push("Ocupa a Casa 10"); }
-        else if ([1, 7, 4].includes(p.house)) { pts += 5; motivos.push(`Angular (Casa ${p.house})`); }
+        else if (p.house === 10 || alcH === 10) { pts += 9; motivos.push(`Ocupa a Casa 10${alcH === 10 && p.house !== 10 ? " (Alcabitius)" : ""}`); }
+        else if ([1, 7, 4].includes(alcH) || [1, 7, 4].includes(p.house)) { pts += 5; motivos.push(`Angular (Casa ${alcH} Alc.)`); }
+
+        // Conexão com o Lote do Espírito (Sahm al-Ghayb — Abū Maʿshar / Ptolomeu IV.4)
+        const espLon = getEspiritoLon(calculo);
+        const espSignIdx = Math.floor(espLon / 30);
+        if (p.signIndex === espSignIdx || SIGNS[espSignIdx].regente === pNome) {
+            pts += 3;
+            motivos.push("Vinculado ao Lote do Espírito (Sahm al-Ghayb)");
+        }
 
         const diffMc = angularDiff(p.lon, mcLon);
         const aspMc = [60, 90, 120, 180].find((a) => Math.abs(diffMc - a) <= 6.0);
@@ -488,4 +497,4 @@ function calculateCareerAndWealth(calculo, mapa, refDate = new Date()) {
     };
 }
 
-module.exports = { calculateCareerAndWealth };
+module.exports = { calculateCareerAndWealth, calcLordOfAction };

@@ -1222,10 +1222,17 @@ details[open]>summary .pill {
         display: none !important;
     }
 
+    html,
+    body {
+        overscroll-behavior-y: contain;
+        -webkit-tap-highlight-color: transparent;
+    }
+
     .navbar {
         position: sticky;
         top: 0;
         z-index: 50;
+        padding-top: env(safe-area-inset-top, 0px);
         background: var(--bg-header);
         backdrop-filter: blur(16px);
         -webkit-backdrop-filter: blur(16px);

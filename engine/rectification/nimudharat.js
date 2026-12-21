@@ -281,8 +281,28 @@ function evalBonattiPlanetaryHour(dateObj, ascSignIdx, mapa) {
     return { score, horaReg, ascReg, relacao };
 }
 
+/* Helper objetivo de Animodar (Ptolomeu / Abū Maʿshar): diferença em graus e minutos estimados (~4 min/°) */
+function calculateAnimodar({ syzygyAlmutenPlanet, syzygyAlmutenLon, currentAscLon, currentMcLon }) {
+    const almDeg = norm360(syzygyAlmutenLon) % 30;
+    const diffAsc = Math.abs(almDeg - (norm360(currentAscLon) % 30));
+    const diffMc = Math.abs(almDeg - (norm360(currentMcLon) % 30));
+    const closerAngle = diffAsc <= diffMc ? "Ascendente" : "Meio do Céu";
+    const minDiff = Math.min(diffAsc, diffMc);
+    const estimatedMinutesShift = Math.round(minDiff * 4);
+
+    return {
+        syzygyAlmutenPlanet,
+        almutenDegInSign: Number(almDeg.toFixed(2)),
+        closerAngle,
+        degreeDifference: Number(minDiff.toFixed(2)),
+        estimatedMinutesShift,
+        summary: `Pelo Animodar da Sizígia Pré-Natal, o Almuten (${syzygyAlmutenPlanet} a ${almDeg.toFixed(2)}°) aproxima-se mais do ${closerAngle} (diferença de ${minDiff.toFixed(2)}°, equivalente a ~${estimatedMinutesShift} min de ajuste fino).`
+    };
+}
+
 module.exports = {
     calcAnimodarPtolomeu,
+    calculateAnimodar,
     calcTrutinaHermes,
     evalBonattiPlanetaryHour
 };

@@ -1225,8 +1225,27 @@ function analyzeToday(mapa, targetDateIso, options = {}) {
     };
 }
 
+/* Filtro de Trânsitos por Cronocratores Ativos (Abū Maʿshar, Taḥāwīl Sinī al-Mawālīd) */
+function filterCronocratorTransits(transits = [], timeLords = {}) {
+    const active = new Set([
+        timeLords.profectionLord,
+        timeLords.firdariaMajor,
+        timeLords.firdariaSub,
+        timeLords.monthlyProfectionLord
+    ].filter(Boolean));
+
+    return (transits || []).filter((t) => {
+        const orb = Number(t.orb ?? 99);
+        const trBody = t.transitingPlanet || t.transito;
+        const natTarget = t.natalTarget || t.natal;
+        const isAngleOrLum = Boolean(t.isNatalAngleOrLuminary) || ["Sol", "Lua", "Ascendente", "Meio do Céu", "Descendente"].includes(natTarget);
+        return orb <= 2.0 && (active.has(trBody) || active.has(natTarget) || isAngleOrLum);
+    });
+}
+
 module.exports = {
     analyzeToday,
+    filterCronocratorTransits,
     getSkySnapshot,
     calcPlanetaryHours,
     MANSIONS_DETAILS,

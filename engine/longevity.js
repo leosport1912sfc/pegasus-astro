@@ -968,4 +968,12 @@ function calculateLongevityAnalysis(calculo, mapa, refDate = new Date()) {
     };
 }
 
-module.exports = { calculateLongevityAnalysis, placidusArcs, NAIBOD_KEY };
+module.exports = {
+    calculateLongevityAnalysis,
+    calcHyleg,
+    calcAlcocoden,
+    placidusArcs,
+    NAIBOD_KEY,
+    ALCOCODEN_YEARS,
+    PLANETARY_YEARS: ALCOCODEN_YEARS
+};

@@ -362,9 +362,70 @@ function getLunarMansionByNumber(num) {
     };
 }
 
+/* Graus de Poço (al-Ḥufar / Putei — Al-Bīrūnī, Kitāb al-Tafhīm §454) */
+const PIT_DEGREES = {
+    0: [6, 11, 17, 23, 29],
+    1: [5, 12, 18, 24, 25, 26],
+    2: [2, 12, 17, 26, 30],
+    3: [12, 17, 23, 26, 30],
+    4: [6, 13, 15, 22, 23, 28],
+    5: [8, 13, 16, 21, 25],
+    6: [1, 7, 20, 30],
+    7: [9, 10, 17, 22, 23, 27],
+    8: [7, 12, 15, 24, 27, 30],
+    9: [2, 12, 17, 22, 24, 25],
+    10: [4, 13, 17, 20, 29],
+    11: [4, 15, 24, 29]
+};
+
+function isPitDegree(longitude) {
+    const n = norm360(longitude);
+    const sign = Math.floor(n / 30);
+    const degreeInt = Math.floor(n % 30) + 1;
+    return (PIT_DEGREES[sign] || []).includes(degreeInt);
+}
+
+function isViaCombusta(moonLon, spicaLon = 203.83) {
+    const n = norm360(moonLon);
+    return n >= 195 && n <= 225 && Math.abs(n - spicaLon) > 1.0;
+}
+
+function formatMansionPurpose(rawPurpose) {
+    if (!rawPurpose) return "";
+    let clean = String(rawPurpose).trim().replace(/\.$/, "")
+        .replace(/^muito benéfica para\s+/i, "")
+        .replace(/^benéfica para\s+/i, "")
+        .replace(/^ideal para\s+/i, "")
+        .replace(/^considerada a mais auspiciosa das 28 mansões para\s+/i, "")
+        .replace(/^uma das mansões mais versáteis do Picatrix para\s+/i, "")
+        .replace(/^ligada à estrela [^,]+,\s*/i, "");
+
+    const verbToNounMap = [
+        [/^harmonizar\b/i, "a harmonização de"],
+        [/^proteger\b/i, "a proteção de"],
+        [/^equilibrar\b/i, "o equilíbrio de"],
+        [/^fortalecer\b/i, "o fortalecimento de"],
+        [/^conquistar\b/i, "a conquista de"],
+        [/^descobrir\b/i, "a descoberta de"],
+        [/^preservar\b/i, "a preservação de"],
+        [/^atrair\b/i, "a atração de"]
+    ];
+    for (const [regex, replacement] of verbToNounMap) {
+        if (regex.test(clean)) {
+            clean = clean.replace(regex, replacement);
+            break;
+        }
+    }
+    return clean.charAt(0).toLowerCase() + clean.slice(1);
+}
+
 module.exports = {
     MANSION_SPAN,
     LUNAR_MANSIONS,
+    PIT_DEGREES,
     getLunarMansionByLon,
-    getLunarMansionByNumber
+    getLunarMansionByNumber,
+    isPitDegree,
+    isViaCombusta,
+    formatMansionPurpose
 };

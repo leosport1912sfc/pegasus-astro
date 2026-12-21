@@ -141,6 +141,18 @@ function auditRadicality(chart, ph, ascPos) {
   if (moon && moon.lon >= 195 && moon.lon <= 225) {
     alertas.push("Lua na Via Combusta (15° Libra–15° Escorpião) — cenário sujeito a oscilações ou tensão emocional.");
   }
+  if (moon) {
+    const moonSignIdx = Math.floor(norm360(moon.lon) / 30);
+    const degRestMoon = 30 - (norm360(moon.lon) % 30);
+    const moonApps = listAllApplyingAspects(chart).filter((a) => (a.de === "Lua" || a.para === "Lua") && a.orb <= degRestMoon);
+    if (!moonApps.length) {
+      if ([1, 3, 8, 11].includes(moonSignIdx)) {
+        notasPositivas.push("Lua Fora de Curso em signo de força (Touro, Câncer, Sagitário ou Peixes) — o assunto ainda pode avançar (Bonatti / tradição clássica).");
+      } else {
+        alertas.push("Lua Fora de Curso (Khāliya al-Sayr) — a Lua não aperfeiçoa aspecto maior antes de deixar o signo, indicando estagnação ou ausência de desfecho novo.");
+      }
+    }
+  }
   for (const mal of ["Saturno"]) {
     const p = chart.planets[mal];
     if (!p) continue;
@@ -198,7 +210,7 @@ function findSeparatingAspectPair(pFastName, pSlowName, chart) {
   const p2 = chart.planets[pSlowName];
   if (!p1 || !p2 || pFastName === pSlowName) return null;
   const diff = angularDiff(p1.lon, p2.lon);
-  for (const asp of ASPECTS) {
+  for (const asp of PTOLEMAIC_ASPECTS) {
     const orb = Math.abs(diff - asp.deg);
     if (orb > 7.5) continue;
     const v1 = Number.isFinite(p1.speed) ? p1.speed * 0.05 : 0.1;

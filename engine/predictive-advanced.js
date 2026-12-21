@@ -663,4 +663,54 @@ function computeAdvancedPredictions(mapa, refDateInput, arcKey = "ptolemy") {
     };
 }
 
-module.exports = { computeAdvancedPredictions };
+/* ==========================================================================
+   8. SÍNTESE DOS 4 RELÓGIOS MEDIEVAIS (ABŪ MAʿSHAR — REGRA DA REPETIÇÃO)
+   Cruza Firdaria, Direções Primárias + Divisor, Profecção Anual e Revolução Solar.
+   ========================================================================== */
+function synthesizeFourClocksForecast({
+    age,
+    yearLabel,
+    firdaria,
+    primaryDirection,
+    profection,
+    solarReturn
+}) {
+    const convergences = [];
+    const activePlanets = [
+        firdaria?.major,
+        firdaria?.sub,
+        primaryDirection?.termLord,
+        profection?.lordOfYear
+    ].filter(Boolean);
+
+    const counts = {};
+    for (const p of activePlanets) {
+        counts[p] = (counts[p] || 0) + 1;
+    }
+
+    for (const [planet, count] of Object.entries(counts)) {
+        if (count >= 2) {
+            convergences.push(
+                `Convergência Cronocratora (${planet}): ativo em ${count} relógios simultâneos, tornando seus temas natais e casas regidas o eixo dominante de ${yearLabel}.`
+            );
+        }
+    }
+
+    const srHouse = solarReturn?.lordOfYearSrHouse;
+    const srSupport = [1, 10, 11, 5, 7, 9].includes(srHouse)
+        ? `bem posicionado na Casa ${srHouse} da Revolução Solar (${solarReturn.lordOfYearSrDignity || "condição estável"}), garantindo capacidade de realização ao longo do ano`
+        : `posicionado na Casa ${srHouse || "—"} da Revolução Solar, pedindo prudência, planejamento de bastidores e gestão cuidadosa de ritmo`;
+
+    return {
+        titulo: `Síntese Preditiva (${age} anos · ${yearLabel})`,
+        relatorio4Relogios: [
+            `• 1. Firdaria (Ciclo Maior): Período de ${firdaria?.major || "—"} com subperíodo de ${firdaria?.sub || "—"}.`,
+            `• 2. Direções Primárias (Tasyīr): Ascendente dirigido em ${primaryDirection?.sign || "—"} sob o Divisor ${primaryDirection?.termLord || "—"}${primaryDirection?.activeContacts?.length ? ` (${primaryDirection.activeContacts.join(", ")})` : ""}.`,
+            `• 3. Profecção Anual: Casa ${profection?.annualHouse || "—"} (${profection?.annualSign || "—"}), tendo ${profection?.lordOfYear || "—"} como Senhor do Ano (natal na Casa ${profection?.lordNatalHouse || "—"})${profection?.activatedLots?.length ? ` — ativa ${profection.activatedLots.join(", ")}` : ""}.`,
+            `• 4. Revolução Solar: Ascendente anual em ${solarReturn?.srAscSign || "—"} (trazendo à tona a Casa ${solarReturn?.srAscNatalHouse || "—"} natal), com o Senhor do Ano (${profection?.lordOfYear || "—"}) ${srSupport}.`
+        ].join("\n"),
+        convergences
+    };
+}
+
+module.exports = { computeAdvancedPredictions, synthesizeFourClocksForecast };

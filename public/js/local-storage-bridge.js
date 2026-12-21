@@ -1,8 +1,76 @@
 (() => {
     const MAPAS_KEY = "pegasus_mapas_v1";
     const CMS_KEY = "pegasus_cms_v1";
+    const API_BASE_KEY = "pegasus_api_base";
+    const DEFAULT_CAPACITOR_API_BASE = "https://pegasus-astronatal.vercel.app/";
+
     const nativeFetch = window.fetch.bind(window);
     const nativeOpen = window.open.bind(window);
+
+    function isCapacitorNative() {
+        try {
+            return Boolean(window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform());
+        } catch (_) {
+            return false;
+        }
+    }
+
+    function getApiBase() {
+        if (!isCapacitorNative()) return "";
+        const custom = window.PEGASUS_API_BASE || localStorage.getItem(API_BASE_KEY) || DEFAULT_CAPACITOR_API_BASE;
+        return String(custom).replace(/\/+$/, "");
+    }
+
+    function resolveBackendUrl(urlStr) {
+        if (typeof urlStr !== "string") return urlStr;
+        const base = getApiBase();
+        if (!base) return urlStr;
+        if (/^https?:\/\//i.test(urlStr)) return urlStr;
+        if (urlStr.startsWith("/api/") || urlStr.startsWith("/relatorio/")) {
+            return `${base}${urlStr}`;
+        }
+        return urlStr;
+    }
+
+    let offlineToastTimer = null;
+    function showOfflineNotice(msg) {
+        try {
+            let toast = document.getElementById("pegasus-offline-toast");
+            if (!toast) {
+                toast = document.createElement("div");
+                toast.id = "pegasus-offline-toast";
+                toast.setAttribute("role", "status");
+                toast.style.cssText = [
+                    "position:fixed",
+                    "left:50%",
+                    "bottom:calc(86px + env(safe-area-inset-bottom, 0px))",
+                    "transform:translateX(-50%)",
+                    "z-index:10050",
+                    "max-width:min(92vw, 440px)",
+                    "padding:10px 14px",
+                    "border-radius:12px",
+                    "background:rgba(15, 23, 42, 0.96)",
+                    "color:#f8fafc",
+                    "border:1px solid rgba(212, 166, 78, 0.55)",
+                    "box-shadow:0 10px 28px rgba(0,0,0,0.4)",
+                    "font-size:0.82rem",
+                    "line-height:1.4",
+                    "text-align:center"
+                ].join(";");
+                document.body.appendChild(toast);
+            }
+            toast.textContent = msg || "Sem conexão com a internet. Seus mapas salvos permanecem disponíveis; reconecte para novos cálculos.";
+            toast.style.display = "block";
+            clearTimeout(offlineToastTimer);
+            offlineToastTimer = setTimeout(() => {
+                toast.style.display = "none";
+            }, 4800);
+        } catch (_) { }
+    }
+
+    window.addEventListener("offline", () => {
+        showOfflineNotice("Você está offline. Mapas salvos continuam acessíveis localmente.");
+    });
 
     function encodeUtf8Base64(obj) {
         const json = JSON.stringify(obj);
@@ -68,9 +136,14 @@
         const mapa = (readMapas() || []).find((x) => x.id === mapId);
         if (!mapa) return false;
 
+        if (!navigator.onLine) {
+            showOfflineNotice("Conecte-se à internet para gerar e abrir o relatório em PDF.");
+            return true;
+        }
+
         const form = document.createElement("form");
         form.method = "POST";
-        form.action = urlStr;
+        form.action = resolveBackendUrl(urlStr);
         form.target = target || "_blank";
         form.style.display = "none";
 
@@ -104,6 +177,27 @@
         return null;
     }
 
+    async function safeNetworkFetch(input, init) {
+        const resolvedInput = typeof input === "string" ? resolveBackendUrl(input) : input;
+        if (!navigator.onLine) {
+            showOfflineNotice("Sem conexão com a internet. Reconecte para consultar o servidor de efemérides.");
+            return jsonResponse({
+                erro: "Sem conexão com a internet. Seus mapas salvos permanecem disponíveis localmente; reconecte para calcular novas cartas ou buscar cidades.",
+                offline: true
+            }, 503);
+        }
+        try {
+            return await nativeFetch(resolvedInput, init);
+        } catch (err) {
+            showOfflineNotice("Não foi possível conectar ao servidor do Pégasus. Verifique sua internet.");
+            return jsonResponse({
+                erro: "Falha de conexão com o servidor. Verifique sua internet e tente novamente.",
+                offline: true,
+                detalhe: err?.message || ""
+            }, 503);
+        }
+    }
+
     window.fetch = async (input, init = {}) => {
         const urlStr = typeof input === "string" ? input : input.url;
         const url = new URL(urlStr, window.location.origin);
@@ -115,13 +209,13 @@
             let atual = readCms();
             if (method === "GET") {
                 if (!atual) {
-                    const res = await nativeFetch(input, init);
+                    const res = await safeNetworkFetch(input, init);
                     if (res.ok) {
                         atual = await res.json();
                         writeCms(atual);
                         return jsonResponse(atual);
                     }
-                    return res;
+                    return jsonResponse({ global: {}, styles: {}, images: {}, mapas: {} });
                 }
                 return jsonResponse(atual);
             }
@@ -149,13 +243,13 @@
             let lista = readMapas();
             if (method === "GET") {
                 if (lista === null) {
-                    const res = await nativeFetch(input, init);
+                    const res = await safeNetworkFetch(input, init);
                     if (res.ok) {
                         lista = await res.json();
                         writeMapas(lista);
                         return jsonResponse(lista);
                     }
-                    return res;
+                    return jsonResponse([]);
                 }
                 return jsonResponse(lista);
             }
@@ -226,7 +320,7 @@
             }
         }
 
-        return nativeFetch(input, init);
+        return safeNetworkFetch(input, init);
     };
 
     window.open = (urlStr, target, features) => {
@@ -234,7 +328,7 @@
         if (id && postMapToNewTab(urlStr, id, target)) {
             return null;
         }
-        return nativeOpen(urlStr, target, features);
+        return nativeOpen(resolveBackendUrl(urlStr), target, features);
     };
 
     document.addEventListener("click", (e) => {
@@ -247,4 +341,6 @@
             postMapToNewTab(href, id, a.getAttribute("target") || "_blank");
         }
     });
+
+    window.PegasusBridge = { getApiBase, resolveBackendUrl, isCapacitorNative, showOfflineNotice };
 })();

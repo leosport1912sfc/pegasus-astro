@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Pégasus — Astrologia Clássica</string>
+    <string name="title_activity_main">Pégasus — Astrologia Clássica</string>
+    <string name="package_name">br.com.pegasus.astrologia</string>
+    <string name="custom_url_scheme">br.com.pegasus.astrologia</string>
+</resources>

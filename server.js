@@ -268,6 +268,35 @@ function buildAlmutenChartSVG(ranking, theme = "light") {
 /* ==========================================================================
    MIDDLEWARES & ROTAS DE CMS / IMAGENS / MAPAS
    ========================================================================== */
+/* CORS para empacotamento nativo via Capacitor (Android https://localhost / http://localhost e iOS capacitor://localhost) */
+const ALLOWED_ORIGINS = new Set([
+  "https://localhost",
+  "http://localhost",
+  "capacitor://localhost",
+  "http://localhost:3000",
+  "http://127.0.0.1:3000"
+]);
+
+if (process.env.CORS_ORIGINS) {
+  for (const o of process.env.CORS_ORIGINS.split(",")) {
+    const trimmed = o.trim();
+    if (trimmed) ALLOWED_ORIGINS.add(trimmed);
+  }
+}
+
+app.use((req, res, next) => {
+  const origin = req.headers.origin;
+  if (origin && (ALLOWED_ORIGINS.has(origin) || /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(origin))) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Vary", "Origin");
+    res.setHeader("Access-Control-Allow-Methods", "GET,POST,PUT,DELETE,OPTIONS");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Pegasus-Mapas");
+    res.setHeader("Access-Control-Allow-Credentials", "true");
+  }
+  if (req.method === "OPTIONS") return res.sendStatus(204);
+  next();
+});
+
 app.use(express.json({ limit: "15mb" }));
 app.use(express.urlencoded({ extended: true, limit: "15mb" }));
 

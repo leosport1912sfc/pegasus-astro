@@ -251,19 +251,92 @@ function enrichStarsCatalog(rawList = []) {
 /**
  * Aplica o enriquecimento diretamente sobre os contatos natais já calculados (estrelasConjuncoes).
  */
+const HOUSE_SYNTHESIS_FOR_STARS = {
+    1: "o temperamento primário, a vitalidade física e a postura espontânea com que você inicia projetos (Casa 1)",
+    2: "a gestão de recursos próprios, o sustento material e o ritmo cotidiano (Casa 2)",
+    3: "os estudos práticos, a comunicação diária e a circulação de ideias (Casa 3)",
+    4: "as raízes familiares, a vida privada, o lar e o patrimônio imóvel (Casa 4)",
+    5: "a expressão criativa, os projetos autorais e os envolvimentos afetivos (Casa 5)",
+    6: "a rotina técnica, os deveres diários e os cuidados preventivos com a saúde (Casa 6)",
+    7: "o casamento, as parcerias duradouras, as sociedades e os contratos formais (Casa 7)",
+    8: "os recursos compartilhados, as finanças conjuntas e os processos de renovação (Casa 8)",
+    9: "os estudos superiores, a visão filosófica, as leis e a expansão de horizontes (Casa 9)",
+    10: "a vocação, o ofício, a autoridade profissional e a reputação pública (Casa 10)",
+    11: "as amizades leais, as redes de confiança e os frutos de longo prazo da carreira (Casa 11)",
+    12: "a vida interior, o recolhimento estratégico e a proteção nos bastidores (Casa 12)"
+};
+
+const PLANET_SYNTHESIS_FOR_STARS = {
+    Sol: "o senso de propósito, a liderança e a busca por reconhecimento legítimo",
+    Lua: "o ritmo emocional, a memória prática e a estabilidade cotidiana",
+    Mercúrio: "o raciocínio analítico, a escrita, os estudos e a destreza técnica",
+    Vênus: "a diplomacia, a concórdia, o senso estético e a construção de alianças",
+    Marte: "a iniciativa executiva, a coragem defensiva e a capacidade de enfrentar desafios",
+    Júpiter: "o juízo ético, a expansão de horizontes e a proteção institucional",
+    Saturno: "a disciplina estrutural, a prudência estratégica e a solidez de longo prazo"
+};
+
+function buildFixedStarInfluence({ starNature, contactTarget, houseNumber, baseKeywords, contactMeaning, isPartile }) {
+    const isAngle = ["Ascendente", "Meio do Céu", "Descendente", "Fundo do Céu"].includes(contactTarget);
+    const esfera = isAngle
+        ? (HOUSE_SYNTHESIS_FOR_STARS[houseNumber] || `os temas da Casa ${houseNumber}`)
+        : `${PLANET_SYNTHESIS_FOR_STARS[contactTarget] || "a atuação deste astro"} na Casa ${houseNumber}`;
+
+    const seloPartil = isPartile
+        ? " Por estar em conjunção partil (orbe ≤ 1°), essa assinatura atua de forma nítida e recorrente ao longo da trajetória."
+        : "";
+
+    const baseClean = String(baseKeywords || "").trim().replace(/\.$/, "");
+    const meaningPart = contactMeaning ? ` Com ${contactTarget}: ${String(contactMeaning).trim().replace(/\.$/, "")}.` : "";
+    return `${baseClean}.${meaningPart} Essa combinação projeta sua força diretamente sobre ${esfera}.${seloPartil}`.trim();
+}
+
+/**
+ * Aplica o enriquecimento diretamente sobre os contatos natais já calculados (estrelasConjuncoes),
+ * sintetizando a esfera de atuação sem listagens cruas de tópicos das casas.
+ */
 function enrichStarContacts(contacts = []) {
     return (contacts || []).map((c) => {
         const pdfInfo = BY_ALIAS.get(normKey(c.estrela || c.nome));
-        if (!pdfInfo) return c;
         const textoAtual = String(c.texto || "").trim();
+        const baseTexto = pdfInfo && pdfInfo.texto.length > textoAtual.length ? pdfInfo.texto : textoAtual;
+        const natureza = c.natureza || pdfInfo?.natureza || "";
+        const houseNum = Number(c.casa || c.house) || 1;
+        const alvo = c.alvo || `Casa ${houseNum}`;
+        const isPartile = Boolean(c.partil) || (c.orb !== null && c.orb !== undefined && Number(c.orb) <= 1.0);
+
+        const textoLimpo = baseTexto
+            .replace(/Sua natureza de [^.]*atua na cúspide do [^.]+\./gi, "")
+            .replace(/\s{2,}/g, " ")
+            .trim();
+
+        const jaSintetizado = textoLimpo.includes("Essa combinação projeta sua força diretamente sobre");
+        const textoFinal = (!jaSintetizado && alvo && !String(alvo).startsWith("Casa "))
+            ? buildFixedStarInfluence({
+                starNature: natureza,
+                contactTarget: alvo,
+                houseNumber: houseNum,
+                baseKeywords: textoLimpo,
+                contactMeaning: "",
+                isPartile
+            })
+            : textoLimpo;
+
         return {
             ...c,
-            mag: c.mag ?? pdfInfo.mag,
-            constelacao: c.constelacao || pdfInfo.constelacao,
-            natureza: c.natureza || pdfInfo.natureza,
-            texto: pdfInfo.texto.length > textoAtual.length ? pdfInfo.texto : textoAtual
+            mag: c.mag ?? pdfInfo?.mag ?? null,
+            constelacao: c.constelacao || pdfInfo?.constelacao || "",
+            natureza,
+            texto: textoFinal
         };
     });
 }
 
-module.exports = { PDF_STARS_DATA, enrichStarsCatalog, enrichStarContacts };
+module.exports = {
+    PDF_STARS_DATA,
+    HOUSE_SYNTHESIS_FOR_STARS,
+    PLANET_SYNTHESIS_FOR_STARS,
+    buildFixedStarInfluence,
+    enrichStarsCatalog,
+    enrichStarContacts
+};

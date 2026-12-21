@@ -340,9 +340,34 @@ function evaluateCandidateBiographical(candMs, planetsAt, mapa, eventsCtx, prima
     };
 }
 
+/* Calibração Biográfica Direta por Arco Equatorial (Chave de Naibod: 0°59'08"/ano) */
+function calibrateBirthTimeByEvents(birthDate, events = [], computeDirectedArcsAtAge) {
+    const NAIBOD_RATE = 0.98564733;
+    const msPerTropicalYear = 365.24219 * 86400000;
+    const birthMs = birthDate instanceof Date ? birthDate.getTime() : new Date(birthDate).getTime();
+
+    return (events || []).map((ev) => {
+        const evDate = ev.date instanceof Date ? ev.date : new Date(ev.date);
+        const exactAge = (evDate.getTime() - birthMs) / msPerTropicalYear;
+        const expectedArc = exactAge * NAIBOD_RATE;
+        const contacts = typeof computeDirectedArcsAtAge === "function" ? (computeDirectedArcsAtAge(exactAge) || []) : [];
+        const bestMatch = [...contacts].sort((a, b) => Math.abs(a.arcDiff) - Math.abs(b.arcDiff))[0];
+        const timeCorrectionMinutes = bestMatch ? Number((bestMatch.arcDiff * 4).toFixed(1)) : 0;
+
+        return {
+            evento: ev.label || ev.titulo || "Evento",
+            idadeExata: Number(exactAge.toFixed(2)),
+            arcoNaibod: `${expectedArc.toFixed(2)}°`,
+            contatoMaisProximo: bestMatch ? bestMatch.description : "Nenhum contato estreito encontrado",
+            ajusteSugeridoMinutos: timeCorrectionMinutes
+        };
+    });
+}
+
 module.exports = {
     precomputeEventsContext,
     getActiveFirdariaAtAge,
     getActiveZodiacalReleasing,
-    evaluateCandidateBiographical
+    evaluateCandidateBiographical,
+    calibrateBirthTimeByEvents
 };
