@@ -29,12 +29,12 @@ O **Pégasus** foi concebido para unir **rigor astronômico e fidelidade histór
 ## 2. Funcionalidades por Módulo
 
 ### 2.1 Mapa Natal Completo (*Mawālīd*) e Relatório Editorial PDF
-* **Visualização Celeste:** Roda astrológica SVG de Signos Inteiros gerada dinamicamente (com suporte a tema claro e escuro), gráfico horizontal do *Almuten Figuris* e escala visual de força planetária.
+* **Visualização Celeste & Desktop Split-Screen (`≥ 1024px`):** Layout dividido na aba Natal com coluna esquerda fixa (sem rolagem interna) mantendo visíveis a Roda SVG, 6 KPIs (*Ascendente*, *Almuten Figuris*, *Sol*, *Lua*, *Senhor do Ano* e *Lote da Fortuna*), Temperamento, Mansão Lunar e atalhos dos 12 capítulos, com alternador `◫ Roda Fixa: ON/OFF` salvo em `localStorage`, barrinha superior `sticky` com *blur*, menu dropdown **`⋯ Ferramentas ▾`** no cabeçalho desktop (*Modo Editor, Horária, Backup, Manual*), *banners* compactos (`175px`), `loading="lazy"` e *Skeleton Loader* animado.
 * **Motor Textual Contextual & Sanitização (`contextual-matrices.js`, `texts.js`, `natal-prose.js`):**
-  * **Matrizes 12×12 por Domínio** e **Matriz dos 21 Pares Planetários Clássicos** com memória de renderização (`ProseLedger`) e filtro `sanitizeAstroText` (artigos definidos antes de Sol/Lua/Ascendente e deduplicação automática).
+  * **Matrizes 12×12 por Domínio** e **Matriz dos 21 Pares Planetários Clássicos** com memória de renderização (`ProseLedger`), sinônimos rotativos para as 12 casas, 4 variações rotativas de *Oportunidade/Atenção* nos 12 Meses (com regra de conjunção Marte–Júpiter e indicação `Sol Casa X → Y`), eliminação de parênteses aninhados/ecos de mesma casa e filtro `sanitizeAstroText`.
   * **Condições Solares Refinadas (`traditional.js`):** distingue **Cazimi** e **Em Sua Carruagem (*In Curru Suo*)** como testemunhos positivos (`✓` em `fortunas`), separando o ofuscamento solar (**Combusto / Sob os Raios**) da revisão de **Retrógrado**.
   * **Partes Árabes (*al-Sihām*):** catálogo oficial `ARABIC_LOTS_CATALOG` exibindo os nomes técnicos *Sahm* na Coluna 1 e avaliando cada lote pela matriz tradicional de dois eixos (**1º Regente vê a Parte → 2º Parte vê o Ascendente**).
-  * **Estrelas Fixas & Mansões Lunares:** síntese fluida de esfera de atuação (`buildFixedStarInfluence`) sem listagem crua de casas e limpeza sintática de prefixos nas mansões (`formatMansionPurpose`).
+  * **Estrelas Fixas & Mansões Lunares:** síntese fluida de esfera de atuação (`buildFixedStarInfluence`), limpeza sintática de prefixos (`formatMansionPurpose`), arredondamento sexagesimal exato nas cúspides e sincronização automática de `calculo.mansaoLunar` com a transição de cúspide (`≤ 30'`) dos Emissores Físicos (alinhando barra lateral, Cap. 9 e PDF).
 * **Estrutura em 12 Capítulos + Bibliografia:**
   * *Introdução & Visão do Céu* → *Cap. 1 (Pilares Estruturais, Cadeia de Dispositores & Doriforia)* → *Caps. 2–4 (7 Planetas & Nodos)* → *Cap. 5 (12 Casas, Dignidades SI/Alc., Estrelas Fixas & Partes Árabes)* → *Cap. 6 (Aspectos por Jirm · Al-Bīrūnī §492, Recepção & Translação/Coleção de Luz)* → *Cap. 7 (Relacionamentos, Carreira & Raízes com Triplicidades C.4/C.9)* → *Cap. 8 (Corpo Físico & Saúde)* → *Cap. 9 (Mansões Lunares pelos 5 Emissores Físicos de Al-Kindī, Talismãs de Ressonância, Ṣāḥib al-Sahm, 5 Vetos, Daemon & Duodécimas)* → *Caps. 10–12 (Firdaria, Retornos, Profecções, RS, Direções, 12 Meses e Conclusão)*.
 * **Personalização & Exportação:** Filtros salvos por mapa, **Modo Editor (CMS)** com persistência em `db/cms.json`, e **PDF Modular** paginado via **Paged.js** (`?sections=...`).
@@ -43,7 +43,8 @@ O **Pégasus** foi concebido para unir **rigor astronômico e fidelidade histór
 * **Canopy Mobile Shell (`mobile-canopy-ui.js` & `polish.css`):** ativo exclusivamente em telas `≤ 820px` (desktop `≥ 821px` 100% inalterado), com **Top App Bar** compacta (respeitando `env(safe-area-inset-top)`), botão em pílula **`⊞ Cartões`**, **Barra Inferior Flutuante** de 5 ícones (*Hoje*, *Carta*, *Eleições*, *Talismãs*, *Mais*), *Bottom Sheets* com alça superior (*grabber*) e proteção `overscroll-behavior-y: contain`.
 * **Integração Nativa Android (`Capacitor`):**
   * **Botão/Gesto Voltar nativo:** `mobile-canopy-ui.js` escuta `Capacitor.Plugins.App.addListener("backButton")` para fechar *Bottom Sheets* e modais abertos (Manual, Horária/Backup, Novo Mapa) e retornar à aba *Carta Natal* antes de encerrar o app.
-  * **Ponte de API & Modo Offline (`local-storage-bridge.js`):** detecta ambiente nativo (`Capacitor.isNativePlatform()`), redireciona automaticamente requisições `/api/...` e `/relatorio/...` para a URL pública da API na Vercel, mantém mapas e CMS acessíveis localmente em `localStorage` e exibe aviso amigável (*toast*) em caso de perda de conexão.
+  * **Ponte de API, Modo Offline & Exportação PDF Nativa (`local-storage-bridge.js`):** detecta ambiente nativo (`Capacitor.isNativePlatform()`), redireciona `/api/...` e `/relatorio/...` para a API na Vercel, mantém mapas/CMS em `localStorage` com aviso *toast* offline e abre os relatórios (Mapa Natal, Boletim Preditivo e Dossiê) em visualizador interno em tela cheia com exportação via **`@capacitor/filesystem` + `@capacitor/share`** (e fallback para *Web Share API* / download HTML).
+  * **Configuração Android (`capacitor.config.json`):** define `server.androidScheme: "https"`, fundo `#1b2538` e plugins `SplashScreen` e `StatusBar`.
   * **CORS no Servidor (`server.js`):** libera origens do WebView nativo (`https://localhost`, `http://localhost`, `capacitor://localhost`) e domínios `*.vercel.app`, incluindo *preflight* `OPTIONS` e o cabeçalho `X-Pegasus-Mapas`.
   * **Política de Privacidade (`public/privacidade.html`):** página pública compatível com LGPD e Google Play Console, com suporte aos temas Claro e Escuro.
 
@@ -56,7 +57,7 @@ O **Pégasus** foi concebido para unir **rigor astronômico e fidelidade histór
 
 ### 2.5 Eleições Astrológicas & Talismãs (*al-Ikhtiyārāt & al-Ṭilasmāt*)
 * **Eleições:** 16 propósitos clássicos (Sahl ibn Bishr / Doroteu), Auditor Semáforo (10 regras), Eleições Planetárias, 35 Estrelas Fixas e Vértice, com Roda Dupla e `.ics`.
-* **Talismãs:** Talismãs Planetários com Quadrados Mágicos (*al-Wafq / Kameas*), 15 Estrelas Behenianas (*Picatrix*), verificação de elegibilidade natal (`evaluateNatalTalismanEligibility` bloqueando talismãs permanentes sob maléficos/retrógrados/debilitados) e sub-aba das **28 Mansões Lunares** (varredura de 20 em 20 min, bloqueio de Casas 6/8/12 em Alcabitius, **Graus de Poço — *al-Ḥufar***, **Via Combusta** com exceção de Spica e Prece Dinâmica).
+* **Talismãs:** Talismãs Planetários com Quadrados Mágicos (*al-Wafq / Kameas*), 15 Estrelas Behenianas (*Picatrix*), verificação de elegibilidade natal (`evaluateNatalTalismanEligibility` bloqueando talismãs permanentes sob maléficos/retrógrados/debilitados) e sub-aba das **28 Mansões Lunares** (varredura de 20 em 20 min, bloqueio de Casas 6/8/12 em Alcabitius, **Graus de Poço — *al-Ḥufar***, **Via Combusta** com exceção de Spica, Prece Dinâmica, exportação `.ics` e botão **`💾 Salvar Card`** para baixar a ficha completa em HTML imprimível em PDF).
 
 ### 2.6 Relacionamentos & Teste de Vínculo (*al-Muwāfaqa*)
 * **Direções no Tempo para Romance (1 Mapa ou Comparativo A × B):** as 5 técnicas clássicas completas (Profecção dos 3 Lotes, Valens Casa 7, *Tasyīr* por OA, Liberação Zodiacal de Eros L1–L3 e Revolução Solar sobre Lotes Profectados).
@@ -83,7 +84,7 @@ O **Pégasus** foi concebido para unir **rigor astronômico e fidelidade histór
 | **Interface (Frontend)** | **HTML5**, **CSS3** (Dark/Light Theme + Canopy Mobile Shell + *Safe Areas*), **JavaScript ES6 modular** |
 | **Gráficos & Impressão** | **SVG dinâmico** (`public/js/chart-wheel.js`) + **Paged.js** para paginação A4 editorial unificada nos 3 PDFs |
 | **Persistência & Deploy** | JSON local (`db/data/mapas.json`, `db/cms.json`, `db/retificacao.json`) + ponte stateless via **`localStorage`** para **Vercel** |
-| **App Mobile (Android)** | **Capacitor** (`@capacitor/core`, `@capacitor/android`) envolvendo `public/` em APK/AAB conectado à API na Vercel + `public/privacidade.html` |
+| **App Mobile (Android)** | **Capacitor** (`@capacitor/core`, `@capacitor/android`, `SplashScreen`, `StatusBar`, `Filesystem`, `Share`) envolvendo `public/` em APK/AAB conectado à API na Vercel + `public/privacidade.html` |
 | **Qualidade & Auditoria** | `scripts/audit-engine.js` (`npm run audit`) validando automaticamente cartas diurnas e noturnas |
 
 ---

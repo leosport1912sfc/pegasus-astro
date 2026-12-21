@@ -81,7 +81,7 @@ window.ManualAjudaUI = (() => {
           <div class="qe-grid-3" style="margin-top:10px;">
             <div class="qe-card" style="background:var(--bg-elevated);">
               <h4>Mapa Natal &amp; PDF Modular</h4>
-              <p style="font-size:0.8rem; margin-top:4px;">Leia na ordem: <strong>Seita → Temperamento → Almuten, Cadeia de Dispositores &amp; Doriforia → Tríade → Dignidades (SI / Alc., Cazimi &amp; In Curru Suo) → 12 Casas &amp; Partes Árabes (2 eixos) → Aspectos (Jirm) &amp; Recepção → Relacionamentos, Carreira e Raízes → Cap. 9 (Emissores Físicos, Talismãs de Ressonância, Ṣāḥib al-Sahm, 5 Vetos, Daemon e Duodécimas)</strong>. No celular, use o botão <em>⊞ Cartões</em> para saltar entre capítulos.</p>
+              <p style="font-size:0.8rem; margin-top:4px;">Leia na ordem: <strong>Seita → Temperamento → Almuten, Cadeia de Dispositores &amp; Doriforia → Tríade → Dignidades (SI / Alc., Cazimi &amp; In Curru Suo) → 12 Casas &amp; Partes Árabes (2 eixos) → Aspectos (Jirm) &amp; Recepção → Relacionamentos, Carreira e Raízes → Cap. 9 (Emissores Físicos, Talismãs de Ressonância, Ṣāḥib al-Sahm, 5 Vetos, Daemon e Duodécimas)</strong>. No desktop (≥ 1024px), ative <em>◫ Roda Fixa: ON</em> para manter a Roda SVG e os 6 KPIs fixos à esquerda; no celular, use <em>⊞ Cartões</em>.</p>
             </div>
             <div class="qe-card" style="background:var(--bg-elevated);">
               <h4>Previsões &amp; Revolução Lunar</h4>
@@ -89,7 +89,7 @@ window.ManualAjudaUI = (() => {
             </div>
             <div class="qe-card" style="background:var(--bg-elevated);">
               <h4>Eleições, Talismãs &amp; Mansões</h4>
-              <p style="font-size:0.8rem; margin-top:4px;">Valida casas em <strong>Alcabitius + regra dos 5°</strong> (proibindo Casas 6, 8 e 12 para talismãs) e aplica os <strong>5 Vetos Clássicos</strong> (sem Grau de Poço <em>al-Ḥufar</em>, sem Via Combusta, sem Lua Fora de Curso, separar maléficos e Dia/Hora Planetária), bloqueando talismãs permanentes sob maléficos ou retrógrados.</p>
+              <p style="font-size:0.8rem; margin-top:4px;">Valida casas em <strong>Alcabitius + regra dos 5°</strong> (proibindo Casas 6, 8 e 12 para talismãs) e aplica os <strong>5 Vetos Clássicos</strong> (sem Grau de Poço <em>al-Ḥufar</em>, sem Via Combusta, sem Lua Fora de Curso, separar maléficos e Dia/Hora Planetária), bloqueando talismãs permanentes sob maléficos ou retrógrados; nas 28 Mansões, use <em>💾 Salvar Card</em> ou <em>📥 Agenda (.ics)</em> para guardar cada janela.</p>
             </div>
             <div class="qe-card" style="background:var(--bg-elevated);">
               <h4>Céu de Hoje &amp; Astrologia Horária</h4>
@@ -115,7 +115,7 @@ window.ManualAjudaUI = (() => {
           <div style="margin-top:8px; font-size:0.81rem; line-height:1.55; color:var(--text-primary);">
             <p>• <strong>Backup Unificado (💾):</strong> exporte periodicamente o arquivo <code>.json</code> contendo todos os mapas natais, eventos do Diário Biográfico e cartas horárias salvas.</p>
             <p style="margin-top:4px;">• <strong>Fonte Única &amp; Direções Esféricas:</strong> mantenha as fórmulas de lotes sincronizadas entre <code>traditional.js</code>, <code>natal-prose.js</code>, <code>relationships.js</code> e <code>career-wealth.js</code>, e use sempre OA/OD/RA ou <code>placidusArcs</code> em Direções Primárias.</p>
-            <p style="margin-top:4px;">• <strong>Aplicativo Android (Capacitor) &amp; Offline:</strong> a ponte <code>local-storage-bridge.js</code> redireciona <code>/api/...</code> e <code>/relatorio/...</code> para a API na Vercel em ambiente nativo, exibe aviso amigável offline e preserva seus mapas no dispositivo; <code>mobile-canopy-ui.js</code> trata o botão <em>Voltar</em> nativo do Android.</p>
+            <p style="margin-top:4px;">• <strong>Aplicativo Android (Capacitor), PDF &amp; Offline:</strong> a ponte <code>local-storage-bridge.js</code> redireciona <code>/api/...</code> e <code>/relatorio/...</code> para a Vercel, abre relatórios em visualizador interno com exportação via <code>Filesystem + Share</code>, exibe aviso amigável offline e preserva seus mapas no dispositivo; <code>mobile-canopy-ui.js</code> trata o botão <em>Voltar</em> nativo do Android.</p>
             <p style="margin-top:4px;">• <strong>Privacidade (LGPD / Play Store):</strong> consulte a política pública em <a href="/privacidade.html" target="_blank" rel="noopener" style="color:var(--accent-strong); text-decoration:underline;"><code>/privacidade.html</code></a>.</p>
             <p style="margin-top:4px;">• <strong>Auditoria Automática:</strong> antes de qualquer commit ou deploy, rode <code>node -c server.js</code> e <code>npm run audit</code> para validar automaticamente um mapa Diurno e um Noturno.</p>
           </div>
