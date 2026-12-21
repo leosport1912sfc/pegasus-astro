@@ -109,12 +109,14 @@ window.ManualAjudaUI = (() => {
         <!-- 4. PROTOCOLO DE MANUTENÇÃO -->
         <details class="interp-item" style="margin-bottom:0;">
           <summary style="cursor:pointer; font-weight:700; color:var(--accent-strong); list-style:none; display:flex; justify-content:space-between; align-items:center;">
-            <span>4. Checklist de Manutenção, Backup &amp; Auditoria</span>
+            <span>4. Checklist de Manutenção, Backup, App Android &amp; Auditoria</span>
             <span class="pill">Anti-Regressão ▾</span>
           </summary>
           <div style="margin-top:8px; font-size:0.81rem; line-height:1.55; color:var(--text-primary);">
             <p>• <strong>Backup Unificado (💾):</strong> exporte periodicamente o arquivo <code>.json</code> contendo todos os mapas natais, eventos do Diário Biográfico e cartas horárias salvas.</p>
             <p style="margin-top:4px;">• <strong>Fonte Única &amp; Direções Esféricas:</strong> mantenha as fórmulas de lotes sincronizadas entre <code>traditional.js</code>, <code>natal-prose.js</code>, <code>relationships.js</code> e <code>career-wealth.js</code>, e use sempre OA/OD/RA ou <code>placidusArcs</code> em Direções Primárias.</p>
+            <p style="margin-top:4px;">• <strong>Aplicativo Android (Capacitor) &amp; Offline:</strong> a ponte <code>local-storage-bridge.js</code> redireciona <code>/api/...</code> e <code>/relatorio/...</code> para a API na Vercel em ambiente nativo, exibe aviso amigável offline e preserva seus mapas no dispositivo; <code>mobile-canopy-ui.js</code> trata o botão <em>Voltar</em> nativo do Android.</p>
+            <p style="margin-top:4px;">• <strong>Privacidade (LGPD / Play Store):</strong> consulte a política pública em <a href="/privacidade.html" target="_blank" rel="noopener" style="color:var(--accent-strong); text-decoration:underline;"><code>/privacidade.html</code></a>.</p>
             <p style="margin-top:4px;">• <strong>Auditoria Automática:</strong> antes de qualquer commit ou deploy, rode <code>node -c server.js</code> e <code>npm run audit</code> para validar automaticamente um mapa Diurno e um Noturno.</p>
           </div>
         </details>

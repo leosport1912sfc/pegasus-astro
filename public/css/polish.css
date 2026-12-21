@@ -1673,3 +1673,263 @@ details[open]>summary .pill {
         gap: 8px;
     }
 }
+
+/* ==========================================================================
+   DESKTOP SPLIT-SCREEN (RODA ASTROLÓGICA FIXA À ESQUERDA · >= 1024px)
+   Mobile (<= 820px) e Tablet (<= 1023px) permanecem 100% inalterados.
+   ========================================================================== */
+.pegasus-desktop-workspace {
+    grid-column: 1 / -1;
+    width: 100%;
+}
+
+.pegasus-wheel-sidebar,
+.btn-desktop-only {
+    display: none;
+}
+
+@media (min-width: 1024px) {
+    .btn-desktop-only {
+        display: inline-flex;
+    }
+
+    .pegasus-desktop-workspace.is-split {
+        display: grid;
+        grid-template-columns: 410px minmax(0, 1fr);
+        gap: 20px;
+        align-items: start;
+        width: 100%;
+    }
+
+    .pegasus-desktop-workspace.is-split .pegasus-wheel-sidebar {
+        grid-column: 1 !important;
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+        position: sticky;
+        top: 96px;
+        max-height: none;
+        overflow: visible;
+        padding: 13px 14px;
+        border-radius: var(--radius-lg);
+        background: var(--bg-card);
+        border: 1px solid var(--border-strong);
+        box-shadow: var(--shadow-card);
+    }
+
+    .pws-header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 8px;
+        padding-bottom: 7px;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .pws-title {
+        font-size: 1.02rem;
+        line-height: 1.18;
+        margin: 2px 0 0;
+        color: var(--text-primary);
+    }
+
+    .pws-wheel-stage {
+        background: var(--bg-elevated);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 8px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+    }
+
+    .pws-wheel-stage svg {
+        width: 100% !important;
+        max-width: 320px !important;
+        height: auto !important;
+        display: block;
+    }
+
+    .pws-wheel-stage p {
+        margin: 0 !important;
+        font-size: 0.7rem !important;
+        line-height: 1.35 !important;
+        text-align: center;
+    }
+
+    .pws-kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+    }
+
+    .pws-kpi {
+        background: var(--bg-elevated);
+        border: 1px solid var(--border);
+        border-radius: 9px;
+        padding: 5px 8px;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .pws-kpi span {
+        display: block;
+        font-size: 0.64rem;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--accent-strong);
+        margin-bottom: 2px;
+    }
+
+    .pws-kpi strong {
+        display: block;
+        font-size: 0.8rem;
+        color: var(--text-primary);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .pws-meta-bar {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        flex-wrap: wrap;
+        font-size: 0.76rem;
+        color: var(--text-secondary);
+        padding: 8px 10px;
+        border-radius: 10px;
+        background: var(--accent-soft);
+        border: 1px solid var(--border);
+    }
+
+    .pws-meta-bar strong {
+        color: var(--text-primary);
+    }
+
+    .pws-quick-nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;
+        padding-top: 8px;
+        border-top: 1px solid var(--border);
+    }
+
+    .pws-nav-chip {
+        display: inline-flex !important;
+        align-items: center;
+        justify-content: center;
+        padding: 4px 8px !important;
+        border-radius: 8px !important;
+        font-size: 0.72rem !important;
+        font-weight: 600;
+        border: 1px solid var(--border);
+        background: var(--bg-elevated);
+        color: var(--text-secondary) !important;
+        text-decoration: none;
+        transition: background 0.15s var(--ease-ui), color 0.15s var(--ease-ui), border-color 0.15s var(--ease-ui);
+    }
+
+    .pws-nav-chip:hover {
+        background: var(--accent-soft);
+        border-color: var(--border-strong);
+        color: var(--accent-strong) !important;
+    }
+
+    .pegasus-desktop-workspace.is-split .doc-sheet {
+        grid-column: 2 !important;
+        min-width: 0;
+        max-width: 100%;
+        width: 100%;
+        margin: 0;
+    }
+
+    /* Oculta a roda duplicada dentro de #doc-visao enquanto a coluna fixa estiver ativa */
+    .pegasus-desktop-workspace.is-split .natal-inline-wheel {
+        display: none;
+    }
+
+    /* Modo leitura expandida (Split-Screen desligado) */
+    .pegasus-desktop-workspace.is-single .pegasus-wheel-sidebar {
+        display: none;
+    }
+
+    .pegasus-desktop-workspace.is-single .doc-sheet {
+        grid-column: auto !important;
+        max-width: 980px;
+        margin: 0 auto;
+    }
+}
+
+@media (min-width: 1320px) {
+    .pegasus-desktop-workspace.is-split {
+        grid-template-columns: 430px minmax(0, 1fr);
+        gap: 24px;
+    }
+}
+
+/* ==========================================================================
+   SKELETON LOADER (ASTROLÁBIO DISCRETO ENQUANTO CALCULA)
+   ========================================================================== */
+@keyframes pegasusShimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+}
+
+@keyframes pegasusSpinSlow {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+.pegasus-skeleton-card {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 20px;
+}
+
+.pegasus-skeleton-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.pegasus-skeleton-astrolabe {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 1.5px solid var(--border-strong);
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.1rem;
+    animation: pegasusSpinSlow 3.6s linear infinite;
+}
+
+.pegasus-skeleton-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.pegasus-skeleton-line {
+    border-radius: 10px;
+    background: linear-gradient(
+        90deg,
+        var(--bg-elevated) 25%,
+        var(--bg-hover) 50%,
+        var(--bg-elevated) 75%
+    );
+    background-size: 200% 100%;
+    animation: pegasusShimmer 1.45s ease-in-out infinite;
+}
+
+@media (max-width: 768px) {
+    .pegasus-skeleton-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

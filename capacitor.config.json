@@ -1,5 +1,11 @@
 {
   "appId": "br.com.pegasus.astrologia",
-  "appName": "Pégasus — Astrologia Clássica",
-  "webDir": "public"
+  "appName": "Pégasus Astrologia",
+  "webDir": "public",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "backgroundColor": "#0f172a"
+  }
 }

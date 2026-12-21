@@ -1,6 +1,6 @@
 # ✦ Pégasus — Documentação de Contexto e Apresentação do Projeto
 
-**Projeto:** Pégasus — Plataforma Web de Astrologia Árabe & Medieval (*ʿIlm Aḥkām al-Nujūm*)  
+**Projeto:** Pégasus — Plataforma Web e App Android de Astrologia Árabe & Medieval (*ʿIlm Aḥkām al-Nujūm*)  
 **Autor / Desenvolvedor:** Leonardo Igor Araujo de Souza  
 **Repositório:** `https://github.com/leosport1912sfc/pegasus-astro`  
 **Escopo Doutrinário:** Tradição Clássica (Helenística, Persa, Árabe e Medieval Europeia)
@@ -17,7 +17,7 @@ A astrologia árabe e medieval (*ʿIlm Aḥkām al-Nujūm* — a Ciência dos Ju
 3. **Inconsistência doutrinária:** aplicações genéricas frequentemente misturam fórmulas de épocas e tradições distintas sem transparência sobre os parâmetros adotados.
 
 ### 1.2 Justificativa e Proposta de Valor
-O **Pégasus** foi concebido para unir **rigor astronômico e fidelidade histórica** a uma **experiência editorial didática e moderna** tanto no desktop quanto no celular (via *Mobile App Shell* inspirado no Canopy). A aplicação centraliza, sob uma **base de cálculos única**, os quatro grandes pilares da tradição árabe-medieval:
+O **Pégasus** foi concebido para unir **rigor astronômico e fidelidade histórica** a uma **experiência editorial didática e moderna** tanto no desktop quanto no celular (via *Mobile App Shell* inspirado no Canopy e empacotamento Android via **Capacitor**). A aplicação centraliza, sob uma **base de cálculos única**, os quatro grandes pilares da tradição árabe-medieval:
 
 * **Astrologia Natal (*Mawālīd*)**
 * **Astrologia Preditiva (*Taḥāwīl*)**
@@ -39,11 +39,13 @@ O **Pégasus** foi concebido para unir **rigor astronômico e fidelidade histór
   * *Introdução & Visão do Céu* → *Cap. 1 (Pilares Estruturais, Cadeia de Dispositores & Doriforia)* → *Caps. 2–4 (7 Planetas & Nodos)* → *Cap. 5 (12 Casas, Dignidades SI/Alc., Estrelas Fixas & Partes Árabes)* → *Cap. 6 (Aspectos por Jirm · Al-Bīrūnī §492, Recepção & Translação/Coleção de Luz)* → *Cap. 7 (Relacionamentos, Carreira & Raízes com Triplicidades C.4/C.9)* → *Cap. 8 (Corpo Físico & Saúde)* → *Cap. 9 (Mansões Lunares pelos 5 Emissores Físicos de Al-Kindī, Talismãs de Ressonância, Ṣāḥib al-Sahm, 5 Vetos, Daemon & Duodécimas)* → *Caps. 10–12 (Firdaria, Retornos, Profecções, RS, Direções, 12 Meses e Conclusão)*.
 * **Personalização & Exportação:** Filtros salvos por mapa, **Modo Editor (CMS)** com persistência em `db/cms.json`, e **PDF Modular** paginado via **Paged.js** (`?sections=...`).
 
-### 2.2 Experiência Mobile Estilo App (`mobile-canopy-ui.js`)
-* Ativo exclusivamente em telas `≤ 820px` (desktop `≥ 821px` 100% inalterado).
-* **Top App Bar compacta:** emblema, módulo ativo + data, seletor de mapa clicável (abre *Bottom Sheet* para trocar, criar, editar ou excluir) e botão em pílula **`⊞ Cartões`** para salto rápido às seções da tela.
-* **Barra Inferior Flutuante (*Bottom Tab Bar*):** dock arredondado de 5 ícones (*Hoje*, *Carta*, *Eleições*, *Talismãs*, *Mais*) com respeito à *safe-area* de iOS/Android.
-* **Bottom Sheets com alça superior (*grabber*):** menus deslizantes para *Cartões da Carta Natal* (14 capítulos), *Cartões do Dia* e *Módulos & Ajustes* (*Previsões*, *Relacionamentos*, *Carreira*, *Vitalidade*, *Retificação*, *Horária*, *Manual*, *Backup*, *PDF* e *Tema*).
+### 2.2 Experiência Mobile Estilo App & Empacotamento Android (`Capacitor`)
+* **Canopy Mobile Shell (`mobile-canopy-ui.js` & `polish.css`):** ativo exclusivamente em telas `≤ 820px` (desktop `≥ 821px` 100% inalterado), com **Top App Bar** compacta (respeitando `env(safe-area-inset-top)`), botão em pílula **`⊞ Cartões`**, **Barra Inferior Flutuante** de 5 ícones (*Hoje*, *Carta*, *Eleições*, *Talismãs*, *Mais*), *Bottom Sheets* com alça superior (*grabber*) e proteção `overscroll-behavior-y: contain`.
+* **Integração Nativa Android (`Capacitor`):**
+  * **Botão/Gesto Voltar nativo:** `mobile-canopy-ui.js` escuta `Capacitor.Plugins.App.addListener("backButton")` para fechar *Bottom Sheets* e modais abertos (Manual, Horária/Backup, Novo Mapa) e retornar à aba *Carta Natal* antes de encerrar o app.
+  * **Ponte de API & Modo Offline (`local-storage-bridge.js`):** detecta ambiente nativo (`Capacitor.isNativePlatform()`), redireciona automaticamente requisições `/api/...` e `/relatorio/...` para a URL pública da API na Vercel, mantém mapas e CMS acessíveis localmente em `localStorage` e exibe aviso amigável (*toast*) em caso de perda de conexão.
+  * **CORS no Servidor (`server.js`):** libera origens do WebView nativo (`https://localhost`, `http://localhost`, `capacitor://localhost`) e domínios `*.vercel.app`, incluindo *preflight* `OPTIONS` e o cabeçalho `X-Pegasus-Mapas`.
+  * **Política de Privacidade (`public/privacidade.html`):** página pública compatível com LGPD e Google Play Console, com suporte aos temas Claro e Escuro.
 
 ### 2.3 Céu de Hoje & Trânsitos (*al-ʿUbūr wa-l-Sāʿāt*)
 * Roda Dupla SVG (*Natal × Trânsito*), Horas Planetárias locais (24h), Relógio Lunar 24h (*Void of Course*, Via Combusta, *al-Muḥāq*, Mansão atual), Panorama das 6 Áreas da Vida, **Filtro de Cronocratores** (`filterCronocratorTransits`, orbe ≤ 2°), Graus Nobres (*Sharaf*), Estrelas Fixas ativas, Cruzamentos do Vértice, **Calendário Anual Mundano** (4 Ingressos Sazonais, retrogradações e Grande Conjunção) e `.ics`.
@@ -75,12 +77,13 @@ O **Pégasus** foi concebido para unir **rigor astronômico e fidelidade histór
 
 | Camada | Tecnologias e Responsabilidades |
 | :--- | :--- |
-| **Runtime & Servidor** | **Node.js (18+)** + **Express 4** (`server.js` e rotas modulares em `routes/`) |
+| **Runtime & Servidor** | **Node.js (18+)** + **Express 4** (`server.js` com CORS para Capacitor/Vercel e rotas modulares em `routes/`) |
 | **Motor Astronômico** | **`astronomy-engine`** (efemérides geocêntricas tropicais, velocidades diárias, fases, eclipses e cálculos solares/lunares) |
 | **Motor Doutrinário & Textual** | **`engine/traditional.js`**, **`engine/contextual-matrices.js`**, **`engine/texts.js`** e **`engine/natal-prose.js`** (CommonJS) |
-| **Interface (Frontend)** | **HTML5**, **CSS3** (Dark/Light Theme + Canopy Mobile Shell), **JavaScript ES6 modular** |
+| **Interface (Frontend)** | **HTML5**, **CSS3** (Dark/Light Theme + Canopy Mobile Shell + *Safe Areas*), **JavaScript ES6 modular** |
 | **Gráficos & Impressão** | **SVG dinâmico** (`public/js/chart-wheel.js`) + **Paged.js** para paginação A4 editorial unificada nos 3 PDFs |
 | **Persistência & Deploy** | JSON local (`db/data/mapas.json`, `db/cms.json`, `db/retificacao.json`) + ponte stateless via **`localStorage`** para **Vercel** |
+| **App Mobile (Android)** | **Capacitor** (`@capacitor/core`, `@capacitor/android`) envolvendo `public/` em APK/AAB conectado à API na Vercel + `public/privacidade.html` |
 | **Qualidade & Auditoria** | `scripts/audit-engine.js` (`npm run audit`) validando automaticamente cartas diurnas e noturnas |
 
 ---

@@ -1,6 +1,6 @@
 # ✦ Pégasus — Astrologia Árabe & Medieval
 
-Aplicação web full-stack dedicada aos **4 pilares clássicos** da astrologia árabe e medieval (*ʿIlm Aḥkām al-Nujūm*): **Natal (*Mawālīd*)**, **Previsões (*Taḥāwīl*)**, **Eleições e Talismãs (*al-Ikhtiyārāt & al-Ṭilasmāt*)** e **Horária (*al-Masāʾil*)**, fundamentada em **Al-Bīrūnī**, **Abū Maʿshar**, **Al-Kindī**, **Māshāʾallāh**, **Sahl ibn Bishr**, **Al-Qabīṣī (Alcabitius)**, **Doroteu de Sídon**, **Vettius Valens**, **Abraham Ibn Ezra**, **Guido Bonatti** e no ***Ghāyat al-Ḥakīm* (*Picatrix*)**.
+Aplicação web full-stack (e empacotável para Android via **Capacitor**) dedicada aos **4 pilares clássicos** da astrologia árabe e medieval (*ʿIlm Aḥkām al-Nujūm*): **Natal (*Mawālīd*)**, **Previsões (*Taḥāwīl*)**, **Eleições e Talismãs (*al-Ikhtiyārāt & al-Ṭilasmāt*)** e **Horária (*al-Masāʾil*)**, fundamentada em **Al-Bīrūnī**, **Abū Maʿshar**, **Al-Kindī**, **Māshāʾallāh**, **Sahl ibn Bishr**, **Al-Qabīṣī (Alcabitius)**, **Doroteu de Sídon**, **Vettius Valens**, **Abraham Ibn Ezra**, **Guido Bonatti** e no ***Ghāyat al-Ḥakīm* (*Picatrix*)**.
 
 > Para uma apresentação completa do projeto — incluindo justificativa, fluxo de uso, detalhamento matemático dos cálculos e referências bibliográficas — consulte **[`DOCUMENTACAO-CONTEXTO.md`](./DOCUMENTACAO-CONTEXTO.md)**.
 
@@ -15,8 +15,9 @@ Aplicação web full-stack dedicada aos **4 pilares clássicos** da astrologia �
   * **Capítulo 9 — Mansões Lunares, Talismãs e Duodécimas:** Quadro dos **Emissores Físicos** sob a ótica dos raios (*De Radiis* de Al-Kindī) filtrado por 5 critérios objetivos (*Lua*, *Regente do Ascendente*, *Planetas nos Ângulos*, *Sol se Hyleg* e *Almuten se angular*), detecção automática de transição de cúspide (`≤ 30'`), **Talismãs de Ressonância Natal & Eleições Periódicas** (*Picatrix*), bloqueio de talismãs permanentes sob maléficos/retrógrados (`evaluateNatalTalismanEligibility`), **Eleições Financeiras pelo Senhor da Parte da Fortuna (*Ṣāḥib al-Sahm*)**, **Checklist dos 5 Vetos Clássicos**, *Daemon* e Duodécimas Partes.
 * **Relatórios Editoriais em PDF Unificados (Paged.js):**
   * **Mapa Natal**, **Boletim Preditivo** e **Dossiê de Relacionamentos** compartilham o mesmo padrão editorial de livro impresso: **Capa Editorial** dedicada, paginação A4 com **Paged.js**, numeração automática, tema claro/escuro sincronizado, tabelas com larguras travadas, cartões proporcionais e **PDF Modular** (`?sections=...`) no Mapa Natal.
-* **Experiência Mobile Estilo App (`mobile-canopy-ui.js`):**
-  * Layout dedicado exclusivamente a telas mobile (`≤ 820px`, mantendo o desktop 100% inalterado): **Top App Bar** compacta com seletor de mapas em *Bottom Sheet* e botão **`⊞ Cartões`** para salto rápido entre seções, **Barra Inferior Flutuante (*Bottom Tab Bar*)** de 5 ícones (*Hoje*, *Carta*, *Eleições*, *Talismãs*, *Mais*) com suporte a *safe-area* e menu *Mais & Ajustes*.
+* **Experiência Mobile Estilo App & Android (`Capacitor`):**
+  * Layout dedicado exclusivamente a telas mobile (`≤ 820px`, mantendo o desktop 100% inalterado): **Top App Bar** compacta (`safe-area-inset-top`), seletor de mapas em *Bottom Sheet*, botão **`⊞ Cartões`**, **Barra Inferior Flutuante (*Bottom Tab Bar*)** de 5 ícones (*Hoje*, *Carta*, *Eleições*, *Talismãs*, *Mais*), proteção `overscroll-behavior-y: contain` e suporte ao **botão Voltar nativo do Android**.
+  * **Ponte Nativa & Offline (`local-storage-bridge.js` + CORS no `server.js`):** redirecionamento automático de `/api/...` e `/relatorio/...` para a API na Vercel no app Android (Capacitor), aviso amigável offline (*toast*), persistência local de mapas e **Política de Privacidade pública** (`public/privacidade.html`) pronta para a Google Play Console.
 * **Céu de Hoje & Trânsitos (*al-ʿUbūr wa-l-Sāʿāt*):** Horas Planetárias locais (24h), Relógio Lunar 24h (*Void of Course*, Via Combusta, *al-Muḥāq*, Mansão atual), 6 Áreas da Vida, **Filtro de Cronocratores** (`filterCronocratorTransits`, orbe ≤ 2°), Graus Nobres (*Sharaf*), Estrelas Fixas do dia, Vértice, **Calendário Anual Mundano** (4 Ingressos Sazonais, retrogradações e Grande Conjunção) e painel *O Dia e a Semana pela Frente* com `.ics`.
 * **Previsões Integradas & Revolução Lunar (*Taḥāwīl*):**
   * Organizada em **4 sub-abas limpas** (*Visão Geral & Síntese*, *Anual & Mensal*, *Grandes Ciclos* e *Direções & Lotes*) com indicador visual da hierarquia **Macro → Meso → Micro** e **Síntese dos 4 Relógios Medievais** (`synthesizeFourClocksForecast`: Firdaria + Direções Primárias/Divisor + Profecção Anual + Revolução Solar).
@@ -47,12 +48,13 @@ Aplicação web full-stack dedicada aos **4 pilares clássicos** da astrologia �
 
 ## 🛠️ Stack & Arquitetura
 
-* **Backend:** Node.js, Express, `astronomy-engine`, `multer`
-* **Frontend:** HTML5, CSS3 (Tema Escuro/Claro + Mobile App Shell estilo Canopy), JavaScript modular, SVG dinâmico (`chart-wheel.js`), Paged.js (PDF)
-* **Persistência:** Armazenamento JSON local (`db/database.js`, `db/cms.json`) + ponte `localStorage` (`local-storage-bridge.js`) para deploy stateless na **Vercel**
+* **Backend:** Node.js, Express (com CORS para Capacitor/Vercel), `astronomy-engine`, `multer`
+* **Frontend:** HTML5, CSS3 (Tema Escuro/Claro + Mobile App Shell estilo Canopy + *Safe Areas*), JavaScript modular, SVG dinâmico (`chart-wheel.js`), Paged.js (PDF)
+* **Persistência & API:** Armazenamento JSON local (`db/database.js`, `db/cms.json`) + ponte `localStorage` (`local-storage-bridge.js`) para deploy stateless na **Vercel** e fallback offline
+* **Empacotamento Android:** **Capacitor** (`@capacitor/core`, `@capacitor/cli`, `@capacitor/android`) envolvendo `public/` para geração de APK/AAB
 
 ```text
-├── server.js                        # Servidor Express, rotas principais e gerador PDF Modular
+├── server.js                        # Servidor Express, CORS (Capacitor/Vercel), rotas e gerador PDF Modular
 ├── DOCUMENTACAO-CONTEXTO.md         # Documentação completa de apresentação, técnicas, cálculos e referências
 ├── scripts/
 │   └── audit-engine.js              # Auditoria automática (npm run audit · mapa diurno e noturno)
@@ -79,8 +81,9 @@ Aplicação web full-stack dedicada aos **4 pilares clássicos** da astrologia �
 │   └── rectification/               # Animodar, Trutina de Hermes, Engenharia Reversa e Calibração Naibod
 └── public/
     ├── index.html                   # Interface principal (9 abas + ferramentas complementares)
-    ├── css/styles.css & polish.css  # Estilos responsivos (Dark/Light Theme + Canopy Mobile Shell)
-    └── js/                          # Controladores de UI, Mobile Canopy UI, Roda SVG, Manual + Glossário e Backup
+    ├── privacidade.html             # Política de Privacidade pública (LGPD & Google Play Store)
+    ├── css/styles.css & polish.css  # Estilos responsivos (Dark/Light Theme + Canopy Mobile Shell + Safe Areas)
+    └── js/                          # Controladores de UI, Mobile Canopy UI, Bridge Capacitor/Offline, Roda SVG e Manual
 ```
 
 ---
@@ -107,6 +110,19 @@ Acesse em **`http://localhost:3000`**.
 node -c server.js
 npm run audit
 ```
+
+### Empacotamento Android (Capacitor · APK / AAB)
+
+1. Configure a URL pública da Vercel em `public/js/local-storage-bridge.js` (`DEFAULT_CAPACITOR_API_BASE`).
+2. Mantenha o projeto em um caminho sem acentos e fora do OneDrive (ex.: `C:\Projetos\pegasus-astrologia`) para evitar bloqueios do Gradle no Windows.
+3. Sincronize e abra no Android Studio:
+
+```bash
+npx cap sync android
+npx cap open android
+```
+
+> **Nota de compatibilidade:** no Android Studio Panda 2 (`2025.3.2`), garanta que `android/build.gradle` utilize `com.android.tools.build:gradle:9.1.0` (ou atualize o Android Studio para suportar AGP `9.4.1`).
 
 ---
 

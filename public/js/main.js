@@ -219,6 +219,7 @@ const State = {
   prevTransitsFilter: loadPrevTransitsFilter(),
   editMode: false,
   showToc: false,
+  splitScreen: localStorage.getItem("pegasus_split_screen") !== "0",
   detailStack: []
 };
 window.State = State;
@@ -282,12 +283,12 @@ function addYearsToIso(isoDate, deltaYears) {
 
 function getMansionImgTag(num, nome = "") {
   const url = State.imagens?.mansoes?.[Number(num)];
-  return url ? `<img src="${url}" alt="Mansão ${num} — ${nome}" class="mansion-img" onerror="this.style.display='none'" />` : "";
+  return url ? `<img src="${url}" alt="Mansão ${num} — ${nome}" class="mansion-img" loading="lazy" decoding="async" onerror="this.style.display='none'" />` : "";
 }
 
 function getChapterBannerTag(key, alt = "") {
   const url = State.imagens?.capitulos?.[key];
-  return url ? `<img src="${url}" alt="${alt}" class="chapter-banner" data-cms-img="banner_${key}" onerror="this.style.display='none'" />` : "";
+  return url ? `<img src="${url}" alt="${alt}" class="chapter-banner" data-cms-img="banner_${key}" loading="lazy" decoding="async" onerror="this.style.display='none'" />` : "";
 }
 
 function buildTabBannerCard(key, alt = "") {
@@ -706,6 +707,26 @@ async function carregarHojeRapido() {
   }
 }
 
+function buildSkeletonLoaderHTML(label = "Calculando efemérides e dignidades...") {
+  return `
+    <section class="card col-12 pegasus-skeleton-card" aria-busy="true" aria-label="${label}">
+      <div class="pegasus-skeleton-head">
+        <span class="pegasus-skeleton-astrolabe" aria-hidden="true">✦</span>
+        <div>
+          <div class="pegasus-skeleton-line" style="width:190px; height:12px; margin-bottom:6px;"></div>
+          <div class="pegasus-skeleton-line" style="width:300px; height:18px;"></div>
+        </div>
+      </div>
+      <div class="pegasus-skeleton-grid">
+        <div class="pegasus-skeleton-line" style="height:88px;"></div>
+        <div class="pegasus-skeleton-line" style="height:88px;"></div>
+        <div class="pegasus-skeleton-line" style="height:88px;"></div>
+      </div>
+      <div class="pegasus-skeleton-line" style="width:100%; height:14px;"></div>
+      <div class="pegasus-skeleton-line" style="width:82%; height:14px;"></div>
+    </section>`;
+}
+
 async function carregarCalculoAtivo() {
   if (!State.activeId) {
     State.calculoAtivo = null;
@@ -750,6 +771,9 @@ async function carregarCalculoAtivo() {
 }
 
 async function carregarMapas() {
+  if (elContent && !State.calculoAtivo) {
+    elContent.innerHTML = buildSkeletonLoaderHTML("Carregando mapas e efemérides...");
+  }
   await Promise.all([carregarImagens(), carregarCms()]);
   const res = await fetch("/api/mapas");
   State.mapas = await res.json();
@@ -1409,7 +1433,50 @@ function render() {
     );
     const mansaoNatalImg = getMansionImgTag(c.mansaoLunar.numero, c.mansaoLunar.nome);
 
+    const splitSidebarHtml = `
+        <aside class="pegasus-wheel-sidebar" id="chart-wheel-container" aria-label="Roda Astrológica Fixa">
+            <div class="pws-header">
+                <div>
+                    <span class="kicker">KHARĪṬAT AL-MAWLID</span>
+                    <h3 class="serif-title pws-title">${mapa.nome}</h3>
+                </div>
+                <span class="pill pill-ok">Seita ${c.seita}</span>
+            </div>
+            <div class="pws-wheel-stage">${diagramaSvg}</div>
+            <div class="pws-kpi-grid">
+                <div class="pws-kpi"><span>Ascendente</span><strong>${c.angulos.asc.formatado}</strong></div>
+                <div class="pws-kpi"><span>Almuten Figuris</span><strong>${c.almuten.vencedor} (${c.almuten.pontos} pts)</strong></div>
+                <div class="pws-kpi"><span>Sol · C.${c.planetas.Sol.house}</span><strong>${c.planetas.Sol.formatado}</strong></div>
+                <div class="pws-kpi"><span>Lua · C.${c.planetas.Lua.house}</span><strong>${c.planetas.Lua.formatado}</strong></div>
+                <div class="pws-kpi"><span>Senhor do Ano</span><strong>${c.profeccoes?.atual?.senhorAno || "—"} (C.${c.profeccoes?.atual?.casa || "—"})</strong></div>
+                <div class="pws-kpi"><span>Lote da Fortuna</span><strong>${c.partes?.[0]?.formatado || "—"} (C.${c.partes?.[0]?.house || "—"})</strong></div>
+            </div>
+            <div class="pws-meta-bar">
+                <span>Temperamento: <strong>${c.temperamentoInfo.principal}</strong></span>
+                <span>Mansão: <strong>#${c.mansaoLunar.numero} ${c.mansaoLunar.nome}</strong></span>
+            </div>
+            <div class="pws-quick-nav" aria-label="Atalhos dos capítulos">
+                <a href="#doc-intro" class="toc-link pws-nav-chip">Intro</a>
+                <a href="#doc-visao" class="toc-link pws-nav-chip">Visão</a>
+                <a href="#doc-cap1" class="toc-link pws-nav-chip">Cap. 1</a>
+                <a href="#doc-cap2" class="toc-link pws-nav-chip">Cap. 2</a>
+                <a href="#doc-cap3" class="toc-link pws-nav-chip">Cap. 3</a>
+                <a href="#doc-cap4" class="toc-link pws-nav-chip">Cap. 4</a>
+                <a href="#doc-cap5" class="toc-link pws-nav-chip">Cap. 5</a>
+                <a href="#doc-cap6" class="toc-link pws-nav-chip">Cap. 6</a>
+                <a href="#doc-cap7" class="toc-link pws-nav-chip">Cap. 7</a>
+                <a href="#doc-cap8" class="toc-link pws-nav-chip">Cap. 8</a>
+                <a href="#doc-cap9" class="toc-link pws-nav-chip">Cap. 9</a>
+                <a href="#doc-cap10" class="toc-link pws-nav-chip">Cap. 10</a>
+                <a href="#doc-cap11" class="toc-link pws-nav-chip">Cap. 11</a>
+                <a href="#doc-cap12" class="toc-link pws-nav-chip">Cap. 12</a>
+                <a href="#doc-bib" class="toc-link pws-nav-chip">Bib.</a>
+            </div>
+        </aside>`;
+
     elContent.innerHTML = `
+        <div class="pegasus-desktop-workspace ${State.splitScreen ? "is-split" : "is-single"}">
+        ${splitSidebarHtml}
         <div class="doc-sheet">
             <section class="doc-section" style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; padding:14px 20px;">
                 <div class="muted" style="font-size:0.82rem;">
@@ -1418,6 +1485,9 @@ function render() {
                     <strong>${aspectosFiltrados.length}</strong> aspectos
                 </div>
                 <div style="display:flex; flex-wrap:wrap; gap:8px;">
+                    <button type="button" class="btn btn-sm ${State.splitScreen ? "btn-primary" : "btn-ghost"} btn-desktop-only" id="btn-toggle-split" title="Fixar ou ocultar a roda astrológica lateral no desktop">
+                        ${State.splitScreen ? "◫ Roda Fixa: ON" : "▣ Roda Fixa: OFF"}
+                    </button>
                     <button type="button" class="btn btn-sm ${State.showToc ? "btn-primary" : "btn-ghost"}" id="btn-toggle-toc">
                         ${State.showToc ? "✕ Ocultar Sumário" : "☰ Mostrar Sumário"}
                     </button>
@@ -1476,7 +1546,7 @@ function render() {
                     <strong>Parâmetros Técnicos Utilizados:</strong> Zodíaco Tropical · Coordenadas Geocêntricas · Regentes Tradicionais (7 planetas clássicos) · Casas de Signos Inteiros (regências) + Alcabitius Semi-Arco c/ Regra dos 5° (força acidental e direções) · Nodos Médios · Orbes por Mediedades · Termos Egípcios · Triplicidades de Doroteu · Faces Caldeias · Inversão de Partes por Seita.
                 </div>
 
-                <div style="margin:14px 0;">${diagramaSvg}</div>
+                <div class="natal-inline-wheel" style="margin:14px 0;">${diagramaSvg}</div>
 
                 <div class="visao-twin-grid">
                     <div class="visao-box">
@@ -1959,6 +2029,7 @@ function render() {
                 <h2 class="serif-title" data-cms-global="title_bib" style="margin:6px 0 12px; border-left:3.5px solid var(--accent); padding-left:12px;">Bibliografia Básica: Fontes e Referências de Estudo</h2>
                 ${(c.bibliografia || []).map((b, i) => `<div class="guide-note" style="color:var(--text-primary);"><p><strong>${i + 1}.</strong> ${b}</p></div>`).join("")}
             </section>
+        </div>
         </div>`;
 
     applyCmsEdits(mapa.id);
@@ -3215,6 +3286,12 @@ elContent.addEventListener("click", async (e) => {
     return;
   }
 
+  if (e.target.id === "btn-toggle-split") {
+    State.splitScreen = !State.splitScreen;
+    try { localStorage.setItem("pegasus_split_screen", State.splitScreen ? "1" : "0"); } catch (_) { }
+    render();
+    return;
+  }
   if (e.target.id === "btn-toggle-toc") { State.showToc = !State.showToc; render(); return; }
   if (e.target.id === "btn-fechar-toc") { State.showToc = false; render(); return; }
   if (e.target.id === "btn-ir-filtros") { State.activeTab = "filtros"; document.querySelectorAll(".tab-btn").forEach((el) => el.classList.remove("active")); render(); return; }
