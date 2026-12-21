@@ -40,8 +40,12 @@
                         </div>
 
                         <div class="global-actions">
-                            <button type="button" class="btn btn-ghost btn-sm" id="btn-toggle-editor">✎ Modo
-                                Editor</button>
+                            <details class="tools-dropdown" id="pegasus-tools-dropdown">
+                                <summary class="btn btn-ghost btn-sm tools-dropdown-trigger" aria-label="Mais ferramentas">⋯ Ferramentas ▾</summary>
+                                <div class="tools-dropdown-menu" id="pegasus-tools-menu" role="menu">
+                                    <button type="button" class="btn btn-ghost btn-sm" id="btn-toggle-editor" role="menuitem">✎ Modo Editor</button>
+                                </div>
+                            </details>
                             <button type="button" class="btn btn-ghost btn-sm" id="btn-toggle-theme">Tema Claro</button>
                             <button type="button" class="btn btn-primary btn-sm" id="btn-abrir-pdf"
                                 data-cms-global="btn_pdf">Exportar PDF</button>
@@ -312,6 +316,44 @@
     <script src="/js/complementos-ui.js"></script>
     <script src="/js/main.js"></script>
     <script src="/js/mobile-canopy-ui.js"></script>
+    <script>
+        (function () {
+            function moveButtonsIntoToolsMenu() {
+                const menu = document.getElementById("pegasus-tools-menu");
+                if (!menu) return;
+                ["btn-abrir-horaria-pegasus", "btn-abrir-backup-pegasus", "btn-abrir-manual-pegasus"].forEach((id) => {
+                    const btn = document.getElementById(id);
+                    if (btn && btn.parentElement !== menu) {
+                        btn.setAttribute("role", "menuitem");
+                        menu.appendChild(btn);
+                    }
+                });
+            }
+            window.addEventListener("DOMContentLoaded", () => {
+                moveButtonsIntoToolsMenu();
+                setTimeout(moveButtonsIntoToolsMenu, 120);
+                setTimeout(moveButtonsIntoToolsMenu, 450);
+
+                const dd = document.getElementById("pegasus-tools-dropdown");
+                if (!dd) return;
+                dd.addEventListener("click", (e) => {
+                    if (e.target.closest(".tools-dropdown-menu button")) {
+                        dd.removeAttribute("open");
+                    }
+                });
+                document.addEventListener("click", (e) => {
+                    if (dd.hasAttribute("open") && !dd.contains(e.target)) {
+                        dd.removeAttribute("open");
+                    }
+                });
+                document.addEventListener("keydown", (e) => {
+                    if (e.key === "Escape" && dd.hasAttribute("open")) {
+                        dd.removeAttribute("open");
+                    }
+                });
+            });
+        })();
+    </script>
 </body>
 
 </html>

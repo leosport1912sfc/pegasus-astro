@@ -1933,3 +1933,91 @@ details[open]>summary .pill {
         grid-template-columns: minmax(0, 1fr);
     }
 }
+
+/* ==========================================================================
+   MENU DROPDOWN ⋯ FERRAMENTAS & POLIMENTO EDITORIAL DA COLUNA DE LEITURA
+   ========================================================================== */
+.tools-dropdown {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+}
+
+.tools-dropdown-trigger {
+    list-style: none;
+    cursor: pointer;
+    user-select: none;
+}
+
+.tools-dropdown-trigger::-webkit-details-marker {
+    display: none;
+}
+
+.tools-dropdown[open] > .tools-dropdown-trigger {
+    background: var(--accent-soft);
+    border-color: var(--border-strong);
+    color: var(--accent-strong);
+}
+
+.tools-dropdown-menu {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    min-width: 196px;
+    padding: 6px;
+    border-radius: var(--radius-md);
+    background: var(--bg-card);
+    border: 1px solid var(--border-strong);
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.32);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    z-index: 120;
+}
+
+.tools-dropdown-menu .btn {
+    width: 100%;
+    justify-content: flex-start;
+    padding: 8px 11px;
+    border-radius: 8px;
+    background: transparent;
+    border-color: transparent;
+    font-size: 0.82rem;
+}
+
+.tools-dropdown-menu .btn:hover {
+    background: var(--accent-soft);
+    border-color: var(--border);
+    color: var(--accent-strong);
+}
+
+/* Banners de capítulo compactos para preservar texto acima da dobra */
+.tab-hero-banner-card .chapter-banner,
+.doc-section .chapter-banner {
+    width: 100%;
+    max-height: 175px;
+    object-fit: cover;
+    object-position: center 25%;
+}
+
+/* Ritmo editorial nos parágrafos da coluna de leitura */
+.doc-section p,
+.doc-section .guide-note,
+.doc-section .interp-item p {
+    line-height: 1.72;
+}
+
+/* Barrinha superior da coluna de leitura (.doc-sheet) sticky no desktop */
+@media (min-width: 1024px) {
+    .doc-sheet > .doc-section:first-child {
+        position: sticky;
+        top: 96px;
+        z-index: 20;
+        background: var(--bg-header);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        border-color: var(--border-strong);
+    }
+}

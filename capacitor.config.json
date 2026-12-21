@@ -6,6 +6,21 @@
     "androidScheme": "https"
   },
   "android": {
-    "backgroundColor": "#0f172a"
+    "backgroundColor": "#1b2538"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 1800,
+      "launchAutoHide": true,
+      "backgroundColor": "#1b2538",
+      "androidSplashResourceName": "splash",
+      "androidScaleType": "CENTER_CROP",
+      "showSpinner": false
+    },
+    "StatusBar": {
+      "style": "DARK",
+      "backgroundColor": "#1b2538",
+      "overlaysWebView": false
+    }
   }
 }

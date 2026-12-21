@@ -132,12 +132,144 @@
         return out;
     }
 
+    function encodeStringBase64(str) {
+        const bytes = new TextEncoder().encode(str);
+        let bin = "";
+        for (let i = 0; i < bytes.length; i += 0x8000) {
+            bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+        }
+        return btoa(bin);
+    }
+
+    async function shareOrSaveReportNative(htmlContent, fileName, title) {
+        try {
+            const fsPlugin = window.Capacitor?.Plugins?.Filesystem;
+            const sharePlugin = window.Capacitor?.Plugins?.Share;
+
+            // 1. Caminho nativo Android/iOS (Capacitor Filesystem + Share)
+            if (fsPlugin && sharePlugin) {
+                const res = await fsPlugin.writeFile({
+                    path: fileName,
+                    data: encodeStringBase64(htmlContent),
+                    directory: "CACHE"
+                });
+                await sharePlugin.share({
+                    title: title || "Relatório Pégasus",
+                    text: "Abra o arquivo no Chrome ou leitor HTML e toque em Imprimir → Salvar como PDF.",
+                    url: res.uri,
+                    dialogTitle: "Salvar ou Compartilhar Relatório"
+                });
+                return;
+            }
+
+            // 2. Fallback Web Share API com arquivo (Android WebView moderno)
+            const file = new File([htmlContent], fileName, { type: "text/html;charset=utf-8" });
+            if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                await navigator.share({ title: title || "Relatório Pégasus", files: [file] });
+                return;
+            }
+
+            // 3. Fallback universal: download direto do arquivo HTML
+            const blob = new Blob([htmlContent], { type: "text/html;charset=utf-8" });
+            const objUrl = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = objUrl;
+            a.download = fileName;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(objUrl), 2000);
+            showOfflineNotice("Relatório baixado. Abra o arquivo no navegador do celular para salvar como PDF.");
+        } catch (err) {
+            if (err && err.name !== "AbortError") {
+                showOfflineNotice("Não foi possível compartilhar o relatório. Tente novamente.");
+            }
+        }
+    }
+
+    async function openNativeReportOverlay(urlStr, mapa, cmsData) {
+        const OVERLAY_ID = "pegasus-android-report-overlay";
+        let overlay = document.getElementById(OVERLAY_ID);
+        if (!overlay) {
+            overlay = document.createElement("div");
+            overlay.id = OVERLAY_ID;
+            overlay.style.cssText = [
+                "position:fixed", "inset:0", "z-index:10040",
+                "background:#0f172a", "display:flex", "flex-direction:column",
+                "padding-top:env(safe-area-inset-top, 0px)",
+                "padding-bottom:env(safe-area-inset-bottom, 0px)"
+            ].join(";");
+            document.body.appendChild(overlay);
+        }
+
+        const safeName = String(mapa?.nome || "mapa").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+        const fileName = `pegasus-relatorio-${safeName || "natal"}.html`;
+
+        overlay.innerHTML = `
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px 14px; background:#1b2538; border-bottom:1px solid rgba(224,184,98,0.35); color:#f2ede2;">
+                <button type="button" id="pegasus-rep-close" style="background:rgba(42,58,86,0.95); color:#f2ede2; border:1px solid rgba(224,184,98,0.35); border-radius:10px; padding:8px 12px; font-weight:600; min-height:40px;">← Voltar</button>
+                <strong style="font-size:0.86rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Relatório · ${mapa?.nome || "Pégasus"}</strong>
+                <button type="button" id="pegasus-rep-share" disabled style="background:#d4a64e; color:#161108; border:none; border-radius:10px; padding:8px 12px; font-weight:700; min-height:40px; opacity:0.6;">📤 Salvar / PDF</button>
+            </div>
+            <div id="pegasus-rep-body" style="flex:1; display:flex; align-items:center; justify-content:center; color:#bcc8dc; font-size:0.9rem; padding:16px; text-align:center;">
+                ⏳ Gerando relatório editorial completo...
+            </div>
+        `;
+        overlay.style.display = "flex";
+
+        const closeBtn = overlay.querySelector("#pegasus-rep-close");
+        const shareBtn = overlay.querySelector("#pegasus-rep-share");
+        const bodyEl = overlay.querySelector("#pegasus-rep-body");
+        closeBtn.onclick = () => { overlay.style.display = "none"; };
+
+        try {
+            const formBody = new URLSearchParams();
+            formBody.set("mapaJson", JSON.stringify(mapa));
+            if (cmsData) formBody.set("cmsJson", JSON.stringify(cmsData));
+
+            const res = await nativeFetch(resolveBackendUrl(urlStr), {
+                method: "POST",
+                headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+                body: formBody.toString()
+            });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            let html = await res.text();
+
+            // Injeta <base> apontando para a Vercel para que imagens (/images/...) e CSS carreguem no arquivo salvo/offline
+            const baseHref = getApiBase();
+            if (baseHref && !/<base\s/i.test(html)) {
+                html = html.replace(/<head[^>]*>/i, (m) => `${m}
+<base href="${baseHref}/" />`);
+            }
+
+            const iframe = document.createElement("iframe");
+            iframe.style.cssText = "width:100%; height:100%; border:0; background:#efe5cc;";
+            iframe.setAttribute("title", "Pré-visualização do Relatório Pégasus");
+            iframe.srcdoc = html;
+            bodyEl.style.padding = "0";
+            bodyEl.innerHTML = "";
+            bodyEl.appendChild(iframe);
+
+            shareBtn.disabled = false;
+            shareBtn.style.opacity = "1";
+            shareBtn.onclick = () => shareOrSaveReportNative(html, fileName, `Relatório Pégasus — ${mapa?.nome || ""}`);
+        } catch (err) {
+            bodyEl.innerHTML = `<div style="max-width:340px;"><p style="color:#f87878; font-weight:700;">Não foi possível carregar o relatório.</p><p style="font-size:0.84rem; margin-top:6px;">Verifique sua conexão com a internet e tente novamente.</p></div>`;
+        }
+    }
+
     function postMapToNewTab(urlStr, mapId, target = "_blank") {
         const mapa = (readMapas() || []).find((x) => x.id === mapId);
         if (!mapa) return false;
 
         if (!navigator.onLine) {
             showOfflineNotice("Conecte-se à internet para gerar e abrir o relatório em PDF.");
+            return true;
+        }
+
+        // Em ambiente Android/iOS (Capacitor), abre no visualizador interno com exportação nativa (Filesystem + Share)
+        if (isCapacitorNative()) {
+            openNativeReportOverlay(urlStr, mapa, readCms());
             return true;
         }
 
@@ -172,7 +304,7 @@
         if (typeof urlStr !== "string") return null;
         const mRel = urlStr.match(/^\/relatorio\/([^/?]+)/);
         if (mRel) return decodeURIComponent(mRel[1]);
-        const mBol = urlStr.match(/^\/api\/mapas\/([^/?]+)\/boletim-preditivo/);
+        const mBol = urlStr.match(/^\/api\/mapas\/([^/?]+)\/(boletim-preditivo|dossie-relacionamentos)/);
         if (mBol) return decodeURIComponent(mBol[1]);
         return null;
     }
