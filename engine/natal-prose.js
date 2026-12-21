@@ -89,7 +89,7 @@ const SIGN_LAYERS = {
         expressao_verbo: "assumir protagonismo, liderar pelo exemplo e sustentar a palavra dada",
         habilidade_pratica: "generosidade serena, brio pessoal e liderança criativa",
         valor_central: "dignidade, reconhecimento justo e lealdade",
-        excesso_negativo: "orgulho rígido diante de contrariedades"
+        excesso_negativo: "orgulho rígido frente a contrariedades"
     },
     Virgem: {
         elem: "Terra", mod: "Mutável", dom: "Mercúrio",
@@ -379,7 +379,9 @@ function sanitizeAstroText(text) {
         .replace(/\ba Sol\b/g, "ao Sol")
         .replace(/\bde Lua\b/g, "da Lua")
         .replace(/\bem Lua\b/g, "na Lua")
-        .replace(/\ba Lua\b/g, "à Lua")
+        .replace(/\bseu regente à Lua\b/g, "seu regente, a Lua")
+        .replace(/\bEm complemento, à Lua\b/g, "Em complemento, a Lua")
+        .replace(/talismās/g, "talismãs")
         .replace(/\bde Ascendente\b/g, "do Ascendente")
         .replace(/\bem Ascendente\b/g, "no Ascendente")
         .replace(/\breforça ao propósito\b/g, "reforça o propósito")
@@ -891,7 +893,7 @@ function buildRelationshipTimingAnalysis(calculo, mapa, refDate = new Date(), ta
             if (profLotSignIdx === ascSignIdx) hits.push("Profecção do Lote encontra o Ascendente natal (Casa 1)");
             if (profLotSignIdx === dscSignIdx) hits.push("Profecção do Lote encontra a Casa 7 / Descendente natal");
             if (venusNatal && profLotSignIdx === venusNatal.signIndex) hits.push(`Profecção do Lote encontra Vênus natal (${venusNatal.signo})`);
-            if (reg7Planet && profLotSignIdx === reg7Planet.signIndex) hits.push(`Profecção do Lote encontra ${regCasa7}, regente da Casa 7 natal (${reg7Planet.signo})`);
+            if (reg7Planet && profLotSignIdx === reg7Planet.signIndex) hits.push(`Profecção do Lote encontra ${regCasa7} (em ${reg7Planet.signo}, Casa ${reg7Planet.house}), regente da Casa 7 natal (${SIGNS[dscSignIdx].nome})`);
             const dispP = calculo.planetas[l.regente];
             if (dispP && profLotSignIdx === dispP.signIndex) hits.push(`Profecção do Lote encontra seu próprio dispositor natal (${l.regente} em ${dispP.signo})`);
 
@@ -1401,7 +1403,7 @@ function buildTwelveHousesProse(calculo, ledger = createProseLedger("houses")) {
         const ato1 = `<p><strong>Escopo do setor:</strong> ${ht.definicao} ${classifTxt}</p>`;
 
         const alertaSigno = ledger.pick("casa_alerta", [
-            `Convém monitorar para que <strong>${lCasa.excesso_negativo}</strong> não gere desgastes desnecessários.`,
+            `Convém monitorar <strong>${lCasa.excesso_negativo}</strong> para evitar desgastes desnecessários.`,
             `O cuidado principal consiste em moderar <strong>${lCasa.excesso_negativo}</strong> diante de pressões.`,
             `Para manter fluidez, vale evitar excessos ligados a <strong>${lCasa.excesso_negativo}</strong>.`
         ]);
@@ -1807,7 +1809,7 @@ function enrichChapter7Prose(calculo, mapa) {
         ? " Como o regente da Casa 7 está retrógrado, o vínculo tende a exigir tempo real de convivência e decisões sem pressa para consolidar confiança mútua."
         : " Com o regente da Casa 7 em movimento direto, os compromissos tendem a avançar de forma objetiva quando há clareza de intenções.";
 
-    const relacionamentosGuia = `<strong>Amadurecimento e Cuidados na Relação:</strong> ${r7Info.amadurecimento.charAt(0).toUpperCase() + r7Info.amadurecimento.slice(1)} O equilíbrio no dia a dia pede atenção para não cair em ${lDsc.excesso_negativo}, nem deixar que ${lAsc.excesso_negativo} crie barreiras silenciosas.${retroNota} Quando autonomia pessoal e compromisso caminham com transparência, a vida a dois torna-se uma parceria leal e duradoura.`;
+    const relacionamentosGuia = `<strong>Amadurecimento e Cuidados na Relação:</strong> ${r7Info.amadurecimento.charAt(0).toUpperCase() + r7Info.amadurecimento.slice(1)} O equilíbrio no dia a dia pede atenção para não cair em ${lDsc.excesso_negativo}, e evitar barreiras silenciosas ligadas a ${lAsc.excesso_negativo}.${retroNota} Quando autonomia pessoal e compromisso caminham com transparência, a vida a dois torna-se uma parceria leal e duradoura.`;
 
     /* ----------------------------------------------------------------------
        2. MENTALIDADE, VOCAÇÃO E CARREIRA
@@ -2022,8 +2024,9 @@ function buildChapter9MansionsAndTalismans(calculo, mapa) {
 
         let notaTransicao = "";
         if (emTransicao) {
-            const dMin = Math.floor(distToNext * 60);
-            const dSec = Math.round(((distToNext * 60) - dMin) * 60);
+            const totalSec = Math.round(Math.abs(distToNext) * 3600);
+            const dMin = Math.floor(totalSec / 60);
+            const dSec = totalSec % 60;
             notaTransicao = ` A apenas ${dMin}'${String(dSec).padStart(2, "0")}'' da cúspide da ${activeM.numero}ª Mansão (${activeM.nome}), em movimento direto: carrega o método da ${exactM.numero}ª Mansão (${exactM.nome}) e projeta seus resultados externos na ${activeM.numero}ª Mansão (${activeM.nome}).`;
         }
 
@@ -2235,7 +2238,7 @@ function buildChapter9MansionsAndTalismans(calculo, mapa) {
             fortunaPos: fortuna.formatado,
             fortunaMansao: fortMansion ? `${fortMansion.numero}ª Mansão (${fortMansion.nome})` : "—",
             regenteCasa2: regCasa2Nome,
-            regra1: `Ativar ${dispFortNome} na sua própria Mansão Natal (${ptDispFort.mansaoNum}ª — ${ptDispFort.mansaoNome}): aguarde a Lua em trânsito entrar em ${ptDispFort.faixaTropical}, preferencialmente aplicando à conjunção com ${dispFortNome} natal (${ptDispFort.posicao}). Como ${ptDispFort.mansaoNome} favorece ${ptDispFort.sad.charAt(0).toLowerCase() + ptDispFort.sad.slice(1)} este é o gatilho mais ressonante para propor acordos, negociar remuneração ou apresentar valor.`,
+            regra1: `Ativar ${dispFortNome} na sua própria Mansão Natal (${ptDispFort.mansaoNum}ª — ${ptDispFort.mansaoNome}): aguarde a Lua em trânsito entrar em ${ptDispFort.faixaTropical}, preferencialmente aplicando à conjunção com ${dispFortNome} natal (${ptDispFort.posicao}). Como ${ptDispFort.mansaoNome} favorece ${ptDispFort.sad.charAt(0).toLowerCase() + ptDispFort.sad.slice(1).replace(/\.$/, "")}, este é o gatilho mais ressonante para propor acordos, negociar remuneração ou apresentar valor.`,
             regra2: `Transferir Luz ao lugar da Parte da Fortuna (${fortuna.formatado}): (a) Conjunção Direta — quando a Lua cruza ${degMin}°–${degMax}° de ${fortuna.signo}. ${notaConjFort} (b) Aspecto Aplicativo Benéfico — eleger a Lua formando sextil exato (${degMin}°–${degMax}° de ${sextil1} ou ${sextil2}) ou trígono exato (${degMin}°–${degMax}° de ${trig1} ou ${trig2}) à Parte da Fortuna natal.`,
             regrasQualidadeLua: [
                 { condicao: "Fase Lunar", regra: "Lua Crescente (do 2º dia após a Lua Nova até a Lua Cheia). A Lua minguante tende a reduzir ou atrasar o retorno material." },
@@ -2782,19 +2785,75 @@ function buildNext12MonthsTransitsAndProfections(calculo, mapa, refDate = new Da
         const usadosFinal = new Set(eventosMes.map((e) => `${e.transito}_${e.aspecto}_${e.natal}`));
         eventosMes.push(...todosEventosMes.filter((e) => e.isRelationshipLot && !usadosFinal.has(`${e.transito}_${e.aspecto}_${e.natal}`)).sort((a, b) => b.prio - a.prio).slice(0, 4));
 
+        const solCIni = casaDeLon(getPlanetLon("Sun", Astronomy.MakeTime(dtFirst)));
+        const solCFim = casaDeLon(getPlanetLon("Sun", Astronomy.MakeTime(dtEnd)));
         const solC = casaDeLon(solLon), jupC = casaDeLon(jupLon), satC = casaDeLon(satLon);
         const venC = casaDeLon(venLon), marC = casaDeLon(marLon), merC = casaDeLon(merLon);
+        const solLabelCab = solCIni !== solCFim ? `Sol Casa ${solCIni} → ${solCFim}` : `Sol Casa ${solC}`;
         const viradaTxt = notasVirada.length ? ` ${notasVirada.join(" ")}` : "";
+
+        const HOUSE_SYN = {
+            1: ["identidade e iniciativa pessoal", "postura espontânea e vitalidade", "autonomia e presença no mundo"],
+            2: ["sustento material e finanças próprias", "recursos pessoais e ganhos do trabalho", "segurança financeira e gestão de bens"],
+            3: ["estudos práticos, comunicação e rotina próxima", "trocas cotidianas e aprendizado aplicado", "escrita, deslocamentos e ambiente imediato"],
+            4: ["lar, família de origem e patrimônio imóvel", "raízes familiares e base doméstica", "estabilidade privada e bens de raiz"],
+            5: ["criatividade, romances e filhos", "expressão autoral e afetos", "projetos criativos, lazer e descendência"],
+            6: ["rotina técnica e cuidados com a saúde", "deveres diários e organização do trabalho", "hábitos preventivos e serviço cotidiano"],
+            7: ["casamento, sociedades e contratos", "parcerias duradouras e acordos formais", "vida a dois e alianças estratégicas"],
+            8: ["recursos compartilhados e transições", "finanças conjuntas e bens de terceiros", "heranças, partilhas e viradas de ciclo"],
+            9: ["estudos superiores, fé e horizontes amplos", "conhecimento avançado e princípios éticos", "filosofia de vida, leis e viagens longas"],
+            10: ["carreira, ofício e reputação pública", "vocação, autoridade e legado profissional", "vida pública, chefias e reconhecimento"],
+            11: ["amizades fiéis, redes e frutos da carreira", "grupos de confiança e alianças coletivas", "projetos futuros, protetores e suporte social"],
+            12: ["privacidade, bastidores e vida interior", "recolhimento restaurador e processos ocultos", "descanso, introspecção e vigilância discreta"]
+        };
+        const synOf = (cNum, variant) => (HOUSE_SYN[cNum] || [HOUSE_THEMES[cNum].curto])[variant % 3];
+        const vIdx = mOff % 4;
+
+        let oportunidadeTxt = "";
+        if (venC === jupC) {
+            oportunidadeTxt = merRetro
+                ? `Vênus e Júpiter somam forças na Casa ${venC} para fortalecer ${synOf(venC, mOff)}, enquanto Mercúrio retrógrado na Casa ${merC} pede revisão cuidadosa de contratos e detalhes.`
+                : `Vênus e Júpiter somam forças na Casa ${venC} para abrir caminhos em ${synOf(venC, mOff)}, com Mercúrio direto na Casa ${merC} facilitando acordos claros.`;
+        } else if (vIdx === 0) {
+            oportunidadeTxt = merRetro
+                ? `Aproveitar a passagem de Vênus pela Casa ${venC} e o suporte de Júpiter na Casa ${jupC} para consolidar ${synOf(venC, 0)} e ${synOf(jupC, 1)}, usando Mercúrio retrógrado na Casa ${merC} para revisar cláusulas e renegociar pendências.`
+                : `Aproveitar a passagem de Vênus pela Casa ${venC} e o suporte de Júpiter na Casa ${jupC} para consolidar ${synOf(venC, 0)} e ${synOf(jupC, 1)}, contando com Mercúrio direto na Casa ${merC} para destravar conversas e acordos.`;
+        } else if (vIdx === 1) {
+            oportunidadeTxt = merRetro
+                ? `O trânsito de Vênus na Casa ${venC} soma-se à expansão de Júpiter na Casa ${jupC} para fortalecer ${synOf(venC, 1)} e ${synOf(jupC, 2)}; com Mercúrio retrógrado na Casa ${merC}, vale reavaliar propostas antes de assinar.`
+                : `O trânsito de Vênus na Casa ${venC} soma-se à expansão de Júpiter na Casa ${jupC} para abrir caminhos em ${synOf(venC, 1)} e ${synOf(jupC, 2)}; Mercúrio direto na Casa ${merC} favorece negociações ágeis.`;
+        } else if (vIdx === 2) {
+            oportunidadeTxt = merRetro
+                ? `Bom momento para unir a diplomacia de Vênus na Casa ${venC} à visão estratégica de Júpiter na Casa ${jupC}, harmonizando ${synOf(venC, 2)} e ${synOf(jupC, 0)} enquanto Mercúrio retrógrado na Casa ${merC} pede ajustes finos nos detalhes.`
+                : `Bom momento para unir a diplomacia de Vênus na Casa ${venC} à visão estratégica de Júpiter na Casa ${jupC}, impulsionando ${synOf(venC, 2)} e ${synOf(jupC, 0)} com o apoio de Mercúrio direto na Casa ${merC} na organização prática.`;
+        } else {
+            oportunidadeTxt = merRetro
+                ? `Canalize os benefícios de Vênus na Casa ${venC} e de Júpiter na Casa ${jupC} para amadurecer projetos ligados a ${synOf(venC, 0)} e ${synOf(jupC, 2)}, aproveitando Mercúrio retrógrado na Casa ${merC} para auditar contratos.`
+                : `Canalize os benefícios de Vênus na Casa ${venC} e de Júpiter na Casa ${jupC} para gerar avanços tangíveis em ${synOf(venC, 0)} e ${synOf(jupC, 2)}, aproveitando a clareza de Mercúrio direto na Casa ${merC} para formalizar decisões.`;
+        }
+
+        let atencaoTxt = "";
+        if (marC === jupC) {
+            atencaoTxt = `Embora Júpiter abra portas na Casa ${marC}, a presença simultânea de Marte (${signoDeLon(marLon)}) exige dosar o entusiasmo para não agir com precipitação em ${synOf(marC, mOff)}, mantendo a prudência de Saturno na Casa ${satC}.`;
+        } else if (vIdx === 0) {
+            atencaoTxt = `Com Marte ativando a Casa ${marC} (${signoDeLon(marLon)}), evite agir por impulso em ${synOf(marC, 0)}, respeitando o ritmo mais cauteloso exigido por Saturno na Casa ${satC}.`;
+        } else if (vIdx === 1) {
+            atencaoTxt = `A presença de Marte na Casa ${marC} (${signoDeLon(marLon)}) pede freio tático para não gerar desgastes desnecessários em ${synOf(marC, 1)}; alinhe suas decisões à disciplina silenciosa de Saturno na Casa ${satC}.`;
+        } else if (vIdx === 2) {
+            atencaoTxt = `Modere a pressa e o excesso de cobrança nos assuntos de ${synOf(marC, 2)} (Marte na Casa ${marC}), lembrando que Saturno na Casa ${satC} exige preparo antes de qualquer avanço brusco.`;
+        } else {
+            atencaoTxt = `O calor executivo de Marte na Casa ${marC} (${signoDeLon(marLon)}) pode provocar precipitações em ${synOf(marC, 0)}; use a sobriedade de Saturno na Casa ${satC} como contrapeso para calcular cada passo.`;
+        }
 
         meses.push({
             rotuloMes: `${MESES_FULL[m]} DE ${y}`,
             etiqueta: mOff === 0 ? "MÊS ATUAL" : `MÊS +${mOff}`,
-            cabecalhoCurto: `Profecção Casa ${profMid.profMensalCasa} · Regente ${profMid.regMensal} · Senhor do Ano ${profMid.senhorAno} · Sol Casa ${solC}`,
-            resumo: `A Profecção Mensal ativa a Casa ${profMid.profMensalCasa} em ${profMid.profMensalSigno}, sob ${profMid.regMensal}, destacando ${HOUSE_THEMES[profMid.profMensalCasa].curto}.${viradaTxt} No céu do mês, o Sol percorre a Casa ${solC} (${signoDeLon(solLon)}), Júpiter ampara a Casa ${jupC} (${signoDeLon(jupLon)}) e Saturno pede método na Casa ${satC} (${signoDeLon(satLon)}).`,
+            cabecalhoCurto: `Profecção Casa ${profMid.profMensalCasa} · Regente ${profMid.regMensal} · Senhor do Ano ${profMid.senhorAno} · ${solLabelCab}`,
+            resumo: `A Profecção Mensal ativa a Casa ${profMid.profMensalCasa} em ${profMid.profMensalSigno}, sob ${profMid.regMensal}, destacando ${synOf(profMid.profMensalCasa, mOff)}.${viradaTxt} No céu do mês, o Sol percorre a ${solCIni !== solCFim ? `Casa ${solCIni} rumo à Casa ${solCFim}` : `Casa ${solC}`} (${signoDeLon(solLon)}), Júpiter ampara a Casa ${jupC} (${signoDeLon(jupLon)}) e Saturno pede método na Casa ${satC} (${signoDeLon(satLon)}).`,
             aspectos: eventosMes,
             todosAspectos: [...todosEventosMes].sort((a, b) => b.prio - a.prio),
-            oportunidade: `Aproveitar Vênus na Casa ${venC} e Júpiter na Casa ${jupC} para consolidar ${HOUSE_THEMES[venC].curto} e ${HOUSE_THEMES[jupC].curto}, ${merRetro ? `revisando contratos com Mercúrio retrógrado na Casa ${merC}.` : `com Mercúrio direto na Casa ${merC} facilitando acordos.`}`,
-            atencao: `Com Marte na Casa ${marC} (${signoDeLon(marLon)}), evitar pressa em ${HOUSE_THEMES[marC].curto}, respeitando o ritmo de Saturno na Casa ${satC}.`
+            oportunidade: oportunidadeTxt,
+            atencao: atencaoTxt
         });
     }
     return meses;

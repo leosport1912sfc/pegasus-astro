@@ -296,7 +296,7 @@ const PLANET_PAIR_ASPECTS = {
         tens: "cobranças cotidianas e cautela excessiva podem pesar sobre o descanso e o ânimo; organizar prioridades reduz a sobrecarga"
     },
     "Mercúrio|Vênus": {
-        conj: "raciocínio articulado e trato diplomático se unem, favorecendo comunicação persuasiva, bom gosto e acordos bem conduzidos",
+        conj: "raciocínio articulado e trato diplomático se unam, favorecendo comunicação persuasiva, bom gosto e acordos bem conduzidos",
         harm: "clareza intelectual e gentileza no diálogo abrem portas em negociações, estudos e parcerias",
         tens: "equilibrar franqueza técnica com tato evita desgastes desnecessários nas conversas"
     },
@@ -441,9 +441,9 @@ function getPlanetConditionText(p, seita, mode = "compact", ledger = null) {
         const extras = [];
         if (emSeita === true) extras.push("favorecido pela seita");
         else if (emSeita === false) extras.push("fora de seita, pedindo medida");
-        if (p.retrograde) extras.push("retrógrado (pede revisão antes de concluir)");
+        if (p.retrograde) extras.push("retrógrado, exigindo revisão antes de concluir");
         if (p.solarCondition && p.solarCondition !== "Livre") extras.push(p.solarCondition.toLowerCase());
-        return extras.length ? `${base} (${extras.join("; ")})` : base;
+        return extras.length ? `${base} · ${extras.join(" · ")}` : base;
     }
 
     // mode === "full" (primeira aparição ou seções principais)
@@ -510,6 +510,22 @@ function buildTransitNarrative(ev, ledger) {
         ]);
     }
 
+    if (cT === cN) {
+        if (ev.transito === "Saturno" && ev.tipo !== "harm") {
+            return `Cobra método, prazos realistas e constância diretamente nos assuntos de ${tN}.`;
+        }
+        if (ev.transito === "Marte" && ev.tipo !== "harm") {
+            return `Acelera decisões diretamente em ${tN}; convém agir com foco e evitar reações precipitadas.`;
+        }
+        if (["Júpiter", "Vênus"].includes(ev.transito) && ev.tipo !== "tens") {
+            return `Concentra boa receptividade, acordos e avanços práticos diretamente em ${tN}.`;
+        }
+        if (ev.tipo === "tens") {
+            return `Pede ajuste de prioridades e revisão prática nos assuntos de ${tN} para evitar sobrecarga.`;
+        }
+        return `Concentra energia e boas iniciativas diretamente nos resultados de ${tN}.`;
+    }
+
     if (ev.transito === "Saturno" && ev.tipo !== "harm") {
         return `Cobra método, prazos realistas e constância ao integrar ${tT} com ${tN}.`;
     }
@@ -517,7 +533,7 @@ function buildTransitNarrative(ev, ledger) {
         return `Acelera decisões entre ${tT} e ${tN}; convém agir com foco e evitar reações precipitadas.`;
     }
     if (["Júpiter", "Vênus"].includes(ev.transito) && ev.tipo !== "tens") {
-        return `Favorece acordos, boa receptividade e avanços práticos em ${tN} a partir de ${tT}.`;
+        return `Favorece acordos, boa receptividade e avanços práticos em ${tN} com o suporte de ${tT}.`;
     }
     if (ev.tipo === "tens") {
         return `Pede ajuste de prioridades para conciliar ${tT} e ${tN} sem sobrecarga.`;

@@ -142,6 +142,134 @@ window.EleicoesTalismasExtraUI = (() => {
     }
   }
 
+
+  function buildMansionCardExportHTML(ev) {
+    const mansoes = local.mansoesCatalogo?.mansoes || [];
+    const mObj = mansoes.find((m) => Number(m.numero) === Number(ev.mansaoNum)) || {};
+    const pedido = (local.mansaoPrecePedido || "").trim() || formatDefaultPedido(ev.proposito || mObj.sad || "");
+    const preceTxt = buildDynamicPrayerPlainText(
+      ev.mansaoNum || mObj.numero || "",
+      mObj.nome || ev.mansao || "",
+      ev.anjo || mObj.anjo || "",
+      pedido
+    );
+    const isLight = document.documentElement.getAttribute("data-theme") === "light";
+    const bg = isLight ? "#efe5cc" : "#141d2e";
+    const cardBg = isLight ? "#f8f2e2" : "#1c2840";
+    const boxBg = isLight ? "#f2ead6" : "#243452";
+    const textCol = isLight ? "#241d15" : "#f2ede2";
+    const mutedCol = isLight ? "#5e4e39" : "#b8c7dc";
+    const accent = isLight ? "#9c6c1c" : "#d4a64e";
+    const okCol = isLight ? "#186b3b" : "#45dfa8";
+    const warnCol = isLight ? "#ad2820" : "#f87878";
+    const borderCol = isLight ? "rgba(140,100,30,0.35)" : "rgba(224,184,98,0.30)";
+
+    const imgUrl = local.mansoesImagens?.[Number(ev.mansaoNum)] || `/images/mansoes/${Number(ev.mansaoNum)}.jpg`;
+    const fullImgUrl = /^https?:|^data:/i.test(imgUrl) ? imgUrl : `${window.location.origin}${imgUrl}`;
+    const inscricao = getInscriptionPlacementHint(mObj?.categoria, ev.natureza);
+
+    const fatoresHtml = (ev.fatores || []).length
+      ? (ev.fatores || []).map((ft) => `<li>${escapeHtml(ft)}</li>`).join("")
+      : `<li>Nenhum critério forte atendido.</li>`;
+    const alertasHtml = (ev.alertas || []).length
+      ? (ev.alertas || []).map((al) => `<li>${escapeHtml(al)}</li>`).join("")
+      : `<li style="color:${okCol};">Sem impedimentos clássicos neste horário.</li>`;
+
+    return `<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pégasus — ${escapeHtml(ev.dataLocal || "")} · Mansão ${escapeHtml(ev.mansao || "")}</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 24px 16px; background: ${bg}; color: ${textCol}; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; line-height: 1.55; }
+    .sheet { max-width: 860px; margin: 0 auto; background: ${cardBg}; border: 1.5px solid ${borderCol}; border-left: 5px solid ${ev.aptoTalisma ? okCol : accent}; border-radius: 14px; padding: 22px 24px; box-shadow: 0 10px 28px rgba(0,0,0,0.22); }
+    .top-bar { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; border-bottom: 1px solid ${borderCol}; padding-bottom: 14px; margin-bottom: 16px; }
+    .head-left { display: flex; align-items: center; gap: 14px; }
+    .score { width: 54px; height: 54px; border-radius: 50%; border: 2px solid ${accent}; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 1rem; color: ${accent}; flex-shrink: 0; }
+    h1 { font-family: Georgia, serif; font-size: 1.25rem; margin: 0; }
+    .sub { font-size: 0.84rem; color: ${mutedCol}; margin-top: 3px; }
+    .pills { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .pill { padding: 4px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; border: 1px solid ${borderCol}; background: ${boxBg}; }
+    .pill-ok { color: ${okCol}; border-color: ${okCol}; }
+    .pill-warn { color: ${warnCol}; border-color: ${warnCol}; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
+    .box { background: ${boxBg}; border: 1px solid ${borderCol}; border-radius: 10px; padding: 13px 15px; }
+    .box h2 { font-size: 0.9rem; margin: 0 0 8px; }
+    .box ul { margin: 0; padding-left: 18px; font-size: 0.84rem; }
+    .box li { margin-bottom: 4px; }
+    .natal { font-size: 0.88rem; margin: 12px 0; padding: 10px 12px; border-left: 3px solid ${accent}; background: ${boxBg}; border-radius: 0 8px 8px 0; }
+    .media { display: flex; gap: 14px; align-items: flex-start; border-top: 1px dashed ${borderCol}; padding-top: 14px; margin-top: 12px; }
+    .media img { width: 88px; height: 88px; border-radius: 10px; object-fit: cover; border: 1px solid ${borderCol}; flex-shrink: 0; }
+    .media p { margin: 0 0 5px; font-size: 0.85rem; }
+    .prece { margin-top: 14px; padding: 14px 16px; background: ${boxBg}; border-left: 3.5px solid ${accent}; border-radius: 0 10px 10px 0; font-style: italic; font-size: 0.88rem; white-space: pre-line; }
+    .actions { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 12px; max-width: 860px; margin-left: auto; margin-right: auto; }
+    .btn { padding: 8px 14px; border-radius: 9px; border: 1px solid ${accent}; background: ${accent}; color: #fff; font-weight: 600; cursor: pointer; font-size: 0.84rem; }
+    @media (max-width: 640px) { .grid-2 { grid-template-columns: 1fr; } .media { flex-direction: column; } }
+    @media print { body { padding: 0; background: ${cardBg}; } .actions { display: none; } .sheet { box-shadow: none; border: 1px solid ${borderCol}; } }
+  </style>
+</head>
+<body>
+  <div class="actions">
+    <button type="button" class="btn" onclick="window.print()">🖨 Salvar / Imprimir PDF</button>
+  </div>
+  <article class="sheet">
+    <header class="top-bar">
+      <div class="head-left">
+        <div class="score">${ev.score ?? "—"}%</div>
+        <div>
+          <h1>${escapeHtml(ev.dataLocal || "")} · Mansão ${escapeHtml(ev.mansao || "")}${ev.traducao ? ` (${escapeHtml(ev.traducao)})` : ""}</h1>
+          <div class="sub">Lua ${escapeHtml(ev.posicaoLua || "")} (${escapeHtml(ev.faseLua || "")}${ev.velLua ? ` · ${escapeHtml(ev.velLua)}°/dia` : ""}) · ASC ${escapeHtml(ev.ascFormatado || "")}${ev.mcFormatado ? ` · MC ${escapeHtml(ev.mcFormatado)}` : ""} · Hora ${escapeHtml(ev.horaRegente || "")}</div>
+        </div>
+      </div>
+      <div class="pills">
+        <span class="pill">${escapeHtml(ev.natureza || mObj.natureza || "")}</span>
+        <span class="pill ${ev.aptoTalisma ? "pill-ok" : "pill-warn"}">${escapeHtml(ev.statusLabel || "")}</span>
+      </div>
+    </header>
+    <div class="grid-2">
+      <section class="box" style="border-color:${okCol};">
+        <h2 style="color:${okCol};">✓ Critérios Atendidos (${(ev.fatores || []).length})</h2>
+        <ul>${fatoresHtml}</ul>
+      </section>
+      <section class="box" style="border-color:${(ev.alertas || []).length ? warnCol : borderCol};">
+        <h2 style="color:${(ev.alertas || []).length ? warnCol : textCol};">⚠ Alertas &amp; Impedimentos (${(ev.alertas || []).length})</h2>
+        <ul>${alertasHtml}</ul>
+      </section>
+    </div>
+    ${ev.ponteNatal ? `<div class="natal"><strong>Relação com seu Mapa Natal:</strong> ${escapeHtml(ev.ponteNatal)}</div>` : ""}
+    <div class="media">
+      <img src="${fullImgUrl}" alt="Mansão ${escapeHtml(ev.mansao || "")}" onerror="this.style.display='none'" />
+      <div>
+        <p><strong>Anjo:</strong> ${escapeHtml(ev.anjo || mObj.anjo || "—")} · <strong>Faixa:</strong> ${escapeHtml(ev.faixaTropical || mObj.faixaTropical || "—")} · <strong>Incenso:</strong> ${escapeHtml(ev.incenso || mObj.incenso || "—")} · <strong>Material:</strong> ${escapeHtml(ev.material || mObj.material || "—")}</p>
+        <p><strong>Imagem (Picatrix):</strong> ${escapeHtml(ev.imagemPicatrix || mObj.imagemPicatrix || "—")}</p>
+        <p><strong>Onde inscrever o pedido:</strong> ${escapeHtml(inscricao)}</p>
+        <p><strong style="color:${okCol};">Favorece (Saʿd):</strong> ${escapeHtml(ev.proposito || mObj.sad || "—")} · <strong style="color:${warnCol};">Evitar (Naḥs):</strong> ${escapeHtml(ev.nahs || mObj.nahs || "—")}</p>
+      </div>
+    </div>
+    <section class="prece"><strong>Prece Dinâmica — Mansão #${escapeHtml(ev.mansaoNum || "")} (Anjo ${escapeHtml(ev.anjo || mObj.anjo || "")})</strong>\n\n${escapeHtml(preceTxt)}</section>
+  </article>
+</body>
+</html>`;
+  }
+
+  function downloadMansionCard(ev) {
+    if (!ev) return;
+    const html = buildMansionCardExportHTML(ev);
+    const safeDate = String(ev.dataIso || ev.dataLocal || "janela").slice(0, 16).replace(/[:\s/]+/g, "-");
+    const safeNum = String(ev.mansaoNum || "m").replace(/[^a-z0-9_-]/gi, "");
+    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `pegasus-mansao-${safeNum}-${safeDate}.html`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
+
   function exportMansionICS(ev) {
     if (!ev?.dataIso) return;
     const fmt = (d) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
@@ -702,6 +830,7 @@ window.EleicoesTalismasExtraUI = (() => {
                 <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                   ${pillNat(valRes.natureza)}
                   <span class="pill ${valRes.aptoTalisma ? "pill-ok" : "pill-warn"}">${valRes.statusLabel}</span>
+                  <button type="button" class="btn btn-sm btn-ghost" id="btn-tm-val-save-card" title="Baixar ficha completa desta janela (HTML imprimível em PDF)">💾 Salvar Card</button>
                   <button type="button" class="btn btn-sm btn-ghost" id="btn-tm-val-ics">📥 Agenda (.ics)</button>
                 </div>
               </div>
@@ -869,7 +998,10 @@ window.EleicoesTalismasExtraUI = (() => {
                     </div>
                     <div style="margin-top:10px; padding-top:8px; border-top:1px dashed var(--border); display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
                       <span class="muted" style="font-size:0.75rem;">Anjo: <strong>${ev.anjo}</strong> · Incenso: ${ev.incenso}</span>
-                      <button type="button" class="btn btn-sm btn-ghost" data-tm-ics-idx="${idx}">📥 Agenda (.ics)</button>
+                      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                        <button type="button" class="btn btn-sm btn-ghost" data-tm-save-idx="${idx}" title="Baixar ficha completa desta janela (HTML imprimível em PDF)">💾 Salvar Card</button>
+                        <button type="button" class="btn btn-sm btn-ghost" data-tm-ics-idx="${idx}">📥 Agenda (.ics)</button>
+                      </div>
                     </div>
                   </div>`).join("")}
               </div>` : `<div class="guide-note" style="margin:0;">Nenhuma janela atendeu a todos os filtros neste intervalo. Tente ampliar o período para 60 ou 90 dias, relaxar a Fase/Ângulo${local.mansaoBuscaSomenteAptas ? ` ou desmarcar "Somente ✓ Aptas para Talismã" para ver também opções para Eleição/Prece` : ""}.</div>`}
@@ -995,6 +1127,18 @@ window.EleicoesTalismasExtraUI = (() => {
       if (icsBtn && Array.isArray(local.mansaoResultados)) {
         const ev = local.mansaoResultados[Number(icsBtn.dataset.tmIcsIdx)];
         if (ev) exportMansionICS(ev);
+        return;
+      }
+
+      const saveCardBtn = e.target.closest("[data-tm-save-idx]");
+      if (saveCardBtn && Array.isArray(local.mansaoResultados)) {
+        const ev = local.mansaoResultados[Number(saveCardBtn.dataset.tmSaveIdx)];
+        if (ev) downloadMansionCard(ev);
+        return;
+      }
+
+      if (e.target.id === "btn-tm-val-save-card" && local.mansaoValRes) {
+        downloadMansionCard(local.mansaoValRes);
         return;
       }
 
