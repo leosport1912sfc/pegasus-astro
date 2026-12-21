@@ -580,7 +580,7 @@ function auditElectionMoment(dateUtc, mapa, calculoNatal, { objetivo = "negocios
     const regAscDeb = QUEDAS[regAscSig] === regAscNome || EXILIOS[regAscSig] === regAscNome;
     if (regAsc.retrograde || (distRegAscSol <= 8.5 && distRegAscSol > 0.28) || regAscDeb) {
         score -= 15;
-        vermelhos.push(`Regente do ASC (${regAscNome}) enfraquecido (${regAsc.retrograde ? "retrógrado" : regAscDeb ? "queda/exílio" : "combusto"}).`);
+        vermelhos.push(`Regente do ASC (${regAscNome}) enfraquecido (${regAsc.retrograde ? "retrógrado" : regAscDeb ? "queda/exílio" : "combusto"}) — em eleições comuns, a iniciativa pode exigir revisão ou sofrer atrasos, mas não invalida uma ação pontual.`);
     } else {
         score += 15;
         verdes.push(`Regente do ASC (${regAscNome}) direto e livre de debilidade maior.`);
@@ -985,7 +985,7 @@ function evaluateMansionWindow(dateUtc, mapa, calculoNatal, mansaoObj) {
 
     if (regAscMotivos.length) {
         score -= 12;
-        alertas.push(`Regente do Ascendente (${regAscNome}) enfraquecido (${regAscMotivos.join(", ")}) — reduz a aderência ao portador`);
+        alertas.push(`Regente do Ascendente (${regAscNome}) enfraquecido (${regAscMotivos.join(", ")}) — em consagração de talismãs, reduz a firmeza com que o efeito se fixa ao portador; prefira outra janela se buscar um objeto duradouro (para eleição ou prece pontual, é apenas ressalva moderada).`);
     } else {
         score += 7;
         fatores.push(`Regente do Ascendente (${regAscNome}) direto e livre de debilidade maior — protege o portador (+7)`);

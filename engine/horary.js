@@ -93,7 +93,7 @@ function listAllApplyingAspects(chart) {
   return lista.sort((x, y) => x.orb - y.orb);
 }
 
-/* Regra Clássica de Bonatti e William Lilly para concordância entre Hora Planetária e Ascendente:
+/* Regra Clássica de Bonatti e Sahl ibn Bishr para concordância entre Hora Planetária e Ascendente:
    A carta é radical quando o Regente da Hora é (1) o mesmo planeta do ASC, (2) regente da triplicidade
    do signo ascendente, ou (3) da mesma natureza humoral do signo/regente do ASC. */
 function checkPlanetaryHourAgreement(hourRuler, ascSignIdx) {
@@ -190,6 +190,165 @@ function describePlanetStrength(evalPlanet) {
   };
 }
 
+const SPEED_RANK_HOR = { Lua: 1, Mercúrio: 2, Vênus: 3, Sol: 4, Marte: 5, Júpiter: 6, Saturno: 7 };
+const STATION_THRESH_HOR = { Mercúrio: 0.14, Vênus: 0.09, Marte: 0.06, Júpiter: 0.02, Saturno: 0.01 };
+
+function findSeparatingAspectPair(pFastName, pSlowName, chart) {
+  const p1 = chart.planets[pFastName];
+  const p2 = chart.planets[pSlowName];
+  if (!p1 || !p2 || pFastName === pSlowName) return null;
+  const diff = angularDiff(p1.lon, p2.lon);
+  for (const asp of ASPECTS) {
+    const orb = Math.abs(diff - asp.deg);
+    if (orb > 7.5) continue;
+    const v1 = Number.isFinite(p1.speed) ? p1.speed * 0.05 : 0.1;
+    const v2 = Number.isFinite(p2.speed) ? p2.speed * 0.05 : 0.02;
+    const nextOrb = Math.abs(angularDiff(norm360(p1.lon + v1), norm360(p2.lon + v2)) - asp.deg);
+    if (nextOrb > orb) {
+      return { de: pFastName, para: pSlowName, nome: asp.nome, glyph: asp.glyph, deg: asp.deg, orb: Number(orb.toFixed(2)) };
+    }
+  }
+  return null;
+}
+
+function analyzeAdvancedHoraryDynamics(rawChart, traditionalChart, qName, tName, mainAspect, aspectosAplicativos) {
+  const impedimentos = [];
+  const mediacoes = [];
+
+  const fasterOfMain = mainAspect
+    ? (SPEED_RANK_HOR[mainAspect.de] <= SPEED_RANK_HOR[mainAspect.para] ? mainAspect.de : mainAspect.para)
+    : null;
+  const slowerOfMain = mainAspect
+    ? (fasterOfMain === mainAspect.de ? mainAspect.para : mainAspect.de)
+    : null;
+
+  if (mainAspect) {
+    const pFast = rawChart.planets[fasterOfMain];
+    const pSlow = rawChart.planets[slowerOfMain];
+    const pFastEval = traditionalChart.planetas[fasterOfMain];
+    const pSlowEval = traditionalChart.planetas[slowerOfMain];
+
+    // 1. Proibição (al-Manʿ): terceiro planeta se aplica a um dos significadores com orbe menor antes da perfeição
+    for (const a of aspectosAplicativos) {
+      if ((a.de === mainAspect.de && a.para === mainAspect.para) || (a.de === mainAspect.para && a.para === mainAspect.de)) continue;
+      if (a.para === slowerOfMain && a.de !== fasterOfMain && a.orb < mainAspect.orb) {
+        impedimentos.push({
+          tipo: "Proibição (al-Manʿ)",
+          planeta: a.de,
+          detalhe: `${a.de} alcança ${slowerOfMain} por ${a.nome.toLowerCase()} (orbe ${a.orb}°) antes que ${fasterOfMain} complete o aspecto (${mainAspect.orb}°), sinalizando concorrência ou interferência externa.`
+        });
+        break;
+      }
+    }
+
+    // 2. Frustração: antes de pFast alcançar pSlow, pSlow já completa aspecto com um terceiro planeta C
+    for (const a of aspectosAplicativos) {
+      if (a.de === slowerOfMain && a.para !== fasterOfMain && a.orb < mainAspect.orb) {
+        impedimentos.push({
+          tipo: "Frustração (al-Baṭl)",
+          planeta: a.para,
+          detalhe: `Antes de ${fasterOfMain} alcançar ${slowerOfMain} (${mainAspect.orb}°), ${slowerOfMain} conclui ${a.nome.toLowerCase()} com ${a.para} (${a.orb}°), desviando o desfecho antes da perfeição.`
+        });
+        break;
+      }
+    }
+
+    // 3. Refranação: um dos significadores está quase estacionário ou prestes a retrogradar antes da exatidão
+    for (const [pNome, pObj] of [[fasterOfMain, pFast], [slowerOfMain, pSlow]]) {
+      const th = STATION_THRESH_HOR[pNome];
+      if (th && pObj && Math.abs(pObj.speed || 0) <= th && mainAspect.orb > 0.4) {
+        impedimentos.push({
+          tipo: "Refranação (al-Inṣirāf)",
+          planeta: pNome,
+          detalhe: `${pNome} encontra-se quase estacionário (velocidade ${Math.abs(pObj.speed || 0).toFixed(3)}°/dia) e pode retrogradar antes de completar o aspecto (${mainAspect.orb}°), indicando desistência ou recuo de última hora.`
+        });
+        break;
+      }
+    }
+
+    // 4. Corte de Luz (Abscisio Luminis): mudança de signo antes da perfeição ou interposição de planeta rápido
+    const degRestFast = 30 - (norm360(pFast.lon) % 30);
+    const degRestSlow = 30 - (norm360(pSlow.lon) % 30);
+    if (!pFast.retrograde && mainAspect.orb > degRestFast) {
+      impedimentos.push({
+        tipo: "Corte de Luz (Abscisio Luminis)",
+        planeta: fasterOfMain,
+        detalhe: `${fasterOfMain} deixa o signo atual em ${degRestFast.toFixed(1)}° antes de fechar o aspecto de ${mainAspect.orb}° com ${slowerOfMain}, interrompendo a perfeição nas condições atuais.`
+      });
+    } else if (!pSlow.retrograde && mainAspect.orb > degRestSlow && mainAspect.orb > 2.5) {
+      impedimentos.push({
+        tipo: "Corte de Luz (Abscisio Luminis)",
+        planeta: slowerOfMain,
+        detalhe: `${slowerOfMain} muda de signo antes que ${fasterOfMain} complete a aplicação (${mainAspect.orb}°), indicando mudança brusca de cenário.`
+      });
+    }
+
+    // 5. Retorno de Luz (Reditus Luminis): planeta receptor retrógrado ou combusto/cadente devolvendo a luz sem sustentar o efeito
+    const slowDebil = pSlowEval && (
+      pSlowEval.retrograde
+      || (pSlowEval.solarCondition && pSlowEval.solarCondition.includes("Combusto"))
+      || ([6, 8, 12].includes(pSlowEval.houseAlcabitius || pSlowEval.house) && pSlowEval.essentialScore < 0)
+    );
+    if (slowDebil) {
+      const mot = [];
+      if (pSlowEval.retrograde) mot.push("retrógrado");
+      if (pSlowEval.solarCondition && pSlowEval.solarCondition.includes("Combusto")) mot.push("combusto");
+      if ([6, 8, 12].includes(pSlowEval.houseAlcabitius || pSlowEval.house)) mot.push(`em casa cadente/oculta (C.${pSlowEval.houseAlcabitius || pSlowEval.house})`);
+      impedimentos.push({
+        tipo: "Retorno de Luz (Reditus Luminis)",
+        planeta: slowerOfMain,
+        detalhe: `${slowerOfMain} recebe o aspecto mas encontra-se ${mot.join(", ")}, dificultando reter o resultado — sinal de recuo, atraso ou devolução da proposta.`
+      });
+    }
+  } else if (qName !== tName) {
+    // Sem aspecto direto: verifica Translação de Luz e Coleção de Luz (Sahl ibn Bishr / Bonatti)
+    // 6. Translação de Luz (Translatio Luminis): planeta mais rápido separa-se de um significador e aplica-se ao outro
+    for (const med of ["Lua", "Mercúrio", "Vênus"]) {
+      if (med === qName || med === tName) continue;
+      const sepQ = findSeparatingAspectPair(med, qName, rawChart);
+      const appT = findApplyingAspect(med, tName, rawChart);
+      if (sepQ && appT) {
+        mediacoes.push({
+          tipo: "Translação de Luz (Naql al-Nūr)",
+          mediador: med,
+          detalhe: `${med} separa-se de ${qName} (${sepQ.nome}, ${sepQ.orb}°) e aplica-se a ${tName} (${appT.nome}, ${appT.orb}°), levando a questão a um desfecho por meio de um intermediário, mensagem ou terceiro.`
+        });
+        break;
+      }
+      const sepT = findSeparatingAspectPair(med, tName, rawChart);
+      const appQ = findApplyingAspect(med, qName, rawChart);
+      if (sepT && appQ) {
+        mediacoes.push({
+          tipo: "Translação de Luz (Naql al-Nūr)",
+          mediador: med,
+          detalhe: `${med} separa-se de ${tName} (${sepT.nome}, ${sepT.orb}°) e aplica-se a ${qName} (${appQ.nome}, ${appQ.orb}°), trazendo a resposta ou o contato até o consulente via mediação.`
+        });
+        break;
+      }
+    }
+
+    // 7. Coleção de Luz (Collectio Luminis): ambos os significadores aplicam-se a um terceiro planeta mais lento
+    if (!mediacoes.length) {
+      for (const col of ["Saturno", "Júpiter", "Marte", "Sol"]) {
+        if (col === qName || col === tName) continue;
+        if (SPEED_RANK_HOR[col] <= SPEED_RANK_HOR[qName] || SPEED_RANK_HOR[col] <= SPEED_RANK_HOR[tName]) continue;
+        const appQCol = findApplyingAspect(qName, col, rawChart);
+        const appTCol = findApplyingAspect(tName, col, rawChart);
+        if (appQCol && appTCol) {
+          mediacoes.push({
+            tipo: "Coleção de Luz (Jamʿ al-Nūr)",
+            mediador: col,
+            detalhe: `Tanto ${qName} (${appQCol.nome}, ${appQCol.orb}°) quanto ${tName} (${appTCol.nome}, ${appTCol.orb}°) aplicam-se a ${col}, que reúne os interesses de ambos — perfeição indireta com ajuda de autoridade, árbitro ou instituição.`
+          });
+          break;
+        }
+      }
+    }
+  }
+
+  return { impedimentos, mediacoes };
+}
+
 function analyzeHoraryQuestion(rawChart, mapa, topicKey = "emprego_carreira", refDate = new Date()) {
   const topic = TOPIC_HOUSES[topicKey] || TOPIC_HOUSES.emprego_carreira;
   const ascPos = decomposeLon(rawChart.angles.asc);
@@ -225,7 +384,7 @@ function analyzeHoraryQuestion(rawChart, mapa, topicKey = "emprego_carreira", re
     || qDig.exaltacao === quesited.ruler || tDig.exaltacao === querent.ruler
   );
 
-  const prohibition = Boolean(
+  const prohibitionMalefic = Boolean(
     aspect && ["Saturno", "Marte"].some((m) => {
       if (m === aspect.de || m === aspect.para) return false;
       const mObj = rawChart.planets[m];
@@ -238,6 +397,22 @@ function analyzeHoraryQuestion(rawChart, mapa, topicKey = "emprego_carreira", re
     })
   );
 
+  const dinamicasAvancadas = analyzeAdvancedHoraryDynamics(
+    rawChart,
+    traditionalChart,
+    querent.ruler,
+    quesited.ruler,
+    aspect,
+    aspectosAplicativos
+  );
+
+  const prohibition = prohibitionMalefic || dinamicasAvancadas.impedimentos.some((imp) => imp.tipo.startsWith("Proibição"));
+  const impBloqueante = dinamicasAvancadas.impedimentos.find((imp) =>
+    imp.tipo.startsWith("Proibição") || imp.tipo.startsWith("Frustração") || imp.tipo.startsWith("Refranação") || imp.tipo.startsWith("Corte de Luz")
+  );
+  const impRetorno = dinamicasAvancadas.impedimentos.find((imp) => imp.tipo.startsWith("Retorno de Luz"));
+  const mediacaoAtiva = dinamicasAvancadas.mediacoes[0] || null;
+
   const forcaQ = describePlanetStrength(qEval);
   const forcaT = describePlanetStrength(tEval);
   const forcaLua = describePlanetStrength(moonEval);
@@ -246,10 +421,17 @@ function analyzeHoraryQuestion(rawChart, mapa, topicKey = "emprego_carreira", re
   let summary = "Não há um aspecto aplicativo direto fechando entre o consulente e o assunto neste instante; o cenário ainda não se consolidou.";
   let orientacaoPratica = "Acompanhe os próximos desdobramentos antes de tomar decisões irreversíveis e mantenha preparo constante.";
 
-  if (prohibition) {
-    verdict = "Impedimento (Proibição)";
-    summary = `Embora exista uma aproximação entre ${aspect.de} e ${aspect.para}, um maléfico intercepta o caminho antes da perfeição, sinalizando obstáculo externo ou concorrência direta.`;
-    orientacaoPratica = "Redobre a cautela com imprevistos, revise detalhes críticos e prepare um plano alternativo caso haja atraso ou bloqueio.";
+  if (prohibition || impBloqueante) {
+    const tipoImp = impBloqueante ? impBloqueante.tipo : "Proibição (al-Manʿ)";
+    verdict = `Impedimento (${tipoImp.split(" (")[0]})`;
+    summary = impBloqueante
+      ? impBloqueante.detalhe
+      : `Embora exista uma aproximação entre ${aspect.de} e ${aspect.para}, um maléfico intercepta o caminho antes da perfeição, sinalizando obstáculo externo ou concorrência direta.`;
+    orientacaoPratica = "Redobre a cautela com imprevistos, revise detalhes críticos e prepare um plano alternativo caso haja atraso, desistência ou interferência de terceiros.";
+  } else if (mediacaoAtiva) {
+    verdict = `Sim Indireto (${mediacaoAtiva.tipo.split(" (")[0]})`;
+    summary = mediacaoAtiva.detalhe;
+    orientacaoPratica = "O assunto não fecha de forma direta, mas avança por meio de intermediários, contatos ou mediação de terceiros — valorize alianças e canais de diálogo.";
   } else if (mesmoRegente) {
     if (forcaT.nivel === "forte") {
       verdict = "Favorável (Forte Alinhamento)";
@@ -272,6 +454,10 @@ function analyzeHoraryQuestion(rawChart, mapa, topicKey = "emprego_carreira", re
     verdict = reception ? "Sim, com Esforço e Ajuste" : "Desafiador / Exige Negociação";
     summary = `Há perfeição por aspecto tenso (${aspect.nome.toLowerCase()} entre ${aspect.de} e ${aspect.para}, orbe ${aspect.orb}°)${reception ? ", suavizado pela recepção entre os planetas" : ""}. O assunto se movimenta, mas com fricção ou cobrança.`;
     orientacaoPratica = "Prepare-se para superar exigências extras, negociar condições ou ajustar expectativas sem perder a calma.";
+  }
+
+  if (impRetorno && !prohibition && !impBloqueante) {
+    summary += ` Atenção (Retorno de Luz): ${impRetorno.detalhe}`;
   }
 
   // Interpretação Didática Estruturada (4 Blocos Explicativos para qualquer leitor)
@@ -301,8 +487,11 @@ function analyzeHoraryQuestion(rawChart, mapa, topicKey = "emprego_carreira", re
     perfeicao: {
       aspect,
       reception,
-      prohibition
+      prohibition,
+      impedimentos: dinamicasAvancadas.impedimentos,
+      mediacoes: dinamicasAvancadas.mediacoes
     },
+    dinamicasAvancadas,
     aspectosAplicativos: aspectosAplicativos.slice(0, 10),
     chart: {
       seita: traditionalChart.seita,

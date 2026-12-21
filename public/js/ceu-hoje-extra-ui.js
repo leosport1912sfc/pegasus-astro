@@ -213,6 +213,58 @@ window.CeuHojeExtraUI = (() => {
               </div>`).join("") : `<p class="muted" style="font-size:0.8rem;">Sem aspectos mundanos estreitos (≤ 3°) hoje.</p>`}
           </div>
         </section>
+
+        <!-- BLOCO 6: CALENDÁRIO ANUAL MUNDANO (ABŪ MAʿSHAR) -->
+        ${d.calendarioMundanoAnual ? `
+        <section class="card col-12">
+          <div class="card-header">
+            <div>
+              <span class="kicker">ABŪ MAʿSHAR · DE MAGNIS CONIUNCTIONIBUS · ANO ${d.calendarioMundanoAnual.ano}</span>
+              <h2 class="serif-title">Calendário Anual Mundano: Retrogradações, 4 Ingressos &amp; Grande Conjunção</h2>
+            </div>
+            <span class="pill">Júpiter–Saturno: ${d.calendarioMundanoAnual.grandeConjuncao.distanciaAtual}</span>
+          </div>
+          <div class="guide-note" style="color:var(--text-primary); margin-bottom:12px;">
+            <strong>Ciclo da Grande Conjunção:</strong> ${d.calendarioMundanoAnual.grandeConjuncao.cicloVigente} · <strong>Fase atual:</strong> ${d.calendarioMundanoAnual.grandeConjuncao.faseCiclo} · <strong>Próxima:</strong> ${d.calendarioMundanoAnual.grandeConjuncao.proximaConjuncao}.
+          </div>
+          <div class="qe-grid-2">
+            <div>
+              <h3 class="qe-heading">Janelas de Retrogradação em ${d.calendarioMundanoAnual.ano} (Mercúrio, Vênus e Marte)</h3>
+              <div class="table-wrap">
+                <table class="data-table" style="font-size:0.79rem;">
+                  <thead><tr><th>Planeta</th><th>Início</th><th>Fim</th><th>Signos</th></tr></thead>
+                  <tbody>
+                    ${(d.calendarioMundanoAnual.retrogradacoes || []).length
+                      ? d.calendarioMundanoAnual.retrogradacoes.map((r) => `
+                        <tr>
+                          <td><strong>${r.planeta} ℞</strong></td>
+                          <td style="white-space:nowrap;">${r.inicioBR}</td>
+                          <td style="white-space:nowrap;">${r.fimBR}</td>
+                          <td>${r.signos}</td>
+                        </tr>`).join("")
+                      : `<tr><td colspan="4" class="muted">Sem janelas registradas neste ano.</td></tr>`}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <div>
+              <h3 class="qe-heading">Os 4 Ingressos Sazonais do Sol (${d.calendarioMundanoAnual.ano})</h3>
+              <div class="table-wrap">
+                <table class="data-table" style="font-size:0.79rem;">
+                  <thead><tr><th>Ingresso Sazonal</th><th>Data</th><th>Hora (UTC)</th></tr></thead>
+                  <tbody>
+                    ${(d.calendarioMundanoAnual.ingressos || []).map((ig) => `
+                      <tr>
+                        <td><strong>${ig.nome}</strong></td>
+                        <td style="white-space:nowrap;">${ig.dataBR}</td>
+                        <td style="white-space:nowrap;">${ig.horaUtc}</td>
+                      </tr>`).join("")}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>` : ""}
       </div>`;
   }
 

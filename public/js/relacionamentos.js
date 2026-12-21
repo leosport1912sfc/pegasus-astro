@@ -1176,9 +1176,31 @@ window.RelacionamentosUI = (() => {
               </div>
             </div>` : ""}
 
-          <div style="height:12px; background:var(--bg-elevated); border-radius:99px; overflow:hidden; border:1px solid var(--border); margin-bottom:12px;">
-            <div style="width:${d.termometro.score}%; height:100%; background:${d.termometro.score >= 70 ? "var(--success)" : d.termometro.score >= 50 ? "var(--accent)" : "var(--danger)"};"></div>
-          </div>
+          ${(() => {
+            const p = d.termometro.pilares;
+            if (!p) {
+              return `<div style="height:12px; background:var(--bg-elevated); border-radius:99px; overflow:hidden; border:1px solid var(--border); margin-bottom:12px;">
+                <div style="width:${d.termometro.score}%; height:100%; background:${d.termometro.score >= 70 ? "var(--success)" : d.termometro.score >= 50 ? "var(--accent)" : "var(--danger)"};"></div>
+              </div>`;
+            }
+            const segs = [
+              { label: "Eixo 1–7 & Luminares", val: p.eixo || 0, color: "#3b82f6" },
+              { label: "Ângulos, Lotes & Ressonâncias", val: p.lotes || 0, color: "#10b981" },
+              { label: "Significadores Afetivos", val: p.afetivos || 0, color: "#e5a93c" },
+              { label: "Recepção (al-Qabūl)", val: p.recepcao || 0, color: "#8b5cf6" },
+              { label: "Seita & Temperamento", val: (p.temperamento || 0) + (p.bonusDensidade || 0), color: "#06b6d4" }
+            ];
+            return `
+              <div style="margin-bottom:12px;">
+                <div style="display:flex; height:14px; background:var(--bg-elevated); border-radius:99px; overflow:hidden; border:1px solid var(--border);" title="Composição dos 5 Pilares Clássicos do Teste de Vínculo">
+                  ${segs.map((s) => s.val > 0 ? `<div style="width:${Math.min(100, s.val)}%; background:${s.color}; height:100%;" title="${s.label}: +${s.val} pts"></div>` : "").join("")}
+                </div>
+                <div style="display:flex; flex-wrap:wrap; gap:10px; margin-top:7px; font-size:0.75rem;">
+                  ${segs.map((s) => `<span style="display:inline-flex; align-items:center; gap:5px;"><span style="width:9px; height:9px; border-radius:50%; background:${s.color}; display:inline-block;"></span><strong>${s.label}:</strong> ${s.val} pts</span>`).join("")}
+                  ${p.ajusteMalefico > 0 ? `<span style="color:var(--danger);"><strong>Ajuste suave:</strong> −${p.ajusteMalefico} pts</span>` : ""}
+                </div>
+              </div>`;
+          })()}
 
           <div class="guide-note" style="color:var(--text-primary); margin-bottom:12px; background:var(--bg-elevated); padding:12px; border-radius:10px;">
             <strong>Temperamento &amp; Seita:</strong> ${d.mapaA.nome} (${d.mapaA.temperamento} · ${d.mapaA.seita}) × ${d.mapaB.nome} (${d.mapaB.temperamento} · ${d.mapaB.seita}). ${d.termometro.temperamentoNota}
@@ -1410,6 +1432,521 @@ window.RelacionamentosUI = (() => {
     `;
     }
 
+    async function exportarRelacionamentosPDF() {
+        if (!local.mapaId) return;
+        const theme = window.State?.theme === "dark" ? "dark" : "light";
+        const isDark = theme === "dark";
+        const win = window.open("", "_blank");
+        if (win) {
+            win.document.open();
+            win.document.write(`<!DOCTYPE html><html lang="pt-BR"><body style="font-family:Georgia,serif;padding:36px;background:${isDark ? "#1b2538" : "#efe5cc"};color:${isDark ? "#f2ede2" : "#241d15"};"><h3>Gerando Dossiê em PDF (Teste de Vínculo &amp; Direções para Romance)...</h3><p>Aguarde enquanto a capa, os diagramas natais e as tabelas são paginados.</p></body></html>`);
+            win.document.close();
+        }
+
+        try {
+            if (!local.indDados) {
+                const rInd = await fetch(`/api/mapas/${encodeURIComponent(local.mapaId)}/relacionamentos?data=${encodeURIComponent(local.dataRef)}`);
+                if (rInd.ok) local.indDados = await rInd.json();
+            }
+            if (local.otherId && (!local.sinDados || local.sinDados?.mapaB?.id !== local.otherId)) {
+                const rSin = await fetch(`/api/mapas/${encodeURIComponent(local.mapaId)}/sinastria/${encodeURIComponent(local.otherId)}?data=${encodeURIComponent(local.dataRef)}`);
+                if (rSin.ok) local.sinDados = await rSin.json();
+            }
+
+            const rCalcA = await fetch(`/api/mapas/${encodeURIComponent(local.mapaId)}/calcular`);
+            const calcAData = rCalcA.ok ? await rCalcA.json() : null;
+            let calcBData = null;
+            if (local.otherId && local.sinDados) {
+                const rCalcB = await fetch(`/api/mapas/${encodeURIComponent(local.otherId)}/calcular`);
+                calcBData = rCalcB.ok ? await rCalcB.json() : null;
+            }
+
+            const svgA = calcAData?.calculo && window.ChartWheel
+                ? window.ChartWheel.buildWholeSignDiagramSVG({ ...calcAData.calculo, nomeMapa: calcAData.mapa?.nome || local.mapa?.nome }, { theme })
+                : "";
+            const svgB = calcBData?.calculo && window.ChartWheel
+                ? window.ChartWheel.buildWholeSignDiagramSVG({ ...calcBData.calculo, nomeMapa: calcBData.mapa?.nome }, { theme })
+                : "";
+
+            const sin = local.sinDados;
+            const dr = local.indDados?.direcoesRomance;
+            const nomeA = calcAData?.mapa?.nome || local.mapa?.nome || "Nativo A";
+            const nomeB = calcBData?.mapa?.nome || sin?.mapaB?.nome || "";
+            const tituloDoc = sin && nomeB
+                ? `Teste de Vínculo & Direções para Romance — ${nomeA} × ${nomeB}`
+                : `Direções no Tempo para Romance — ${nomeA}`;
+            const dataRefBR = local.dataRef.split("-").reverse().join("/");
+
+            const bgSolid = isDark ? "#1b2538" : "#efe5cc";
+            const bgViewport = isDark ? "#121a29" : "#dfd2b2";
+            const pageNumColor = isDark ? "#e2b85c" : "#7d5313";
+            const pageBorderScreen = isDark ? "rgba(226, 178, 86, 0.52)" : "rgba(154, 114, 46, 0.48)";
+            const textPrimary = isDark ? "#f2ede2" : "#241d15";
+            const textMuted = isDark ? "#b6c2d6" : "#5e4f3b";
+            const accent = isDark ? "#d4a64e" : "#a2711f";
+            const accentStrong = isDark ? "#f0d58e" : "#6e480c";
+            const blockBg = isDark ? "rgba(33, 46, 70, 0.62)" : "rgba(255, 250, 238, 0.72)";
+            const zebraBg = isDark ? "rgba(255, 255, 255, 0.035)" : "rgba(154, 114, 46, 0.045)";
+            const thBg = isDark ? "rgba(226, 178, 86, 0.14)" : "rgba(154, 114, 46, 0.13)";
+            const tableBorder = isDark ? "rgba(226, 178, 86, 0.25)" : "rgba(154, 114, 46, 0.30)";
+            const starStroke = isDark ? "%23e2b85c" : "%239a722e";
+            const starDot = isDark ? "%23fff6e0" : "%237d5313";
+            const starBgSvg = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none'%3E%3Cpath d='M24 18 L25.2 21.8 L29 23 L25.2 24.2 L24 28 L22.8 24.2 L19 23 L22.8 21.8 Z' fill='${starStroke}' fill-opacity='${isDark ? "0.18" : "0.13"}'/%3E%3Cpath d='M92 78 L93 81 L96 82 L93 83 L92 86 L91 83 L88 82 L91 81 Z' fill='${starStroke}' fill-opacity='${isDark ? "0.15" : "0.11"}'/%3E%3Ccircle cx='68' cy='28' r='1.1' fill='${starDot}' fill-opacity='${isDark ? "0.18" : "0.12"}'/%3E%3Ccircle cx='18' cy='88' r='1.0' fill='${starDot}' fill-opacity='${isDark ? "0.14" : "0.10"}'/%3E%3C/g%3E%3C/svg%3E")`;
+
+            const sinSectionHtml = sin ? `
+              <section class="page-break">
+                <span class="kicker">SEÇÃO 1 · AL-MUWĀFAQA (TESTE DE VÍNCULO)</span>
+                <h2 class="chapter-title">${sin.mapaA.nome} × ${sin.mapaB.nome} — ${sin.termometro.score}% (${sin.termometro.classificacao})</h2>
+                <div class="editorial-block allow-flow">
+                  <h3>Síntese Integrada do Vínculo</h3>
+                  <p>${sin.sinteseSinastriaUnificada || ""}</p>
+                  ${sin.introducaoSinastria?.resumoPar ? `<p><strong>Composição dos 5 Pilares:</strong> ${sin.introducaoSinastria.resumoPar}</p>` : ""}
+                  <p><strong>Temperamento &amp; Seita:</strong> ${sin.mapaA.nome} (${sin.mapaA.temperamento} · ${sin.mapaA.seita}) × ${sin.mapaB.nome} (${sin.mapaB.temperamento} · ${sin.mapaB.seita}). ${sin.termometro.temperamentoNota}</p>
+                </div>
+                <h3 class="sub-heading">Principais Testemunhos do Vínculo</h3>
+                <div class="table-card allow-split">
+                  <table class="data-table tbl-pilares">
+                    <thead><tr><th>Pilar</th><th>Testemunho &amp; Leitura</th><th>Peso</th></tr></thead>
+                    <tbody>
+                      ${(sin.termometro.testemunhos || []).map((t) => `<tr><td><strong>${t.categoria}</strong></td><td><strong>${t.titulo}</strong><div style="font-size:7.3pt;color:${textMuted};margin-top:2px;">${t.detalhe}</div></td><td><strong>${t.peso}</strong></td></tr>`).join("")}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+
+              <section class="page-break">
+                <span class="kicker">SEÇÃO 2 · SINCRONIA DE CRONOCRATORES &amp; TRÂNSITOS SIMULTÂNEOS</span>
+                <h2 class="chapter-title">Calendário de Convergência (Próximos 12 Meses)</h2>
+                ${sin.ingressoAries ? `
+                <div class="editorial-block">
+                  <h3>Revolução do Ano do Mundo — Ingresso de Áries ${sin.ingressoAries.ano} (Taḥwīl Sinī al-ʿĀlam)</h3>
+                  <p>${sin.ingressoAries.dataBR} às ${sin.ingressoAries.horaBR} · ASC <strong>${sin.ingressoAries.ascFormatado}</strong> · DSC <strong>${sin.ingressoAries.dscFormatado}</strong> · MC <strong>${sin.ingressoAries.mcFormatado}</strong>.</p>
+                  <p style="margin-top:4px;">${(sin.ingressoAries.ativacoes || []).length
+                    ? `<strong>★ Ativações no Casal:</strong> ${sin.ingressoAries.ativacoes.join(" · ")}`
+                    : "Sem conjunção estreita (≤ 3°) dos ângulos do Ingresso de Áries aos ângulos ou lotes do casal neste ano."}</p>
+                </div>` : ""}
+                ${sin.notaGatilhoDiario ? `<p style="font-size:8pt; color:${textMuted}; margin:0 0 8px;">${sin.notaGatilhoDiario}</p>` : ""}
+
+                <h3 class="sub-heading">Panorama Resumido dos 12 Meses</h3>
+                <div class="table-card allow-split">
+                  <table class="data-table tbl-conv">
+                    <thead><tr><th>Mês</th><th>Sincronia</th><th>Status</th><th>Destaques em Comum</th></tr></thead>
+                    <tbody>
+                      ${(sin.calendarioConvergencia || []).map((m) => `<tr><td><strong>${m.rotuloCompleto}</strong></td><td><strong>${m.syncScore}%</strong></td><td>${m.statusTiming}</td><td>${(m.eventosEmComum || []).slice(0, 3).join(" · ") || "Fluxo regular"}</td></tr>`).join("")}
+                    </tbody>
+                  </table>
+                </div>
+
+                <h3 class="sub-heading">Detalhamento Mês a Mês (Profecções, Revoluções Lunares, Datas Exatas &amp; Janelas de 60h)</h3>
+                ${(sin.calendarioConvergencia || []).map((m) => {
+                    const datas = m.datasExatas || [];
+                    const profs60 = (m.profeccoesDiarias || []).filter((p) => p.destaque);
+                    return `
+                  <div class="pdf-conv-card">
+                    <div class="pdf-conv-head">
+                      <span>${m.rotuloCompleto}</span>
+                      <span class="pdf-conv-badge">${m.syncScore}% · ${m.statusTiming}</span>
+                    </div>
+                    <div class="pdf-conv-meta">
+                      <div><strong>${sin.mapaA.nome}:</strong> ${m.profA || "—"}${m.revLunarA ? ` · <strong>Rev. Lunar:</strong> ${m.revLunarA}` : ""}</div>
+                      <div><strong>${sin.mapaB.nome}:</strong> ${m.profB || "—"}${m.revLunarB ? ` · <strong>Rev. Lunar:</strong> ${m.revLunarB}` : ""}</div>
+                    </div>
+                    ${(m.eventosEmComum || []).length ? `<div class="pdf-conv-comum">${m.eventosEmComum.map((ev) => `<div>★ ${ev}</div>`).join("")}</div>` : ""}
+                    ${datas.length
+                      ? `<ul class="pdf-conv-list">${datas.map((dt) => `<li><strong>${dt.dataBR} [${dt.tipo}]:</strong> ${dt.texto}</li>`).join("")}</ul>`
+                      : `<p class="pdf-conv-empty">Sem gatilhos diários simultâneos (≤ 1°) neste mês.</p>`}
+                    ${profs60.length ? `
+                      <div class="pdf-conv-60h">
+                        <strong>⏱ Profecções Diárias (60h · Destaques):</strong>
+                        ${profs60.map((p) => `<span><strong>${p.intervalo}:</strong> ${p.sinergia} (${sin.mapaA.nome}: ${p.a} · ${sin.mapaB.nome}: ${p.b})</span>`).join(" · ")}
+                      </div>` : ""}
+                  </div>`;
+                }).join("")}
+              </section>` : "";
+
+            const drSectionHtml = dr ? `
+              <section class="page-break">
+                <span class="kicker">${sin ? "SEÇÃO 3" : "SEÇÃO 1"} · DIREÇÕES NO TEMPO PARA ROMANCE</span>
+                <h2 class="chapter-title">${dr.mapa.nome} (${dr.mapa.idadeAtual} anos · Seita ${dr.mapa.seita})</h2>
+                <div class="editorial-block allow-flow">
+                  <h3>Síntese das 5 Técnicas Clássicas</h3>
+                  ${(dr.sinteseNarrativa || []).map((p) => `<p>${p}</p>`).join("")}
+                </div>
+                <h3 class="sub-heading">Os 3 Lotes Afetivos Fundamentais</h3>
+                <div class="table-card">
+                  <table class="data-table tbl-lotes">
+                    <thead><tr><th>Lote</th><th>Posição &amp; Casa</th><th>Dispositor</th><th>Papel na Vida Afetiva</th></tr></thead>
+                    <tbody>
+                      ${(dr.tresLotes || []).map((l) => `<tr><td><strong>${l.nome}</strong></td><td>${l.formatado} (C.${l.casa})</td><td>${l.dispositor} (C.${l.dispositorCasa})</td><td>${l.papel}</td></tr>`).join("")}
+                    </tbody>
+                  </table>
+                </div>
+                <h3 class="sub-heading">Técnica 1 — Profecção Anual dos Lotes (${dr.mapa.idadeAtual} anos)</h3>
+                <div class="table-card">
+                  <table class="data-table tbl-lotes">
+                    <thead><tr><th>Lote</th><th>Signo / Casa</th><th>Senhor do Ano</th><th>Nível</th></tr></thead>
+                    <tbody>
+                      ${(dr.tecnica1_profeccaoLotes?.anoAtualLotes || []).map((it) => `<tr><td><strong>${it.lote}</strong></td><td>${it.signo} (C.${it.casaNatal})</td><td>${it.senhor} (C.${it.senhorCasaNatal})</td><td><strong>${it.nivel}</strong></td></tr>`).join("")}
+                    </tbody>
+                  </table>
+                </div>
+                <div class="editorial-block allow-flow">
+                  <h3>Técnicas 2 a 5 — Valens, Tasyīr, Liberação de Eros &amp; Revolução Solar</h3>
+                  <p><strong>Valens (Casa 7):</strong> ${dr.tecnica2_valensCasa7?.atual?.classe || "—"} (${dr.tecnica2_valensCasa7?.atual?.score ?? "—"}%) · Casa 7 Profectada: ${dr.tecnica2_valensCasa7?.atual?.profCasa7 || "—"}.</p>
+                  <p><strong>Tasyīr (Termos Egípcios Vigentes):</strong> ${(dr.tecnica3_tasyirLotes?.termosAtuais || []).map((tm) => `${tm.lote}: ${tm.posicaoDirigida} (Termo de ${tm.regenteTermo})`).join(" · ")}.</p>
+                  <p><strong>Liberação Zodiacal de Eros:</strong> Nível 1 em ${dr.tecnica4_liberacaoEros?.l1Ativo?.signo || "—"} (${dr.tecnica4_liberacaoEros?.l1Ativo?.inicioBR || ""}–${dr.tecnica4_liberacaoEros?.l1Ativo?.fimBR || ""}) · Nível 2 em ${dr.tecnica4_liberacaoEros?.l2Ativo?.signo || "—"} (${dr.tecnica4_liberacaoEros?.l2Ativo?.inicioBR || ""}–${dr.tecnica4_liberacaoEros?.l2Ativo?.fimBR || ""}).</p>
+                  <p><strong>Revolução Solar (${dr.tecnica5_revolucaoSolarLotes?.anoRS || ""}):</strong> ${dr.tecnica5_revolucaoSolarLotes?.veredito || ""}</p>
+                </div>
+                ${sin?.direcoesRomanceComparativo ? `
+                <div class="editorial-block allow-flow">
+                  <h3>Convergência Comparativa das Direções para Romance (${nomeA} × ${nomeB})</h3>
+                  <p>${sin.direcoesRomanceComparativo.sinteseComparativa}</p>
+                </div>` : ""}
+              </section>` : "";
+
+            const htmlDoc = `<!DOCTYPE html>
+<html lang="pt-BR" data-theme="${theme}">
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" href="/enif.ico" type="image/x-icon" />
+  <title>${tituloDoc}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    @page {
+      size: A4 portrait;
+      margin: 15mm 14mm 17mm 14mm;
+      background-color: ${bgSolid};
+      background-image: ${starBgSvg};
+      @bottom-center {
+        content: "— " counter(page) " —";
+        font-family: Georgia, serif;
+        font-size: 8.5pt;
+        color: ${pageNumColor};
+      }
+    }
+    @page :first { margin: 0; @bottom-center { content: none; } }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0 !important;
+      padding: 0 !important;
+      background-color: ${bgSolid} !important;
+      color: ${textPrimary};
+      font-family: Georgia, "Palatino Linotype", "Book Antiqua", serif;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    .report-sheet { max-width: 820px; margin: 0 auto; }
+    .pdf-cover {
+      min-height: 297mm;
+      height: 297mm;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 24mm 20mm;
+    }
+    .cover-emblem {
+      width: 78px;
+      height: 78px;
+      object-fit: contain;
+      border-radius: 16px;
+      background: #070b14;
+      padding: 8px;
+      border: 1.5px solid ${accent};
+      margin-bottom: 18px;
+    }
+    .cover-art {
+      max-width: 300px;
+      width: 100%;
+      max-height: 250px;
+      object-fit: cover;
+      border-radius: 14px;
+      border: 2px solid ${accent};
+      margin: 20px auto;
+      display: block;
+    }
+    .kicker {
+      font-family: Inter, system-ui, sans-serif;
+      font-size: 7.4pt;
+      font-weight: 700;
+      letter-spacing: 0.13em;
+      text-transform: uppercase;
+      color: ${accentStrong};
+      display: block;
+    }
+    .cover-title {
+      font-family: Cinzel, Georgia, serif;
+      font-size: 19.5pt;
+      letter-spacing: 0.04em;
+      margin: 8px 0 4px;
+      color: ${textPrimary};
+    }
+    .cover-sub { font-family: Cinzel, Georgia, serif; font-size: 10.5pt; color: ${accentStrong}; margin: 0; }
+    .cover-native { font-family: Inter, system-ui, sans-serif; font-size: 11.2pt; font-weight: 700; letter-spacing: 0.1em; color: ${accentStrong}; margin: 12px 0 6px; }
+    .cover-meta { font-family: Inter, system-ui, sans-serif; font-size: 8.6pt; color: ${textMuted}; margin: 0; line-height: 1.5; }
+    .page-break { break-before: page; page-break-before: always; }
+    .chapter-title {
+      font-family: Cinzel, Georgia, serif;
+      font-size: 12.6pt;
+      font-weight: 600;
+      color: ${textPrimary};
+      border-left: 3.5px solid ${accent};
+      padding-left: 11px;
+      margin: 4px 0 11px;
+    }
+    .sub-heading { font-family: Cinzel, Georgia, serif; font-size: 10pt; color: ${accentStrong}; margin: 14px 0 6px; }
+    .charts-row {
+      display: grid;
+      grid-template-columns: ${svgA && svgB ? "1fr 1fr" : "1fr"};
+      gap: 12px;
+      margin: 10px 0 16px;
+      break-inside: avoid;
+    }
+    .chart-cell {
+      text-align: center;
+      background: ${blockBg};
+      border: 1px solid ${tableBorder};
+      border-radius: 10px;
+      padding: 9px;
+    }
+    .chart-cell svg { max-width: ${svgA && svgB ? "325px" : "400px"} !important; width: 100% !important; height: auto !important; margin: 0 auto; display: block; }
+    .editorial-block {
+      background: ${blockBg};
+      border: 1px solid ${tableBorder};
+      border-left: 3.5px solid ${accent};
+      border-radius: 0 8px 8px 0;
+      padding: 9px 13px;
+      margin-bottom: 11px;
+      break-inside: avoid;
+    }
+    .editorial-block.allow-flow { break-inside: auto; }
+    .editorial-block h3 { font-family: Georgia, serif; font-size: 9.6pt; color: ${accentStrong}; margin: 0 0 5px; }
+    .editorial-block p { font-size: 8.5pt; line-height: 1.52; margin: 4px 0; text-align: justify; }
+    .table-card { border: 1px solid ${tableBorder}; border-radius: 6px; margin: 6px 0 13px; break-inside: avoid; }
+    .table-card.allow-split { break-inside: auto; border: none; border-radius: 0; }
+    table.data-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-family: Inter, system-ui, sans-serif; }
+    table.data-table th {
+      background: ${thBg};
+      color: ${accentStrong};
+      font-size: 6.9pt;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 5.5px 6px;
+      border-top: 1px solid ${tableBorder};
+      border-bottom: 1.3px solid ${accent};
+      text-align: left;
+    }
+    table.data-table td {
+      padding: 5px 6px;
+      font-size: 7.8pt;
+      line-height: 1.36;
+      border-bottom: 1px solid ${tableBorder};
+      vertical-align: top;
+      overflow-wrap: break-word;
+      color: ${textPrimary};
+    }
+    table.data-table tbody tr:nth-child(even) { background: ${zebraBg}; }
+    table.data-table tbody tr { break-inside: avoid; }
+    .tbl-pilares th:nth-child(1), .tbl-pilares td:nth-child(1) { width: 22%; }
+    .tbl-pilares th:nth-child(2), .tbl-pilares td:nth-child(2) { width: 66%; }
+    .tbl-pilares th:nth-child(3), .tbl-pilares td:nth-child(3) { width: 12%; text-align: right; white-space: nowrap; }
+    .tbl-conv th:nth-child(1), .tbl-conv td:nth-child(1) { width: 20%; }
+    .tbl-conv th:nth-child(2), .tbl-conv td:nth-child(2) { width: 11%; white-space: nowrap; }
+    .tbl-conv th:nth-child(3), .tbl-conv td:nth-child(3) { width: 18%; }
+    .tbl-conv th:nth-child(4), .tbl-conv td:nth-child(4) { width: 51%; }
+    .tbl-lotes th:nth-child(1), .tbl-lotes td:nth-child(1) { width: 24%; }
+    .tbl-lotes th:nth-child(2), .tbl-lotes td:nth-child(2) { width: 20%; }
+    .tbl-lotes th:nth-child(3), .tbl-lotes td:nth-child(3) { width: 20%; }
+    .tbl-lotes th:nth-child(4), .tbl-lotes td:nth-child(4) { width: 36%; }
+    .pdf-conv-card {
+      background: ${blockBg};
+      border: 1px solid ${tableBorder};
+      border-left: 3.5px solid ${accent};
+      border-radius: 0 7px 7px 0;
+      padding: 7px 10px;
+      margin-bottom: 8px;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .pdf-conv-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      border-bottom: 1px solid ${tableBorder};
+      padding-bottom: 3px;
+      margin-bottom: 4px;
+      font-weight: 700;
+      font-size: 8.8pt;
+      color: ${accentStrong};
+    }
+    .pdf-conv-badge {
+      font-size: 7.5pt;
+      font-weight: 700;
+      color: ${textPrimary};
+      white-space: nowrap;
+    }
+    .pdf-conv-meta {
+      font-size: 7.4pt;
+      line-height: 1.32;
+      color: ${textMuted};
+      margin-bottom: 4px;
+    }
+    .pdf-conv-comum {
+      font-size: 7.6pt;
+      line-height: 1.32;
+      color: ${accentStrong};
+      margin-bottom: 4px;
+      font-weight: 600;
+    }
+    .pdf-conv-list {
+      margin: 3px 0 3px;
+      padding-left: 13px;
+    }
+    .pdf-conv-list li {
+      font-size: 7.5pt;
+      line-height: 1.3;
+      margin-bottom: 2px;
+      color: ${textPrimary};
+    }
+    .pdf-conv-empty {
+      font-size: 7.4pt;
+      color: ${textMuted};
+      margin: 2px 0;
+    }
+    .pdf-conv-60h {
+      margin-top: 4px;
+      padding-top: 4px;
+      border-top: 1px dashed ${tableBorder};
+      font-size: 7.2pt;
+      line-height: 1.32;
+      color: ${textMuted};
+    }
+  </style>
+  <script>window.PagedConfig = { auto: false };</script>
+  <script src="https://unpkg.com/pagedjs/dist/paged.polyfill.js"></script>
+  <style data-pagedjs-ignore>
+    body { background-color: ${bgViewport} !important; padding: 62px 0 48px !important; }
+    .pagedjs_pages { display: flex !important; flex-direction: column !important; align-items: center !important; width: 100% !important; }
+    .pagedjs_page {
+      margin: 16px auto !important;
+      border: 1.5px solid ${pageBorderScreen} !important;
+      border-radius: 6px !important;
+      box-shadow: 0 10px 30px rgba(0,0,0,${isDark ? "0.42" : "0.18"}) !important;
+      background-color: ${bgSolid} !important;
+      background-image: ${starBgSvg} !important;
+    }
+    #pdf-floating-bar {
+      position: fixed;
+      top: 14px;
+      right: 22px;
+      z-index: 99999;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      background: rgba(19, 35, 59, 0.94);
+      color: #f5f0e4;
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(226, 178, 86, 0.6);
+      box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+      font-family: Inter, system-ui, sans-serif;
+      font-size: 0.83rem;
+    }
+    .btn-print {
+      background: linear-gradient(135deg, #f0d58e, #c8963e);
+      color: #161108;
+      border: none;
+      padding: 7px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 0.8rem;
+    }
+    @media print {
+      body { padding: 0 !important; background-color: ${bgSolid} !important; }
+      #pdf-floating-bar { display: none !important; }
+      .pagedjs_pages { display: block !important; width: auto !important; }
+      .pagedjs_page { margin: 0 !important; border: none !important; border-radius: 0 !important; box-shadow: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="report-sheet">
+    <!-- CAPA EDITORIAL -->
+    <section class="pdf-cover">
+      <img src="/images/uploads/enif.png" onerror="this.onerror=null;this.src='/enif.ico';" alt="Emblema Pégasus" class="cover-emblem" />
+      <span class="kicker">AL-MUWĀFAQA &amp; DIREÇÕES NO TEMPO PARA ROMANCE</span>
+      <h1 class="cover-title">DOSSIÊ DE RELACIONAMENTOS</h1>
+      <p class="cover-sub">PÉGASUS · ASTROLOGIA ÁRABE &amp; MEDIEVAL</p>
+      <img src="/images/capitulos/relacionamentos.jpg" onerror="this.style.display='none'" alt="Relacionamentos" class="cover-art" />
+      <p class="cover-native">${sin && nomeB ? `${nomeA.toUpperCase()} × ${nomeB.toUpperCase()}` : nomeA.toUpperCase()}</p>
+      <p class="cover-meta">Data de Referência: <strong>${dataRefBR}</strong>${sin ? ` · Termômetro Clássico: <strong>${sin.termometro.score}% (${sin.termometro.classificacao})</strong>` : ""}</p>
+    </section>
+
+    <!-- DIAGRAMAS NATAIS -->
+    ${(svgA || svgB) ? `
+    <section class="page-break">
+      <span class="kicker">KHARĪṬAT AL-MAWLID · BASE ASTRONÔMICA</span>
+      <h2 class="chapter-title">${svgA && svgB ? `Cartas Natais Comparadas (${nomeA} × ${nomeB})` : `Carta Natal — ${nomeA}`}</h2>
+      <div class="charts-row">
+        ${svgA ? `<div class="chart-cell"><span class="kicker" style="margin-bottom:5px;">MAPA NATAL — ${nomeA.toUpperCase()}</span>${svgA}</div>` : ""}
+        ${svgB ? `<div class="chart-cell"><span class="kicker" style="margin-bottom:5px;">MAPA NATAL — ${nomeB.toUpperCase()}</span>${svgB}</div>` : ""}
+      </div>
+    </section>` : ""}
+
+    ${sinSectionHtml}
+    ${drSectionHtml}
+  </div>
+
+  <script>
+    (function () {
+      function montarBarra(pronto, total) {
+        let bar = document.getElementById("pdf-floating-bar");
+        if (!bar) {
+          bar = document.createElement("div");
+          bar.id = "pdf-floating-bar";
+          document.body.appendChild(bar);
+        }
+        bar.innerHTML = pronto
+          ? '<span>' + (total ? (total + ' páginas prontas') : 'Dossiê pronto') + '</span><button type="button" class="btn-print" onclick="window.print()">🖨 Salvar / Imprimir PDF</button>'
+          : '<span>Paginando dossiê...</span>';
+      }
+      montarBarra(false, 0);
+      window.addEventListener("load", async function () {
+        if (window.PagedPolyfill && typeof window.PagedPolyfill.preview === "function") {
+          try {
+            const flow = await window.PagedPolyfill.preview();
+            montarBarra(true, flow && flow.total ? flow.total : document.querySelectorAll(".pagedjs_page").length);
+            return;
+          } catch (_) {}
+        }
+        montarBarra(true, 0);
+      });
+    })();
+  </script>
+</body>
+</html>`;
+
+            if (win && !win.closed) {
+                win.document.open();
+                win.document.write(htmlDoc);
+                win.document.close();
+            }
+        } catch (err) {
+            console.error("[RelacionamentosPDF]", err);
+            if (win && !win.closed) {
+                win.document.open();
+                win.document.write(`<!DOCTYPE html><html lang="pt-BR"><body style="font-family:system-ui,sans-serif;padding:30px;"><h3>Erro ao gerar PDF de Relacionamentos</h3><p>${err.message}</p></body></html>`);
+                win.document.close();
+            }
+        }
+    }
+
     function draw() {
         if (!local.container) return;
         local.container.innerHTML = `
@@ -1426,6 +1963,7 @@ window.RelacionamentosUI = (() => {
               <label for="rel-data-ref" style="font-size:0.8rem;">Data de referência:</label>
               <input type="date" id="rel-data-ref" value="${local.dataRef}" style="padding:5px 8px; font-size:0.82rem;" />
               <button type="button" class="btn btn-sm btn-ghost" id="btn-rel-atualizar-data">Atualizar</button>
+              <button type="button" class="btn btn-sm btn-primary" id="btn-rel-exportar-pdf">📄 Exportar PDF</button>
             </div>
           </div>
         </section>
@@ -1499,6 +2037,11 @@ window.RelacionamentosUI = (() => {
 
             if (e.target.id === "btn-rel-calc-sinastria") {
                 carregarSinastria();
+                return;
+            }
+
+            if (e.target.id === "btn-rel-exportar-pdf") {
+                exportarRelacionamentosPDF();
                 return;
             }
 

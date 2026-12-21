@@ -113,7 +113,10 @@ window.CareerWealthUI = (() => {
           <p style="font-size:0.81rem; margin-top:4px; color:var(--text-primary);"><strong>Posição:</strong> ${la.principal.posicao} (Casa ${la.principal.casa}) · <strong>Apoio:</strong> ${la.secundario.planeta} (${la.secundario.pontos} pts)</p>
           <p style="font-size:0.81rem; margin-top:5px;"><strong>Áreas naturais:</strong> ${la.principal.perfil.areas}</p>
           <p style="font-size:0.81rem; margin-top:4px;">${la.principal.perfil.estilo}</p>
-          <div class="muted" style="font-size:0.75rem; margin-top:6px;">Critérios: ${la.principal.motivos.join(" · ")}</div>
+          <div class="muted" style="font-size:0.76rem; margin-top:6px;">
+            <strong>Por que venceu:</strong> ${la.principal.planeta} superou ${la.secundario.planeta} (${la.principal.pontos} vs. ${la.secundario.pontos} pts) por somar ${la.principal.motivos.slice(0, 2).join(" e ")}.
+          </div>
+          <div class="muted" style="font-size:0.74rem; margin-top:3px;">Critérios completos: ${la.principal.motivos.join(" · ")}</div>
         </div>
 
         <div class="qe-card" style="background:var(--bg-elevated);">
@@ -127,6 +130,30 @@ window.CareerWealthUI = (() => {
           <p style="font-size:0.81rem; margin-top:4px;">${la.regenteMc.perfil.estilo}</p>
         </div>
       </div>
+
+      <!-- 1B. DORIFORIA (ESCOLTA SOLAR & LUNAR — PTOLOMEU / VALENS / ABŪ MAʿSHAR) -->
+      ${d.doriforia ? `
+      <div class="qe-card" style="background:var(--bg-elevated); margin-bottom:14px; border-left:3.5px solid ${d.doriforia.nivel === "Forte" ? "var(--success)" : "var(--accent)"};">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
+          <span class="kicker">DORIFORIA (ESCOLTA SOLAR &amp; LUNAR · PTOLOMEU / VALENS / ABŪ MAʿSHAR)</span>
+          <span class="pill ${d.doriforia.nivel === "Forte" ? "pill-ok" : ""}">Escolta ${d.doriforia.nivel} · Luminar ${d.doriforia.luminarPrincipal}</span>
+        </div>
+        <p style="font-size:0.81rem; margin-top:6px; color:var(--text-primary);">${d.doriforia.resumo}</p>
+        <div class="qe-grid-2" style="margin-top:8px;">
+          <div style="font-size:0.78rem;">
+            <strong>Escolta Solar (orientais ao Sol):</strong>
+            ${(d.doriforia.escoltaSolar || []).length
+              ? d.doriforia.escoltaSolar.map((x) => `<div style="margin-top:2px;">• <strong>${x.planeta}</strong> (${x.posicao}, C.${x.casa}) · ${x.distancia}° antes do Sol · <span class="pill">${x.qualidade}</span></div>`).join("")
+              : `<div class="muted" style="margin-top:2px;">Nenhum planeta qualificado na escolta solar.</div>`}
+          </div>
+          <div style="font-size:0.78rem;">
+            <strong>Escolta Lunar (ocidentais à Lua):</strong>
+            ${(d.doriforia.escoltaLunar || []).length
+              ? d.doriforia.escoltaLunar.map((x) => `<div style="margin-top:2px;">• <strong>${x.planeta}</strong> (${x.posicao}, C.${x.casa}) · ${x.distancia}° após a Lua · <span class="pill">${x.qualidade}</span></div>`).join("")
+              : `<div class="muted" style="margin-top:2px;">Nenhum planeta qualificado na escolta lunar.</div>`}
+          </div>
+        </div>
+      </div>` : ""}
 
       <!-- 2. TRIPLICIDADES DA CASA 10 (CARREIRA) E CASA 2 (RIQUEZA) -->
       <div class="qe-grid-2" style="margin-bottom:14px;">

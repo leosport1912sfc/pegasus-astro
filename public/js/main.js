@@ -192,6 +192,7 @@ const State = {
   talismasSemana: null,
   diaSemanaCache: null,
   dataHoje: "",
+  hojeStepMinutes: 60,
   dataPrevisoes: new Date().toISOString().slice(0, 10),
   firdariaNocturna: localStorage.getItem("pegasus_firdaria_nocturna") || "abumashar",
   imagens: { mansoes: {}, capitulos: {} },
@@ -207,6 +208,7 @@ const State = {
     mapas: {}
   },
   eleicoesSubTab: "acontecimentos",
+  previsoesSubTab: "visao",
   talismasSubTab: "planetarios",
   eleicoesResultados: [],
   verticeResultados: null,
@@ -285,7 +287,12 @@ function getMansionImgTag(num, nome = "") {
 
 function getChapterBannerTag(key, alt = "") {
   const url = State.imagens?.capitulos?.[key];
-  return url ? `<img src="${url}" alt="${alt}" class="chapter-banner" onerror="this.style.display='none'" />` : "";
+  return url ? `<img src="${url}" alt="${alt}" class="chapter-banner" data-cms-img="banner_${key}" onerror="this.style.display='none'" />` : "";
+}
+
+function buildTabBannerCard(key, alt = "") {
+  const tag = getChapterBannerTag(key, alt);
+  return tag ? `<section class="card col-12 tab-hero-banner-card">${tag}</section>` : "";
 }
 
 function getFilteredStars(c) {
@@ -679,6 +686,23 @@ async function carregarTalismasSemana() {
     State.talismasSemana = res.ok ? await res.json() : null;
   } catch (_) {
     State.talismasSemana = null;
+  }
+}
+
+async function carregarHojeRapido() {
+  if (!State.activeId) return;
+  const keepScrollY = window.scrollY;
+  const queryData = State.dataHoje ? `?data=${encodeURIComponent(new Date(State.dataHoje).toISOString())}` : "";
+  try {
+    const resHoje = await fetch(`/api/mapas/${State.activeId}/hoje${queryData}`);
+    if (resHoje.ok) {
+      State.hojeAtivo = (await resHoje.json()).hoje;
+      State.diaSemanaCache = null;
+      render();
+      requestAnimationFrame(() => window.scrollTo(0, keepScrollY));
+    }
+  } catch (err) {
+    console.error("[carregarHojeRapido]", err);
   }
 }
 
@@ -1421,7 +1445,7 @@ function render() {
                     <a href="#doc-cap6" class="toc-link"><span class="toc-num">08</span><span>Cap. 6: Aspectos e Recepção</span></a>
                     <a href="#doc-cap7" class="toc-link"><span class="toc-num">09</span><span>Cap. 7: Relacionamentos, Carreira e Raízes</span></a>
                     <a href="#doc-cap8" class="toc-link"><span class="toc-num">10</span><span>Cap. 8: Corpo Físico e Saúde</span></a>
-                    <a href="#doc-cap9" class="toc-link"><span class="toc-num">11</span><span>Cap. 9: Mansão Lunar, Daemon e Duodécimas</span></a>
+                    <a href="#doc-cap9" class="toc-link"><span class="toc-num">11</span><span>Cap. 9: Mansões Lunares, Talismãs e Duodécimas</span></a>
                     <a href="#doc-cap10" class="toc-link"><span class="toc-num">12</span><span>Cap. 10: Firdaria e Retornos Planetários</span></a>
                     <a href="#doc-cap11" class="toc-link"><span class="toc-num">13</span><span>Cap. 11: Profecções, Revolução Solar e Direções</span></a>
                     <a href="#doc-cap12" class="toc-link"><span class="toc-num">14</span><span>Cap. 12: Conclusão e Reflexões Finais</span></a>
@@ -1515,6 +1539,21 @@ function render() {
                     <p style="margin-top:4px;"><strong>Como honrar:</strong> ${c.almuten.honra.honra}</p>
                     <p style="margin-top:4px;"><strong>O que moderar:</strong> ${c.almuten.honra.moderacao}</p>
                     <button type="button" class="btn btn-sm btn-ghost" style="margin-top:8px;" data-open-kamea="${c.almuten.vencedor}">◈ Ver Kamea de ${c.almuten.vencedor}</button>
+                </div>` : ""}
+
+                ${c.cadeiaDispositores ? `
+                <div class="guide-note" style="color:var(--text-primary);">
+                    <strong>Cadeia de Dispositores (Dispositor Tree)</strong>
+                    <p style="margin-top:4px;">${c.cadeiaDispositores.resumo}</p>
+                    <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;">
+                        ${(c.cadeiaDispositores.cadeias || []).map((cd) => `<span class="pill" style="font-size:0.76rem;">${cd.texto}</span>`).join("")}
+                    </div>
+                </div>` : ""}
+
+                ${c.doriforia ? `
+                <div class="guide-note" style="color:var(--text-primary);">
+                    <strong>Doriforia — Escolta Solar e Lunar (${c.doriforia.nivel})</strong>
+                    <p style="margin-top:4px;">${c.doriforia.resumo}</p>
                 </div>` : ""}
 
                 ${c.horaNatal ? `
@@ -1627,7 +1666,7 @@ function render() {
         : p.promovidaPor5Graus
           ? ` <span class="muted" style="font-size:0.74rem;">(Alc. 5°)</span>`
           : "";
-      return `<tr><td><strong>${p.nome}</strong></td><td>${p.formatado}${p.retrograde ? " ℞" : ""}</td><td>Casa ${p.house}${alcTag}${p.inJoy ? " ★" : ""}</td><td>${p.dignidades.join(", ")}</td><td>${p.solarCondition !== "Livre" ? p.solarCondition : p.pitted ? "Grau Poço" : "Normal"}</td><td><strong>${p.totalScore > 0 ? `+${p.totalScore}` : p.totalScore}</strong></td><td><button type="button" class="btn btn-sm btn-ghost" data-open-kamea="${p.nome}">◈ Kamea</button></td></tr>`;
+      return `<tr><td><strong>${p.nome}</strong></td><td>${p.formatado}${p.retrograde ? " ℞" : ""}</td><td>Casa ${p.house}${alcTag}${p.inJoy ? " ★" : ""}</td><td>${p.dignidades.join(", ")}</td><td>${[p.solarCondition !== "Livre" ? p.solarCondition : null, p.pitted ? "Grau Poço" : null, p.estacionario ? "Estacionário ★" : (p.velocidadeStatus === "Rápido" || p.velocidadeStatus === "Lento" ? p.velocidadeStatus : null)].filter(Boolean).join(" · ") || "Normal"}</td><td><strong>${p.totalScore > 0 ? `+${p.totalScore}` : p.totalScore}</strong></td><td><button type="button" class="btn btn-sm btn-ghost" data-open-kamea="${p.nome}">◈ Kamea</button></td></tr>`;
     }).join("")}</tbody>
                     </table>
                 </div>
@@ -1726,11 +1765,12 @@ function render() {
 
             <!-- CAPÍTULO 9 -->
             <section id="doc-cap9" class="doc-section" data-cms-sec="cap9">
-                <span class="kicker">CAPÍTULO 9 · CAMADAS SUTIS</span>
-                <h2 class="serif-title" data-cms-global="title_cap9" style="margin:6px 0 12px; border-left:3.5px solid var(--accent); padding-left:12px;">Capítulo 9: Mansão Lunar, Daemons e Duodécimas</h2>
+                <span class="kicker">CAPÍTULO 9 · MANĀZIL AL-QAMAR, AL-ṬILASMĀT &amp; DUODÉCIMAS</span>
+                <h2 class="serif-title" data-cms-global="title_cap9" style="margin:6px 0 12px; border-left:3.5px solid var(--accent); padding-left:12px;">Capítulo 9: Mansões Lunares, Talismãs e Duodécimas</h2>
                 <p class="muted" style="color:var(--text-primary); margin-bottom:10px;">${c.chapterIntros.cap9}</p>
+
                 <div class="guide-note" style="color:var(--text-primary);">
-                    <strong>Mansão Lunar Natal: Mansão ${c.mansaoLunar.numero} — ${c.mansaoLunar.nome} (${c.mansaoLunar.titulo})</strong>
+                    <strong>Mansão Lunar Natal (Significador Primário): Mansão ${c.mansaoLunar.numero} — ${c.mansaoLunar.nome} (${c.mansaoLunar.titulo})</strong>
                     <div class="mansion-media">${mansaoNatalImg}
                         <div>
                             <p><strong>Natureza:</strong> ${c.mansaoLunar.natureza} · <strong>Anjo:</strong> ${c.mansaoLunar.anjo} · <strong>Faixa:</strong> ${c.mansaoLunar.faixaTropical || "—"}</p>
@@ -1739,7 +1779,92 @@ function render() {
                         </div>
                     </div>
                 </div>
-                <div class="guide-note" style="color:var(--text-primary);"><strong>Daemon (Natureza Perfeita) — Esfera de ${c.daemonInfo.planeta} (${c.daemonInfo.anjo})</strong><p style="margin-top:4px;">${c.capitulo9Extras.daemonExplicacao}</p></div>
+
+                ${c.mansoesPrioritariasCap9 ? `
+                <h3 class="qe-heading" style="margin-top:16px;">Quadro dos Emissores Físicos do Mapa (Ótica dos Raios · Al-Kindī)</h3>
+                <p class="muted" style="margin-bottom:8px;">${c.mansoesPrioritariasCap9.notaTradicao}</p>
+                <div class="table-wrap" style="margin-bottom:12px;">
+                    <table class="data-table">
+                        <thead><tr><th>Planeta Físico</th><th>Papel Estrutural</th><th>Posição</th><th>Mansão Lunar</th><th>Estrela Fixa Associada</th></tr></thead>
+                        <tbody>
+                            ${(c.mansoesPrioritariasCap9.pontosPrioritarios || []).map((pt) => `
+                            <tr>
+                                <td><strong>${pt.ponto}</strong></td>
+                                <td>${pt.papelEstrutural}</td>
+                                <td>${pt.posicao}</td>
+                                <td><strong>${pt.mansaoNum}ª (${pt.mansaoNome})</strong>${pt.emTransicao ? ` <span class="pill pill-ok">Transição ativa</span>` : ""}<div class="muted" style="font-size:0.72rem;">${pt.faixaTropical} · ${pt.naturezaElementar}</div></td>
+                                <td>${pt.estrelaColuna}</td>
+                            </tr>`).join("")}
+                        </tbody>
+                    </table>
+                </div>
+
+                ${(c.mansoesPrioritariasCap9.pontosPrioritarios || []).map((pt) => `
+                <div class="guide-note" style="color:var(--text-primary);${pt.isMalefico ? " border-left-color:var(--danger);" : ""}">
+                    <strong>${pt.ponto} (${pt.papelEstrutural}) — ${pt.mansaoNum}ª Mansão: ${pt.mansaoNome} (${pt.mansaoTitulo})</strong>
+                    <p class="muted" style="font-size:0.78rem; margin:2px 0 4px;">Estrelas determinantes (anwāʾ): ${pt.anwa} · Natureza: ${pt.naturezaElementar}</p>
+                    <p>${pt.leitura}</p>
+                    ${pt.notaUsoTalisma ? `<p style="margin-top:5px;"><strong>${pt.notaUsoTalisma.split(":")[0]}:</strong>${pt.notaUsoTalisma.slice(pt.notaUsoTalisma.indexOf(":") + 1)}</p>` : ""}
+                </div>`).join("")}
+
+                <div class="guide-note" style="color:var(--text-primary); border-left-color:var(--success);">
+                    <strong>Síntese dos Emissores Físicos no Mapa:</strong> ${c.mansoesPrioritariasCap9.sinteseFinal}
+                </div>
+
+                <h3 class="qe-heading" style="margin-top:16px;">Talismãs de Ressonância Natal &amp; Eleições Periódicas (Picatrix · De Radiis)</h3>
+                <p class="muted" style="margin-bottom:8px;">Trabalhar com as mansões ocupadas por planetas corporais angulares e benéficos no mapa natal amplifica canais que já estão fisicamente abertos na carta.</p>
+                ${(c.mansoesPrioritariasCap9.talismasRessonancia || []).map((tl, idx) => `
+                <div class="guide-note" style="color:var(--text-primary);">
+                    <strong>${idx + 1}. ${tl.mansaoNum}ª Mansão — ${tl.mansaoNome} (${tl.faixaTropical}) · ${tl.planetaAtivado}</strong>
+                    <p style="margin-top:4px;">${tl.motivoRessonancia}</p>
+                    <p style="margin-top:4px;"><strong>Finalidade (Picatrix):</strong> ${tl.finalidade}</p>
+                    <p style="margin-top:4px;"><strong>Imagem e Material:</strong> ${tl.imagemMaterial}</p>
+                    <p style="margin-top:4px;"><strong>Fumigação e Anjo:</strong> ${tl.fumigacaoAnjo}</p>
+                    <p style="margin-top:4px;"><strong>Eleições Periódicas (sem talismã físico):</strong> ${tl.eleicaoPeriodica}</p>
+                </div>`).join("")}
+
+                ${(c.mansoesPrioritariasCap9.talismasRessonancia || []).length ? `
+                <div class="table-wrap" style="margin-bottom:12px;">
+                    <table class="data-table">
+                        <thead><tr><th>Mansão</th><th>Planeta Natal Ativado</th><th>Foco Principal</th><th>Melhores Dias do Mês Lunar</th></tr></thead>
+                        <tbody>
+                            ${c.mansoesPrioritariasCap9.talismasRessonancia.map((tl) => `
+                            <tr>
+                                <td><strong>${tl.mansaoNum}ª (${tl.mansaoNome})</strong></td>
+                                <td>${tl.planetaAtivado}</td>
+                                <td>${tl.focoCurto}</td>
+                                <td>${tl.melhoresDias}</td>
+                            </tr>`).join("")}
+                        </tbody>
+                    </table>
+                </div>` : ""}
+
+                ${c.mansoesPrioritariasCap9.guiaFinanceiroFortuna ? `
+                <h3 class="qe-heading" style="margin-top:16px;">Eleições Financeiras pelo Senhor da Parte da Fortuna (Ṣāḥib al-Sahm: ${c.mansoesPrioritariasCap9.guiaFinanceiroFortuna.dispositorNome})</h3>
+                <div class="guide-note" style="color:var(--text-primary);">
+                    <p><strong>1. Ativação na Mansão Natal:</strong> ${c.mansoesPrioritariasCap9.guiaFinanceiroFortuna.regra1}</p>
+                    <p style="margin-top:6px;"><strong>2. Transferência de Luz à Parte da Fortuna:</strong> ${c.mansoesPrioritariasCap9.guiaFinanceiroFortuna.regra2}</p>
+                    <p style="margin-top:6px;"><strong>3. Integração com a 2ª Casa Natal:</strong> ${c.mansoesPrioritariasCap9.guiaFinanceiroFortuna.regra4}</p>
+                </div>
+                <div class="table-wrap" style="margin-bottom:12px;">
+                    <table class="data-table">
+                        <thead><tr><th>Condição na Carta Eletiva</th><th>Regra Tradicional para Eleições Financeiras (Al-Khayyāṭ / Sahl)</th></tr></thead>
+                        <tbody>
+                            ${c.mansoesPrioritariasCap9.guiaFinanceiroFortuna.regrasQualidadeLua.map((rq) => `
+                            <tr><td><strong>${rq.condicao}</strong></td><td>${rq.regra}</td></tr>`).join("")}
+                        </tbody>
+                    </table>
+                </div>` : ""}
+
+                <div class="guide-note" style="color:var(--text-primary);">
+                    <strong>Checklist Rápido de Vetos (5 Travas Clássicas para Eleições e al-Wafq):</strong>
+                    <ol style="margin:6px 0 6px 18px; line-height:1.55;">
+                        ${(c.mansoesPrioritariasCap9.checklistVetos || []).map((v) => `<li><strong>${v.titulo}:</strong> ${v.texto}</li>`).join("")}
+                    </ol>
+                    <p class="muted" style="font-size:0.8rem;"><strong>Nota de execução:</strong> ${c.mansoesPrioritariasCap9.notaExecucao}</p>
+                </div>` : ""}
+
+                <div class="guide-note" style="color:var(--text-primary);"><strong>Daemon (Natureza Perfeita / al-Ṭibāʿ al-Tāmm) — Esfera de ${c.daemonInfo.planeta} (${c.daemonInfo.anjo})</strong><p style="margin-top:4px;">${c.capitulo9Extras.daemonExplicacao}</p></div>
                 <h3 class="serif-title" style="font-size:1.05rem; margin:16px 0 8px;">Duodécimas Partes (al-Ithnā ʿAshariyyāt)</h3>
                 <p class="muted" style="margin-bottom:10px;">${c.capitulo9Extras?.duodecimasExplicacao || ""}</p>
                 <div class="table-wrap">
@@ -1990,7 +2115,7 @@ function render() {
     const m = h.lua.mansao;
 
     elContent.innerHTML = `
-        ${getChapterBannerTag("hoje", "Céu de Hoje") ? `<section class="card col-12" style="padding:14px;">${getChapterBannerTag("hoje", "Céu de Hoje")}</section>` : ""}
+        ${buildTabBannerCard("hoje", "Céu de Hoje & Trânsitos")}
 
         <section class="card col-12">
             <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:14px;">
@@ -2046,7 +2171,26 @@ function render() {
 
         <section class="card col-5">
             <div class="card-header"><div><span class="kicker">ʿUBŪRĀT AL-YAWM</span><h2 class="serif-title">Roda Dupla (Natal &amp; Trânsito)</h2></div></div>
-            <div style="margin:auto 0;">${biWheelSvg}</div>
+            <div class="wheel-stage" style="padding:10px 10px 8px; margin:auto 0;">${biWheelSvg}</div>
+            <div class="biwheel-control-bar">
+                <div class="wheel-dt-row">
+                    <input type="datetime-local" id="biwheel-data-hoje" value="${State.dataHoje || (() => { const d = new Date(); const p = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; })()}" aria-label="Data e horário dos trânsitos" />
+                    <button type="button" class="btn btn-sm btn-primary" id="btn-biwheel-ir">Ir</button>
+                </div>
+                <div class="wheel-nav-row">
+                    <select id="biwheel-step" aria-label="Passo de tempo">
+                        <option value="15" ${State.hojeStepMinutes === 15 ? "selected" : ""}>15 min</option>
+                        <option value="60" ${State.hojeStepMinutes === 60 ? "selected" : ""}>1 hora</option>
+                        <option value="360" ${State.hojeStepMinutes === 360 ? "selected" : ""}>6 horas</option>
+                        <option value="1440" ${State.hojeStepMinutes === 1440 ? "selected" : ""}>1 dia</option>
+                        <option value="10080" ${State.hojeStepMinutes === 10080 ? "selected" : ""}>7 dias</option>
+                        <option value="43200" ${State.hojeStepMinutes === 43200 ? "selected" : ""}>30 dias</option>
+                    </select>
+                    <button type="button" class="btn btn-sm btn-ghost" id="btn-biwheel-prev">◀ Voltar</button>
+                    <button type="button" class="btn btn-sm btn-primary" id="btn-biwheel-now">⏱ Agora</button>
+                    <button type="button" class="btn btn-sm btn-ghost" id="btn-biwheel-next">Avançar ▶</button>
+                </div>
+            </div>
         </section>
 
         <section id="hoje-lua" class="card col-7">
@@ -2191,8 +2335,8 @@ function render() {
     const hojeDataStr = agora.toISOString().slice(0, 10);
     const ateDataStr = addMonthsToDateStr(agora, State.eleicoesIntervaloMeses);
 
-    const subNavHtml = `${window.GuiasAbasUI?.buildGuideHTML("eleicoes") || ""}
-        ${getChapterBannerTag("eleicoes", "Eleições Astrológicas") ? `<section class="card col-12" style="padding:14px;">${getChapterBannerTag("eleicoes", "Eleições Astrológicas")}</section>` : ""}
+    const subNavHtml = `${buildTabBannerCard("eleicoes", "Eleições Astrológicas")}
+        ${window.GuiasAbasUI?.buildGuideHTML("eleicoes") || ""}
         <section class="card col-12" style="padding:14px 20px;">
             <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px;">
                 <div class="subtabs">
@@ -2342,6 +2486,7 @@ function render() {
     const pv = State.previsoesAtivo;
     if (!pv) {
       elContent.innerHTML = `
+                ${buildTabBannerCard("previsoes", "Previsões Astrológicas")}
                 ${window.GuiasAbasUI?.buildGuideHTML("previsoes") || ""}
                 <section class="card col-12"><p class="muted">Calculando relógios preditivos...</p></section>
                 <div id="previsoes-avancadas-host" style="display:contents;"></div>`;
@@ -2352,6 +2497,7 @@ function render() {
     const { firdaria: f, direcoesPrimarias: dir, profeccoes: pr, revolucaoSolar: sr, retornosPlanetarios: ret, sintesePreditiva: sin } = pv;
 
     elContent.innerHTML = `
+        ${buildTabBannerCard("previsoes", "Previsões Astrológicas")}
         ${window.GuiasAbasUI?.buildGuideHTML("previsoes") || ""}
         <section class="card col-12" style="gap:12px;">
             <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:14px;">
@@ -2370,15 +2516,41 @@ function render() {
                     <button type="button" class="btn btn-sm btn-ghost" data-prev-shift="5">+5a</button>
                 </div>
             </div>
+            <!-- HIERARQUIA VISUAL DOS SENHORES DO TEMPO (MACRO -> MESO -> MICRO) -->
+            <div class="qe-grid-3" style="margin-top:2px;">
+                <div class="qe-card" style="background:var(--bg-elevated); border-left:3.5px solid #8b5cf6;">
+                    <span class="kicker">1. MACRO · CAPÍTULO DE ANOS</span>
+                    <strong style="display:block; margin-top:3px;">Firdaria: ${f.ativo.planeta}${f.subAtivo ? ` / ${f.subAtivo.subRegente}` : ""}</strong>
+                    <div class="muted" style="font-size:0.75rem; margin-top:2px;">Define o grande pano de fundo (${f.ativo.inicio} – ${f.ativo.fim}).</div>
+                </div>
+                <div class="qe-card" style="background:var(--bg-elevated); border-left:3.5px solid var(--accent);">
+                    <span class="kicker">2. MESO · TEMA DO ANO</span>
+                    <strong style="display:block; margin-top:3px;">Profecção C.${pr.atual.casa} (${pr.atual.senhorAno}) · Divisor ${dir.divisor}</strong>
+                    <div class="muted" style="font-size:0.75rem; margin-top:2px;">Revolução Solar ${sr.ano}: ASC na Casa ${sr.ascSRNaCasaNatal} natal.</div>
+                </div>
+                <div class="qe-card" style="background:var(--bg-elevated); border-left:3.5px solid var(--success);">
+                    <span class="kicker">3. MICRO · GATILHOS DO MÊS</span>
+                    <strong style="display:block; margin-top:3px;">Mês: ${pr.mensais.find((m) => m.ativo)?.signo || pr.atual.signo} (${pr.mensais.find((m) => m.ativo)?.regente || pr.atual.senhorAno})</strong>
+                    <div class="muted" style="font-size:0.75rem; margin-top:2px;">Ativa o que já foi prometido nos níveis Macro e Meso.</div>
+                </div>
+            </div>
+
             <div class="guide-note module-intro-box" style="margin:0 !important;">
                 <strong>Síntese Integrada (Regra da Repetição):</strong> ${sin.resumoIntegrado}
                 ${sin.convergenciasPlanetarias.length ? `<div style="margin-top:8px;">${sin.convergenciasPlanetarias.map((cv) => `<span class="pill pill-ok">★ ${cv.planeta}: ${cv.fontes.join(" + ")}</span>`).join("")}</div>` : ""}
                 <div style="margin-top:6px;">${sin.convergenciasCasas.map((ch) => `<span class="pill ${ch.destaque ? "pill-ok" : ""}">Casa ${ch.casa} (${ch.fontes.join(" + ")})</span>`).join("")}</div>
             </div>
+
+            <div class="subtabs" style="margin-top:4px; padding-top:10px; border-top:1px solid var(--border);">
+                <button type="button" class="btn btn-sm ${State.previsoesSubTab === "visao" ? "btn-primary" : "btn-ghost"}" data-prev-subtab="visao">🧭 Visão Geral &amp; Síntese</button>
+                <button type="button" class="btn btn-sm ${State.previsoesSubTab === "anual" ? "btn-primary" : "btn-ghost"}" data-prev-subtab="anual">📅 Anual &amp; Mensal (RS · RL · 12 Meses)</button>
+                <button type="button" class="btn btn-sm ${State.previsoesSubTab === "ciclos" ? "btn-primary" : "btn-ghost"}" data-prev-subtab="ciclos">🪐 Grandes Ciclos (Firdaria · ZR · Retornos)</button>
+                <button type="button" class="btn btn-sm ${State.previsoesSubTab === "direcoes" ? "btn-primary" : "btn-ghost"}" data-prev-subtab="direcoes">📐 Direções &amp; Lotes (Tasyīr · Avançadas)</button>
+            </div>
         </section>
 
         <!-- FIRDARIA: SELETOR ABŪ MAʿSHAR × BONATTI + CICLO VIGENTE + LINHA DO TEMPO COMPLETA -->
-        <section class="card col-12">
+        <section class="card col-12" style="${State.previsoesSubTab === "ciclos" ? "" : "display:none;"}">
             <div class="card-header">
                 <div><span class="kicker">FARDĀRĀT · CICLO ${f.ciclo} (75 ANOS)</span><h2 class="serif-title">Firdaria &amp; Todas as Subfirdarias</h2></div>
                 <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
@@ -2418,7 +2590,7 @@ function render() {
             </div>
         </section>
 
-        <section class="card col-6">
+        <section class="card col-12" style="${State.previsoesSubTab === "direcoes" ? "" : "display:none;"}">
             <div class="card-header"><div><span class="kicker">TASYĪR &amp; AL-QĀSIM</span><h2 class="serif-title">Direções Primárias &amp; Divisor</h2></div><span class="pill pill-ok">Divisor: ${dir.divisor}</span></div>
             <div class="angles-grid" style="margin-bottom:10px;">
                 <div class="angle-box"><span class="kicker">ASC Dirigido</span><strong>${dir.ascDirigido}</strong></div>
@@ -2432,7 +2604,7 @@ function render() {
             </div>
         </section>
 
-        <section class="card col-6">
+        <section class="card col-6" style="${State.previsoesSubTab === "anual" ? "" : "display:none;"}">
             <div class="card-header"><div><span class="kicker">AL-INTIHĀʾ</span><h2 class="serif-title">Profecção Anual (${pr.idadeAtual} anos)</h2></div><span class="pill pill-ok">Casa ${pr.atual.casa} · ${pr.atual.signo}</span></div>
             <div class="stat-hero">${pr.atual.senhorAno}</div>
             <p class="muted" style="margin-top:4px;"><strong>Vigência:</strong> ${pr.atual.inicio} a ${pr.atual.fim}</p>
@@ -2448,7 +2620,7 @@ function render() {
             </div>
         </section>
 
-        <section class="card col-6">
+        <section class="card col-6" style="${State.previsoesSubTab === "anual" ? "" : "display:none;"}">
             <div class="card-header"><div><span class="kicker">TAḤWĪL AL-SANA</span><h2 class="serif-title">Revolução Solar (${sr.ano})</h2></div><span class="pill">Seita ${sr.seitaSR}</span></div>
             <p style="font-size:0.86rem;"><strong>Retorno:</strong> ${sr.dataFormatada} · <strong>ASC:</strong> ${sr.ascendenteSR} (Casa ${sr.ascSRNaCasaNatal} natal) · <strong>MC:</strong> ${sr.mcSR || "—"}</p>
             <div class="guide-note module-intro-box" style="margin-top:10px !important;">${sr.sinteseIntegrada}</div>
@@ -2461,7 +2633,7 @@ function render() {
         </section>
 
         <!-- PROFECÇÕES MENSAIS & RETORNOS PLANETÁRIOS (REFORMULADO E CONTEXTUALIZADO) -->
-        <section class="card col-6">
+        <section class="card col-12" style="${State.previsoesSubTab === "anual" || State.previsoesSubTab === "ciclos" ? "" : "display:none;"}">
             <div class="card-header">
                 <div>
                     <span class="kicker">GATILHOS MENSAIS &amp; CICLOS SUPERIORES</span>
@@ -2511,7 +2683,7 @@ function render() {
             </div>
         </section>
 
-        <section class="card col-12" id="sec-prev-12meses">
+        <section class="card col-12" id="sec-prev-12meses" style="${State.previsoesSubTab === "anual" ? "" : "display:none;"}">
             <div class="card-header">
                 <div>
                     <span class="kicker">CALENDÁRIO MENSAL DE TRÂNSITOS &amp; PROFECÇÕES</span>
@@ -2589,11 +2761,15 @@ function render() {
       }).join("")}
             </div>
         </section>
-        <div id="revolucao-lunar-host" style="display:contents;"></div>
-        <div id="previsoes-avancadas-host" style="display:contents;"></div>`;
+        <div id="revolucao-lunar-host" style="${State.previsoesSubTab === "anual" ? "display:contents;" : "display:none;"}"></div>
+        <div id="previsoes-avancadas-host" style="${State.previsoesSubTab === "direcoes" ? "display:contents;" : "display:none;"}"></div>`;
     applyCmsEdits(mapa.id);
-    window.RevolucaoLunarUI?.mount(document.getElementById("revolucao-lunar-host"), mapa.id, State.dataPrevisoes);
-    window.PrevisoesAvancadasUI?.mount(document.getElementById("previsoes-avancadas-host"), mapa.id, State.dataPrevisoes);
+    if (State.previsoesSubTab === "anual") {
+      window.RevolucaoLunarUI?.mount(document.getElementById("revolucao-lunar-host"), mapa.id, State.dataPrevisoes);
+    }
+    if (State.previsoesSubTab === "direcoes") {
+      window.PrevisoesAvancadasUI?.mount(document.getElementById("previsoes-avancadas-host"), mapa.id, State.dataPrevisoes);
+    }
 
     /* ----------------------------------------------------------------------
        ABA 5: TALISMÃS (PLANETÁRIOS · ESTRELAS FIXAS · 28 MANSÕES LUNARES)
@@ -2609,8 +2785,9 @@ function render() {
     const semJanelas = State.talismasSemana?.janelas || [];
 
     const talismasHeaderHtml = `
+        ${buildTabBannerCard("talismas", "Talismãs")}
         ${window.GuiasAbasUI?.buildGuideHTML("talismas") || ""}
-        ${getChapterBannerTag("talismas", "Talismãs") ? `<section class="card col-12" style="padding:14px;">${getChapterBannerTag("talismas", "Talismãs")}</section>` : ""}
+        <div id="tal-mansoes-wheel-host" style="display:contents;"></div>
 
         <section class="card col-12">
             <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px;">
@@ -2636,6 +2813,10 @@ function render() {
         ${talismasHeaderHtml}
         <div id="tal-mansoes-tab-host" style="display:contents;"></div>`;
       applyCmsEdits(mapa.id);
+      window.EleicoesTalismasExtraUI?.renderMansoesWheel(
+        document.getElementById("tal-mansoes-wheel-host"),
+        mapa.id
+      );
       window.EleicoesTalismasExtraUI?.renderMansoesTab(
         document.getElementById("tal-mansoes-tab-host"),
         mapa.id,
@@ -2682,20 +2863,39 @@ function render() {
             <div id="tal-resultados"><p class="muted">Selecione os filtros acima e clique em <strong>Buscar janelas talismânicas</strong>.</p></div>
         </section>`;
       applyCmsEdits(mapa.id);
+      window.EleicoesTalismasExtraUI?.renderMansoesWheel(
+        document.getElementById("tal-mansoes-wheel-host"),
+        mapa.id
+      );
       window.GuiasAbasUI?.enhanceTalismas(elContent);
     }
 
   } else if (State.activeTab === "retificacao") {
-    window.RetificacaoUI.render(elContent, mapa, {
+    elContent.innerHTML = `
+      ${buildTabBannerCard("retificacao", "Retificação de Horário Natal")}
+      <div id="retificacao-tab-host" style="display:contents;"></div>`;
+    applyCmsEdits(mapa.id);
+    window.RetificacaoUI.render(document.getElementById("retificacao-tab-host"), mapa, {
       theme: State.theme,
       onMapaAtualizado: () => carregarMapas()
     });
   } else if (State.activeTab === "vitalidade") {
-    window.VitalidadeUI?.render(elContent, mapa);
+    elContent.innerHTML = `
+      ${buildTabBannerCard("vitalidade", "Vitalidade & Longevidade")}
+      <div id="vitalidade-tab-host" style="display:contents;"></div>`;
+    applyCmsEdits(mapa.id);
+    window.VitalidadeUI?.render(document.getElementById("vitalidade-tab-host"), mapa);
   } else if (State.activeTab === "relacionamentos") {
-    window.RelacionamentosUI?.render(elContent, mapa, State.mapas);
+    elContent.innerHTML = `
+      ${buildTabBannerCard("relacionamentos", "Relacionamentos & Teste de Vínculo")}
+      <div id="relacionamentos-tab-host" style="display:contents;"></div>`;
+    applyCmsEdits(mapa.id);
+    window.RelacionamentosUI?.render(document.getElementById("relacionamentos-tab-host"), mapa, State.mapas);
   } else if (State.activeTab === "carreira") {
-    elContent.innerHTML = `<section class="card col-12" id="carreira-tab-host"></section>`;
+    elContent.innerHTML = `
+      ${buildTabBannerCard("carreira", "Carreira & Riqueza")}
+      <section class="card col-12" id="carreira-tab-host"></section>`;
+    applyCmsEdits(mapa.id);
     window.CareerWealthUI?.render(document.getElementById("carreira-tab-host"), mapa);
   } else if (State.activeTab === "gerenciador") {
     window.GerenciadorMapasUI.render(elContent, {
@@ -2948,6 +3148,7 @@ document.addEventListener("click", (e) => {
 });
 
 elContent.addEventListener("change", (e) => {
+  if (e.target.id === "biwheel-step") { State.hojeStepMinutes = Number(e.target.value) || 60; return; }
   if (e.target.id === "filtro-limite-aspectos") {
     State.filtros.limiteAspectos = Number(e.target.value) || 0;
     saveFiltros();
@@ -3084,6 +3285,9 @@ elContent.addEventListener("click", async (e) => {
   const btnSubTab = e.target.closest("[data-el-subtab]");
   if (btnSubTab) { State.eleicoesSubTab = btnSubTab.dataset.elSubtab; State.eleicoesResultados = []; render(); return; }
 
+  const btnPrevSub = e.target.closest("[data-prev-subtab]");
+  if (btnPrevSub) { State.previsoesSubTab = btnPrevSub.dataset.prevSubtab; render(); return; }
+
   const btnTalSub = e.target.closest("[data-tal-subtab]");
   if (btnTalSub) { State.talismasSubTab = btnTalSub.dataset.talSubtab; State.eleicoesResultados = []; render(); return; }
 
@@ -3115,8 +3319,21 @@ elContent.addEventListener("click", async (e) => {
   const elCard = e.target.closest("[data-election-idx]");
   if (elCard) { const item = State.eleicoesResultados[Number(elCard.dataset.electionIdx)]; if (item) abrirModalDetalheEleicao(item); return; }
 
-  if (e.target.id === "btn-atualizar-hoje") { State.dataHoje = document.getElementById("input-data-hoje")?.value || ""; await carregarCalculoAtivo(); }
-  else if (e.target.id === "btn-agora-hoje") { State.dataHoje = ""; await carregarCalculoAtivo(); }
+  if (e.target.id === "btn-atualizar-hoje") { State.dataHoje = document.getElementById("input-data-hoje")?.value || ""; await carregarHojeRapido(); }
+  else if (e.target.id === "btn-agora-hoje" || e.target.id === "btn-biwheel-now") { State.dataHoje = ""; await carregarHojeRapido(); }
+  else if (e.target.id === "btn-biwheel-ir") { State.dataHoje = document.getElementById("biwheel-data-hoje")?.value || ""; await carregarHojeRapido(); }
+  else if (e.target.id === "btn-biwheel-prev" || e.target.id === "btn-biwheel-next") {
+    const stepSel = document.getElementById("biwheel-step");
+    State.hojeStepMinutes = Number(stepSel?.value) || State.hojeStepMinutes || 60;
+    const curVal = document.getElementById("biwheel-data-hoje")?.value || State.dataHoje;
+    const baseDt = curVal ? new Date(curVal) : new Date();
+    const safeBase = Number.isNaN(baseDt.getTime()) ? new Date() : baseDt;
+    const dir = e.target.id === "btn-biwheel-next" ? 1 : -1;
+    const nextDt = new Date(safeBase.getTime() + dir * State.hojeStepMinutes * 60000);
+    const p = (n) => String(n).padStart(2, "0");
+    State.dataHoje = `${nextDt.getFullYear()}-${p(nextDt.getMonth() + 1)}-${p(nextDt.getDate())}T${p(nextDt.getHours())}:${p(nextDt.getMinutes())}`;
+    await carregarHojeRapido();
+  }
   else if (e.target.id === "btn-buscar-eleicoes") {
     State.eleicoesOrdenarPor = document.getElementById("el-ordenar")?.value || "proximo";
     const payload = { proposito: document.getElementById("el-proposito").value, de: document.getElementById("el-de").value, ate: document.getElementById("el-ate").value, ordenarPor: State.eleicoesOrdenarPor };

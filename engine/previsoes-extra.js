@@ -2,6 +2,7 @@ const Astronomy = require("astronomy-engine");
 const { norm360, getPlanetLon } = require("./ephemeris");
 const { SIGNS, decomposeLon } = require("./traditional");
 const { angularDiff } = require("./today");
+const { buildWholeSignDiagramSVG } = require("../public/js/chart-wheel");
 
 const ZR_YEARS = {
     Áries: 15, Touro: 8, Gêmeos: 20, Câncer: 25,
@@ -94,9 +95,11 @@ function calcMultipleProfections(calculo, idade) {
         const temaCasa = HOUSE_TOPICS_PT[casaNatal] || "questões práticas do período";
         const temaRegCasa = HOUSE_TOPICS_PT[regP?.house || casaNatal] || "este setor";
 
-        const ocupTxt = ocupantes.length
-            ? ` No mapa natal, ${ocupantes.join(" e ")} ocupam essa casa e são despertados diretamente durante este ano.`
-            : "";
+        const ocupTxt = ocupantes.length === 1
+            ? ` No mapa natal, ${ocupantes[0]} ocupa essa casa e ganha destaque direto ao longo deste ano.`
+            : ocupantes.length > 1
+                ? ` No mapa natal, ${ocupantes.join(" e ")} ocupam essa casa e ganham destaque direto ao longo deste ano.`
+                : "";
 
         const interpretacao = `Partindo de ${basePos.signo} (Casa ${casaBase} natal), o ponto avança aos ${idade} anos para ${signo} (Casa ${casaNatal} natal), conectando ${tema.toLowerCase()} aos assuntos de ${temaCasa}. O ativador anual é ${regente} — situado na Casa ${regP?.house || "—"} natal (${regP?.signo || "—"}), ${describePlanetStrength(regP)} — ligando o desfecho a ${temaRegCasa}.${ocupTxt}`;
 
@@ -540,110 +543,472 @@ function buildPrevisoesExtra(calculo, mapa, refDate = new Date()) {
     };
 }
 
-/* 6. Boletim Preditivo Personalizado (HTML estruturado pronto para Impressão / Salvar PDF) */
-function buildPredictiveBulletinHTML(mapa, calculo, extra) {
+/* 6. Boletim Preditivo Personalizado (Mesmo padrão editorial do PDF do Mapa Natal: Capa + Paged.js + Estrelas + Tabelas Travadas) */
+function buildPredictiveBulletinHTML(mapa, calculo, extra, options = {}) {
     const f = calculo.firdaria;
     const pr = calculo.profeccoes;
     const rs = calculo.revolucaoSolar;
+    const theme = options.theme === "dark" ? "dark" : "light";
+    const isDark = theme === "dark";
+
+    const bgSolid = isDark ? "#1b2538" : "#efe5cc";
+    const bgViewport = isDark ? "#121a29" : "#dfd2b2";
+    const pageNumColor = isDark ? "#e2b85c" : "#7d5313";
+    const pageBorderScreen = isDark ? "rgba(226, 178, 86, 0.52)" : "rgba(154, 114, 46, 0.48)";
+    const textPrimary = isDark ? "#f2ede2" : "#241d15";
+    const textMuted = isDark ? "#b6c2d6" : "#5e4f3b";
+    const accent = isDark ? "#d4a64e" : "#a2711f";
+    const accentStrong = isDark ? "#f0d58e" : "#6e480c";
+    const blockBg = isDark ? "rgba(33, 46, 70, 0.62)" : "rgba(255, 250, 238, 0.72)";
+    const monthBg = isDark ? "rgba(28, 42, 66, 0.88)" : "rgba(253, 249, 240, 0.92)";
+    const zebraBg = isDark ? "rgba(255, 255, 255, 0.035)" : "rgba(154, 114, 46, 0.045)";
+    const thBg = isDark ? "rgba(226, 178, 86, 0.14)" : "rgba(154, 114, 46, 0.13)";
+    const tableBorder = isDark ? "rgba(226, 178, 86, 0.25)" : "rgba(154, 114, 46, 0.30)";
+    const starStroke = isDark ? "%23e2b85c" : "%239a722e";
+    const starDot = isDark ? "%23fff6e0" : "%237d5313";
+    const starBgSvg = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none'%3E%3Cpath d='M24 18 L25.2 21.8 L29 23 L25.2 24.2 L24 28 L22.8 24.2 L19 23 L22.8 21.8 Z' fill='${starStroke}' fill-opacity='${isDark ? "0.18" : "0.13"}'/%3E%3Cpath d='M92 78 L93 81 L96 82 L93 83 L92 86 L91 83 L88 82 L91 81 Z' fill='${starStroke}' fill-opacity='${isDark ? "0.15" : "0.11"}'/%3E%3Ccircle cx='68' cy='28' r='1.1' fill='${starDot}' fill-opacity='${isDark ? "0.18" : "0.12"}'/%3E%3Ccircle cx='18' cy='88' r='1.0' fill='${starDot}' fill-opacity='${isDark ? "0.14" : "0.10"}'/%3E%3C/g%3E%3C/svg%3E")`;
+
+    let natalDiagramSvg = "";
+    try {
+        natalDiagramSvg = buildWholeSignDiagramSVG({ ...calculo, nomeMapa: mapa.nome }, { theme });
+    } catch (_) {
+        natalDiagramSvg = "";
+    }
+
+    const cleanAspectText = (txt = "") => String(txt)
+        .replace(/\s*Pela Regra de Ouro, ativar .*?movimenta diretamente relacionamentos\.?/gi, "")
+        .replace(/\s*Sincronizado ao ciclo anual \(.*?\)\./gi, "")
+        .trim();
+
     return `<!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-theme="${theme}">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="/enif.ico" type="image/x-icon" />
   <title>Boletim Preditivo — ${mapa.nome}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=EB+Garamond:ital,wght@0,400;0,600;1,400&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
-    @page { size: A4 portrait; margin: 15mm 14mm; }
+    @page {
+      size: A4 portrait;
+      margin: 15mm 14mm 17mm 14mm;
+      background-color: ${bgSolid};
+      background-image: ${starBgSvg};
+      @bottom-center {
+        content: "— " counter(page) " —";
+        font-family: Georgia, serif;
+        font-size: 8.5pt;
+        color: ${pageNumColor};
+      }
+    }
+    @page :first { margin: 0; @bottom-center { content: none; } }
     * { box-sizing: border-box; }
-    body { font-family: Georgia, "Times New Roman", serif; color: #221b13; background: #f2ead9; margin: 0; padding: 24px 14px 48px; line-height: 1.56; font-size: 10.5pt; }
-    .wrap { max-width: 800px; margin: 0 auto; background: #fffdf8; padding: 28px 32px; border: 1.5px solid #d4c39c; border-radius: 12px; box-shadow: 0 10px 28px rgba(68,49,18,0.12); }
-    .kicker { font-family: system-ui, sans-serif; font-size: 7.5pt; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #9a6c20; }
-    h1 { margin: 4px 0 4px; font-size: 19pt; color: #5b3e0d; }
-    h2 { font-size: 12.5pt; color: #6c4b14; border-left: 3.5px solid #b58932; padding-left: 10px; margin: 20px 0 8px; }
-    .meta { font-family: system-ui, sans-serif; font-size: 8.8pt; color: #625645; margin-bottom: 16px; border-bottom: 1px solid #e3d5b5; padding-bottom: 10px; }
-    .box { background: #faf4e6; border: 1px solid #e2d3b2; border-left: 3px solid #b88228; border-radius: 8px; padding: 11px 14px; margin-bottom: 10px; break-inside: avoid; }
-    .box p { margin: 4px 0; }
-    table { width: 100%; border-collapse: collapse; margin: 8px 0 14px; font-size: 8.8pt; font-family: system-ui, -apple-system, sans-serif; }
-    th, td { border: 1px solid #dfd0b0; padding: 6px 8px; text-align: left; vertical-align: top; }
-    th { background: #f2e7cf; color: #5c4010; text-transform: uppercase; font-size: 7.5pt; letter-spacing: 0.04em; }
-    .tag { display: inline-block; padding: 2px 7px; border-radius: 99px; font-size: 7.5pt; font-weight: 700; background: #efe1be; color: #6e4e18; }
-    .tag-warn { background: #f9dedb; color: #9e2a20; }
-    .top-bar { position: fixed; top: 14px; right: 18px; display: flex; gap: 8px; z-index: 99; }
-    .btn-print { background: #8b621c; color: #fff; border: none; padding: 10px 16px; border-radius: 9px; cursor: pointer; font-weight: 700; font-family: system-ui, sans-serif; font-size: 0.85rem; box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
-    .btn-print:hover { background: #734f14; }
+    html, body {
+      margin: 0 !important;
+      padding: 0 !important;
+      background-color: ${bgSolid} !important;
+      color: ${textPrimary};
+      font-family: Georgia, "Palatino Linotype", "Book Antiqua", serif;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    .report-sheet { max-width: 820px; margin: 0 auto; }
+    .pdf-cover {
+      min-height: 297mm;
+      height: 297mm;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 24mm 20mm;
+    }
+    .cover-emblem {
+      width: 78px;
+      height: 78px;
+      object-fit: contain;
+      border-radius: 16px;
+      background: #070b14;
+      padding: 8px;
+      border: 1.5px solid ${accent};
+      margin-bottom: 18px;
+    }
+    .cover-art {
+      max-width: 300px;
+      width: 100%;
+      max-height: 250px;
+      object-fit: cover;
+      border-radius: 14px;
+      border: 2px solid ${accent};
+      margin: 20px auto;
+      display: block;
+    }
+    .kicker {
+      font-family: Inter, system-ui, sans-serif;
+      font-size: 7.4pt;
+      font-weight: 700;
+      letter-spacing: 0.13em;
+      text-transform: uppercase;
+      color: ${accentStrong};
+      display: block;
+    }
+    .cover-title {
+      font-family: Cinzel, Georgia, serif;
+      font-size: 21pt;
+      letter-spacing: 0.04em;
+      margin: 8px 0 4px;
+      color: ${textPrimary};
+    }
+    .cover-sub {
+      font-family: Cinzel, Georgia, serif;
+      font-size: 10.5pt;
+      color: ${accentStrong};
+      margin: 0;
+    }
+    .cover-native {
+      font-family: Inter, system-ui, sans-serif;
+      font-size: 11.5pt;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      color: ${accentStrong};
+      margin: 12px 0 6px;
+    }
+    .cover-meta {
+      font-family: Inter, system-ui, sans-serif;
+      font-size: 8.6pt;
+      color: ${textMuted};
+      margin: 0;
+      line-height: 1.5;
+    }
+    .page-break { break-before: page; page-break-before: always; }
+    .chapter-title {
+      font-family: Cinzel, Georgia, serif;
+      font-size: 13pt;
+      font-weight: 600;
+      color: ${textPrimary};
+      border-left: 3.5px solid ${accent};
+      padding-left: 11px;
+      margin: 4px 0 11px;
+    }
+    .sub-heading {
+      font-family: Cinzel, Georgia, serif;
+      font-size: 10.2pt;
+      color: ${accentStrong};
+      margin: 14px 0 6px;
+    }
+    .native-banner-line {
+      font-family: Inter, system-ui, sans-serif;
+      font-size: 8.4pt;
+      line-height: 1.48;
+      color: ${textPrimary};
+      border-left: 3.5px solid ${accent};
+      background: ${blockBg};
+      padding: 7px 12px;
+      border-radius: 0 8px 8px 0;
+      margin-bottom: 12px;
+    }
+    .chart-box-pdf {
+      max-width: 410px;
+      margin: 8px auto 14px;
+      text-align: center;
+      padding: 8px;
+      border: 1px solid ${tableBorder};
+      border-radius: 10px;
+      background: ${blockBg};
+      break-inside: avoid;
+    }
+    .chart-box-pdf svg { max-width: 390px !important; width: 100% !important; height: auto !important; }
+    .editorial-block {
+      background: ${blockBg};
+      border: 1px solid ${tableBorder};
+      border-left: 3.5px solid ${accent};
+      border-radius: 0 8px 8px 0;
+      padding: 9px 13px;
+      margin-bottom: 11px;
+      break-inside: avoid;
+    }
+    .editorial-block.allow-flow { break-inside: auto; }
+    .editorial-block h3 {
+      font-family: Georgia, serif;
+      font-size: 9.6pt;
+      color: ${accentStrong};
+      margin: 0 0 5px;
+    }
+    .editorial-block p {
+      font-size: 8.5pt;
+      line-height: 1.52;
+      margin: 4px 0;
+      text-align: justify;
+    }
+    .table-card {
+      border: 1px solid ${tableBorder};
+      border-radius: 6px;
+      margin: 6px 0 13px;
+      break-inside: avoid;
+    }
+    .table-card.allow-split {
+      break-inside: auto;
+      border: none;
+      border-radius: 0;
+    }
+    table.data-table {
+      width: 100%;
+      table-layout: fixed;
+      border-collapse: collapse;
+      font-family: Inter, system-ui, sans-serif;
+    }
+    table.data-table th {
+      background: ${thBg};
+      color: ${accentStrong};
+      font-size: 6.9pt;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 5.5px 6px;
+      border-top: 1px solid ${tableBorder};
+      border-bottom: 1.3px solid ${accent};
+      text-align: left;
+      vertical-align: middle;
+    }
+    table.data-table td {
+      padding: 5px 6px;
+      font-size: 7.8pt;
+      line-height: 1.36;
+      border-bottom: 1px solid ${tableBorder};
+      vertical-align: top;
+      overflow-wrap: break-word;
+      color: ${textPrimary};
+    }
+    table.data-table tbody tr:nth-child(even) { background: ${zebraBg}; }
+    table.data-table tbody tr { break-inside: avoid; }
+    .tbl-prof th:nth-child(1), .tbl-prof td:nth-child(1) { width: 20%; }
+    .tbl-prof th:nth-child(2), .tbl-prof td:nth-child(2) { width: 14%; }
+    .tbl-prof th:nth-child(3), .tbl-prof td:nth-child(3) { width: 14%; }
+    .tbl-prof th:nth-child(4), .tbl-prof td:nth-child(4) { width: 52%; }
+    .tbl-eclipses th:nth-child(1), .tbl-eclipses td:nth-child(1) { width: 13%; white-space: nowrap; }
+    .tbl-eclipses th:nth-child(2), .tbl-eclipses td:nth-child(2) { width: 20%; }
+    .tbl-eclipses th:nth-child(3), .tbl-eclipses td:nth-child(3) { width: 16%; }
+    .tbl-eclipses th:nth-child(4), .tbl-eclipses td:nth-child(4) { width: 51%; }
+    .tag {
+      display: inline-block;
+      padding: 1.5px 6px;
+      border-radius: 99px;
+      font-family: Inter, system-ui, sans-serif;
+      font-size: 6.9pt;
+      font-weight: 700;
+      background: ${isDark ? "rgba(212, 166, 78, 0.22)" : "#efe1be"};
+      color: ${accentStrong};
+    }
+    .tag-warn {
+      background: ${isDark ? "rgba(248, 120, 120, 0.22)" : "#f9dedb"};
+      color: ${isDark ? "#fca5a5" : "#9e2a20"};
+    }
+    .pdf-month-card {
+      border: 1px solid ${tableBorder};
+      border-left: 3px solid ${accent};
+      background: ${monthBg};
+      border-radius: 6px;
+      padding: 7px 10px;
+      margin-bottom: 8px;
+      break-inside: avoid;
+      font-size: 8pt;
+      line-height: 1.32;
+    }
+    .pdf-month-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      border-bottom: 1px solid ${tableBorder};
+      padding-bottom: 3px;
+      margin-bottom: 4px;
+      font-family: Inter, system-ui, sans-serif;
+      font-weight: 700;
+      font-size: 8.5pt;
+      color: ${accentStrong};
+    }
+    .pdf-month-sub { font-weight: 600; font-size: 7.3pt; color: ${textMuted}; text-align: right; }
+    .pdf-month-list { margin: 4px 0 0; padding-left: 14px; font-family: Inter, system-ui, sans-serif; }
+    .pdf-month-list li { margin-bottom: 2.5px; font-size: 7.6pt; line-height: 1.3; }
+  </style>
+  <script>window.PagedConfig = { auto: false };</script>
+  <script src="https://unpkg.com/pagedjs/dist/paged.polyfill.js"></script>
+  <style data-pagedjs-ignore>
+    body { background-color: ${bgViewport} !important; padding: 62px 0 48px !important; }
+    .pagedjs_pages { display: flex !important; flex-direction: column !important; align-items: center !important; width: 100% !important; }
+    .pagedjs_page {
+      margin: 16px auto !important;
+      border: 1.5px solid ${pageBorderScreen} !important;
+      border-radius: 6px !important;
+      box-shadow: 0 10px 30px rgba(0,0,0,${isDark ? "0.42" : "0.18"}) !important;
+      background-color: ${bgSolid} !important;
+      background-image: ${starBgSvg} !important;
+    }
+    #pdf-floating-bar {
+      position: fixed;
+      top: 14px;
+      right: 22px;
+      z-index: 99999;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      background: rgba(19, 35, 59, 0.94);
+      color: #f5f0e4;
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(226, 178, 86, 0.6);
+      box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+      font-family: Inter, system-ui, sans-serif;
+      font-size: 0.83rem;
+    }
+    .btn-print {
+      background: linear-gradient(135deg, #f0d58e, #c8963e);
+      color: #161108;
+      border: none;
+      padding: 7px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 0.8rem;
+    }
     @media print {
-      body { background: #fff; padding: 0; }
-      .wrap { border: none; box-shadow: none; padding: 0; max-width: 100%; }
-      .top-bar { display: none !important; }
+      body { padding: 0 !important; background-color: ${bgSolid} !important; }
+      #pdf-floating-bar { display: none !important; }
+      .pagedjs_pages { display: block !important; width: auto !important; }
+      .pagedjs_page { margin: 0 !important; border: none !important; border-radius: 0 !important; box-shadow: none !important; }
     }
   </style>
 </head>
 <body>
-  <div class="top-bar">
-    <button type="button" class="btn-print" onclick="window.print()">🖨 Salvar / Imprimir Boletim PDF</button>
+  <div class="report-sheet">
+    <!-- CAPA EDITORIAL -->
+    <section class="pdf-cover">
+      <img src="/images/uploads/enif.png" onerror="this.onerror=null;this.src='/enif.ico';" alt="Emblema Pégasus" class="cover-emblem" />
+      <span class="kicker">TAḤĀWĪL SINĪ AL-MAWĀLĪD · RELÓGIOS TEMPORAIS</span>
+      <h1 class="cover-title">BOLETIM PREDITIVO — PÉGASUS</h1>
+      <p class="cover-sub">ASTROLOGIA ÁRABE &amp; MEDIEVAL</p>
+      <img src="/images/capitulos/previsoes.jpg" onerror="this.style.display='none'" alt="Previsões Astrológicas" class="cover-art" />
+      <p class="cover-native">${mapa.nome.toUpperCase()}</p>
+      <p class="cover-meta">
+        Data de Referência: <strong>${extra.dataReferenciaBR || extra.dataReferencia}</strong> (${extra.idade} anos)<br />
+        Nascimento: ${fmtIsoToBR(mapa.dataNascimento)}${mapa.horaNascimento ? ` às ${mapa.horaNascimento}` : ""} · ${mapa.cidade} · Seita ${calculo.seita}
+      </p>
+    </section>
+
+    <!-- SEÇÃO 1: VISÃO NATAL & SÍNTESE INTEGRADA -->
+    <section class="page-break">
+      <span class="kicker">SEÇÃO 1 · VISÃO GERAL &amp; REGRA DA REPETIÇÃO</span>
+      <h2 class="chapter-title">Síntese Integrada do Período (${extra.dataReferenciaBR || extra.dataReferencia})</h2>
+      <div class="native-banner-line">
+        <strong>${mapa.nome}</strong> (${extra.idade} anos) · <strong>Firdaria:</strong> ${f?.ativo?.planeta || "—"}${f?.subAtivo ? ` / ${f.subAtivo.subRegente}` : ""} ·
+        <strong>Profecção Anual:</strong> Casa ${pr?.atual?.casa || "—"} (${pr?.atual?.signo || "—"} · ${pr?.atual?.senhorAno || "—"}) ·
+        <strong>Revolução Solar:</strong> ASC ${rs?.ascendenteSR || "—"} (Casa ${rs?.ascSRNaCasaNatal || "—"} natal).
+      </div>
+      ${natalDiagramSvg ? `<div class="chart-box-pdf">${natalDiagramSvg}</div>` : ""}
+      <div class="editorial-block allow-flow">
+        <h3>Panorama dos Relógios do Tempo</h3>
+        ${(extra.sinteseNarrativa || []).map((p) => `<p>${p}</p>`).join("")}
+      </div>
+      <div class="editorial-block allow-flow">
+        <h3>Seita da Revolução Solar × Natal &amp; Selos de Convergência</h3>
+        ${extra.alertaSeitaRS ? `<p><strong>${extra.alertaSeitaRS.titulo}:</strong> ${extra.alertaSeitaRS.texto}</p>` : ""}
+        ${extra.selosTestemunho.length
+            ? extra.selosTestemunho.map((s) => `<p><span class="tag">${s.selo}</span> <strong>${s.planeta} (Casa ${s.casaNatal}):</strong> ${s.explicacao}</p>`).join("")
+            : `<p>Sem repetições múltiplas exatas nesta data de referência.</p>`}
+      </div>
+    </section>
+
+    <!-- SEÇÃO 2: PROFECÇÕES DOS 4 PILARES & LIBERAÇÃO ZODIACAL -->
+    <section class="page-break">
+      <span class="kicker">SEÇÃO 2 · AL-INTIHĀʾ &amp; ZODIACAL RELEASING</span>
+      <h2 class="chapter-title">Profecções Simultâneas dos 4 Pilares &amp; Liberação Zodiacal</h2>
+      <div class="table-card allow-split">
+        <table class="data-table tbl-prof">
+          <thead><tr><th>Pilar Profectado</th><th>Signo / Casa</th><th>Regente</th><th>Interpretação</th></tr></thead>
+          <tbody>
+            ${Object.values(extra.profeccoesMultiplas || {}).map((v) => `
+              <tr>
+                <td><strong>${v.titulo}</strong><div style="font-size:7pt;color:${textMuted};">${v.tema}</div></td>
+                <td><strong>${v.signo}</strong><div style="font-size:7pt;color:${textMuted};">Casa ${v.casaNatal} natal</div></td>
+                <td><strong>${v.regente}</strong><div style="font-size:7pt;color:${textMuted};">C.${v.regenteCasaNatal} (${v.regenteDignidades})</div></td>
+                <td>${v.interpretacao}</td>
+              </tr>`).join("")}
+          </tbody>
+        </table>
+      </div>
+      <div class="editorial-block">
+        <h3>Liberação Zodiacal — Lote do Espírito (Carreira) &amp; Lote da Fortuna (Saúde/Finanças)</h3>
+        <p><strong>Espírito (Carreira e Ações):</strong> ${extra.liberacaoZodiacal.espirito.leituraPratica || "—"}</p>
+        <p style="margin-top:6px;"><strong>Fortuna (Recursos e Saúde):</strong> ${extra.liberacaoZodiacal.fortuna.leituraPratica || "—"}</p>
+      </div>
+    </section>
+
+    <!-- SEÇÃO 3: ECLIPSES E LUNAÇÕES -->
+    <section class="page-break">
+      <span class="kicker">SEÇÃO 3 · SYZYGIAE (12 MESES)</span>
+      <h2 class="chapter-title">Calendário de Eclipses e Lunações no Mapa Natal</h2>
+      <div class="table-card allow-split">
+        <table class="data-table tbl-eclipses">
+          <thead><tr><th>Data</th><th>Evento &amp; Duração</th><th>Posição &amp; Casa</th><th>Ativação &amp; Efeito</th></tr></thead>
+          <tbody>
+            ${extra.lunacoesEclipses.slice(0, 14).map((l) => `
+              <tr>
+                <td><strong>${l.dataBR}</strong></td>
+                <td><span class="tag ${l.isEclipse ? "tag-warn" : ""}">${l.tipo}</span><div style="font-size:7pt;color:${textMuted};margin-top:2px;">${l.duracao || ""}</div></td>
+                <td><strong>${l.posicao}</strong><div style="font-size:7pt;color:${textMuted};">Casa ${l.casaNatal} natal</div></td>
+                <td><strong>${l.contatos.join("; ")}</strong><div style="margin-top:2px;">${l.efeito}</div></td>
+              </tr>`).join("")}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SEÇÃO 4: PRÓXIMOS 12 MESES -->
+    <section class="page-break">
+      <span class="kicker">SEÇÃO 4 · CALENDÁRIO MENSAL DE TRÂNSITOS &amp; PROFECÇÕES</span>
+      <h2 class="chapter-title">Próximos 12 Meses — Clima Dinâmico &amp; Gatilhos</h2>
+      ${extra.mesesDinamicos.map((m) => `
+        <div class="pdf-month-card">
+          <div class="pdf-month-head">
+            <span>${m.rotuloMes}</span>
+            <span class="pdf-month-sub">${m.cabecalhoCurto}</span>
+          </div>
+          <p style="margin:0 0 3px;">${m.climaDinamico}</p>
+          <ul class="pdf-month-list">
+            ${(m.aspectos || []).slice(0, 4).map((a) => `<li><strong>${a.transito} ${a.glyph} ${a.natal}</strong> (${a.aspecto}, ${a.faixa}) — ${cleanAspectText(a.texto)}</li>`).join("")}
+          </ul>
+        </div>`).join("")}
+    </section>
   </div>
-  <div class="wrap">
-    <div class="kicker">TAḤĀWĪL SINĪ AL-MAWĀLĪD · PÉGASUS ASTROLOGIA ÁRABE &amp; MEDIEVAL</div>
-    <h1>Boletim Preditivo — ${mapa.nome}</h1>
-    <div class="meta">
-      Referência: <strong>${extra.dataReferenciaBR || extra.dataReferencia}</strong> (${extra.idade} anos) ·
-      Nascimento: ${mapa.dataNascimento}${mapa.horaNascimento ? ` às ${mapa.horaNascimento}` : ""} (${mapa.cidade}) ·
-      Seita Natal: <strong>${calculo.seita}</strong>
-    </div>
 
-    <h2>1. Síntese Integrada do Período</h2>
-    <div class="box">
-      ${(extra.sinteseNarrativa || []).map((p) => `<p>${p}</p>`).join("")}
-    </div>
-
-    <h2>2. Relógios Principais, Seita RS × Natal &amp; Selos de Convergência</h2>
-    <div class="box">
-      <p><strong>Firdaria Vigente:</strong> ${f?.ativo?.planeta || "—"}${f?.subAtivo ? ` / ${f.subAtivo.subRegente}` : ""} · <strong>Profecção Anual:</strong> Casa ${pr?.atual?.casa || "—"} (${pr?.atual?.signo || "—"} · Senhor do Ano: ${pr?.atual?.senhorAno || "—"}) · <strong>Revolução Solar:</strong> ASC ${rs?.ascendenteSR || "—"} (Casa ${rs?.ascSRNaCasaNatal || "—"} natal).</p>
-      ${extra.alertaSeitaRS ? `<p><strong>${extra.alertaSeitaRS.titulo}:</strong> ${extra.alertaSeitaRS.texto}</p>` : ""}
-      ${extra.selosTestemunho.length ? extra.selosTestemunho.map((s) => `<p><span class="tag">${s.selo}</span> <strong>${s.planeta} (Casa ${s.casaNatal}):</strong> ${s.explicacao}</p>`).join("") : `<p>Sem repetições múltiplas exatas nesta data.</p>`}
-    </div>
-
-    <h2>3. Profecções Simultâneas dos 4 Pilares &amp; Liberação Zodiacal</h2>
-    <table>
-      <thead><tr><th>Pilar Profectado</th><th>Signo / Casa Natal</th><th>Regente</th><th>Interpretação</th></tr></thead>
-      <tbody>
-        ${Object.values(extra.profeccoesMultiplas || {}).map((v) => `
-          <tr>
-            <td><strong>${v.titulo}</strong><br><small>${v.tema}</small></td>
-            <td><strong>${v.signo}</strong><br>Casa ${v.casaNatal} natal</td>
-            <td><strong>${v.regente}</strong><br><small>C.${v.regenteCasaNatal} (${v.regenteDignidades})</small></td>
-            <td>${v.interpretacao}</td>
-          </tr>`).join("")}
-      </tbody>
-    </table>
-    <div class="box">
-      <p><strong>Liberação Zodiacal — Espírito (Carreira):</strong> ${extra.liberacaoZodiacal.espirito.leituraPratica || "—"}</p>
-      <p><strong>Liberação Zodiacal — Fortuna (Saúde/Finanças):</strong> ${extra.liberacaoZodiacal.fortuna.leituraPratica || "—"}</p>
-    </div>
-
-    <h2>4. Calendário de Eclipses e Lunações no Mapa Natal (12 Meses)</h2>
-    <table>
-      <thead><tr><th>Data</th><th>Evento &amp; Duração</th><th>Posição &amp; Casa</th><th>Ativação &amp; Efeito</th></tr></thead>
-      <tbody>
-        ${extra.lunacoesEclipses.slice(0, 14).map((l) => `
-          <tr>
-            <td><strong>${l.dataBR}</strong></td>
-            <td><span class="tag ${l.isEclipse ? "tag-warn" : ""}">${l.tipo}</span><br><small>${l.duracao || ""}</small></td>
-            <td>${l.posicao}<br>Casa ${l.casaNatal}</td>
-            <td><strong>${l.contatos.join("; ")}</strong><br>${l.efeito}</td>
-          </tr>`).join("")}
-      </tbody>
-    </table>
-
-    <h2>5. Próximos 12 Meses — Clima Dinâmico &amp; Gatilhos</h2>
-    ${extra.mesesDinamicos.map((m) => `
-      <div class="box">
-        <strong>${m.rotuloMes}</strong> — <small>${m.cabecalhoCurto}</small>
-        <p>${m.climaDinamico}</p>
-        <ul style="margin:4px 0 0; padding-left:16px; font-size:8.8pt; font-family:system-ui,sans-serif;">
-          ${(m.aspectos || []).slice(0, 4).map((a) => `<li><strong>${a.transito} ${a.glyph} ${a.natal}</strong> (${a.aspecto}, ${a.faixa}) — ${a.texto}</li>`).join("")}
-        </ul>
-      </div>`).join("")}
-  </div>
+  <script>
+    (function () {
+      function montarBarra(pronto, total) {
+        let bar = document.getElementById("pdf-floating-bar");
+        if (!bar) {
+          bar = document.createElement("div");
+          bar.id = "pdf-floating-bar";
+          document.body.appendChild(bar);
+        }
+        bar.innerHTML = pronto
+          ? '<span>' + (total ? (total + ' páginas prontas') : 'Boletim pronto') + '</span><button type="button" class="btn-print" onclick="window.print()">🖨 Salvar / Imprimir PDF</button>'
+          : '<span>Paginando boletim...</span>';
+      }
+      montarBarra(false, 0);
+      window.addEventListener("load", async function () {
+        if (window.PagedPolyfill && typeof window.PagedPolyfill.preview === "function") {
+          try {
+            const flow = await window.PagedPolyfill.preview();
+            montarBarra(true, flow && flow.total ? flow.total : document.querySelectorAll(".pagedjs_page").length);
+            return;
+          } catch (_) {}
+        }
+        montarBarra(true, 0);
+      });
+    })();
+  </script>
 </body>
 </html>`;
 }

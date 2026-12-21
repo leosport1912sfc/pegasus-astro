@@ -1106,6 +1106,146 @@ window.EleicoesTalismasExtraUI = (() => {
     obs.observe(main, { childList: true });
   }
 
+  /* ==========================================================================
+     RODA EM TEMPO REAL DAS 28 MANSÕES LUNARES ÁRABES (AVANÇAR / VOLTAR TEMPO)
+     ========================================================================== */
+  const wheelState = {
+    mapaId: null,
+    hostEl: null,
+    dataIso: null,
+    stepMinutes: 60, // 5, 15, 60, 360, 1440, 10080
+    loading: false,
+    dados: null
+  };
+
+  async function carregarMansoesWheel(mapaId, dataIso = null) {
+    if (!mapaId) return;
+    wheelState.mapaId = mapaId;
+    wheelState.dataIso = dataIso || new Date().toISOString();
+    wheelState.loading = true;
+    drawMansoesWheel();
+    try {
+      const res = await fetch(`/api/mapas/${encodeURIComponent(mapaId)}/talismas-extra/mansoes/wheel?data=${encodeURIComponent(wheelState.dataIso)}`);
+      wheelState.dados = res.ok ? await res.json() : null;
+    } catch (err) {
+      console.error("[MansoesWheel]", err);
+      wheelState.dados = null;
+    }
+    wheelState.loading = false;
+    drawMansoesWheel();
+  }
+
+  function drawMansoesWheel() {
+    const el = wheelState.hostEl;
+    if (!el) return;
+    const d = wheelState.dados;
+    const theme = window.State?.theme || "dark";
+
+    if (wheelState.loading && !d) {
+      el.innerHTML = `<section class="card col-12"><p class="muted">Carregando Roda em Tempo Real das 28 Mansões Lunares Árabes...</p></section>`;
+      return;
+    }
+    if (!d) {
+      el.innerHTML = "";
+      return;
+    }
+
+    const svg = window.ChartWheel?.buildLunarMansionsWheelSVG
+      ? window.ChartWheel.buildLunarMansionsWheelSVG(d, { theme, size: 540 })
+      : `<p class="muted">Atualize chart-wheel.js para exibir a roda das 28 Mansões Lunares.</p>`;
+
+    const m = d.mansao || {};
+    const av = d.avaliacao || {};
+    const lua = d.planetas?.Lua || {};
+
+    el.innerHTML = `
+      <section class="card col-12" id="tal-mansoes-wheel-card">
+        <div class="card-header">
+          <div>
+            <span class="kicker">MANĀZIL AL-QAMAR · RODA EM TEMPO REAL DAS 28 MANSÕES LUNARES</span>
+            <h2 class="serif-title">Mansão #${m.numero} ${m.nome} (${m.traducao || ""}) — ${d.dataLocalBR}</h2>
+          </div>
+          <span class="pill ${av.aptoTalisma ? "pill-ok" : "pill-warn"}">${av.statusLabel || m.natureza} (${av.score ?? "—"}%)</span>
+        </div>
+
+        <div class="wheel-deck-grid">
+          <div class="wheel-stage">
+            <div style="max-width:520px; width:100%; margin:0 auto;">
+              ${svg}
+            </div>
+          </div>
+          <div class="wheel-side-stack">
+            <div class="wheel-control-panel">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
+                <span class="kicker">NAVEGAÇÃO NO TEMPO &amp; DATA</span>
+                <span class="muted" style="font-size:0.74rem;">${d.cidade || "Local"} · UTC${d.fusoHorario || "-03:00"}</span>
+              </div>
+              <div class="wheel-dt-row">
+                <input type="datetime-local" id="mw-datetime" value="${d.dataLocalInput || ""}" aria-label="Data e horário da Roda das Mansões" />
+                <button type="button" class="btn btn-sm btn-primary" id="btn-mw-ir">Ir para data</button>
+              </div>
+              <div class="wheel-nav-row">
+                <select id="mw-step" aria-label="Passo de avanço ou retrocesso">
+                  <option value="5" ${wheelState.stepMinutes === 5 ? "selected" : ""}>5 min</option>
+                  <option value="15" ${wheelState.stepMinutes === 15 ? "selected" : ""}>15 min</option>
+                  <option value="60" ${wheelState.stepMinutes === 60 ? "selected" : ""}>1 hora</option>
+                  <option value="360" ${wheelState.stepMinutes === 360 ? "selected" : ""}>6 horas</option>
+                  <option value="1440" ${wheelState.stepMinutes === 1440 ? "selected" : ""}>1 dia</option>
+                  <option value="10080" ${wheelState.stepMinutes === 10080 ? "selected" : ""}>7 dias</option>
+                </select>
+                <button type="button" class="btn btn-sm btn-ghost" id="btn-mw-prev">◀ Voltar</button>
+                <button type="button" class="btn btn-sm btn-primary" id="btn-mw-now">⏱ Agora</button>
+                <button type="button" class="btn btn-sm btn-ghost" id="btn-mw-next">Avançar ▶</button>
+              </div>
+            </div>
+
+            <div class="qe-card" style="background:var(--bg-elevated);">
+              <span class="kicker">LEITURA DO INSTANTE SELECIONADO</span>
+              <div class="wheel-kpi-grid">
+                <div class="wheel-kpi-item"><span>Lua &amp; Fase</span><strong>${lua.formatado || av.posicaoLua || "—"} · ${av.faseLua || "—"}</strong></div>
+                <div class="wheel-kpi-item"><span>ASC / MC</span><strong>${d.angulos?.asc?.formatado || "—"} · ${d.angulos?.mc?.formatado || "—"}</strong></div>
+                <div class="wheel-kpi-item"><span>Hora &amp; Velocidade</span><strong>${av.horaRegente || "—"} · ${av.velLua || "—"}°/dia</strong></div>
+                <div class="wheel-kpi-item"><span>Anjo &amp; Restante</span><strong>${m.anjo || "—"} · ~${d.horasRestantes ?? "—"}h (#${d.proximaMansao?.numero || ""})</strong></div>
+              </div>
+              <p style="font-size:0.81rem; margin-top:10px; color:var(--text-primary);"><strong>Favorece (Saʿd):</strong> ${m.sad || "—"}</p>
+              <p style="font-size:0.79rem; margin-top:4px;" class="muted"><strong>Evitar (Naḥs):</strong> ${m.nahs || "—"}</p>
+              <p style="font-size:0.79rem; margin-top:4px; color:var(--text-primary);"><strong>Incenso:</strong> ${m.incenso || "—"} · <strong>Material:</strong> ${m.material || "—"}</p>
+            </div>
+          </div>
+        </div>
+      </section>`;
+
+    el.querySelector("#mw-step")?.addEventListener("change", (e) => {
+      wheelState.stepMinutes = Number(e.target.value) || 60;
+    });
+    el.querySelector("#btn-mw-ir")?.addEventListener("click", () => {
+      const val = el.querySelector("#mw-datetime")?.value;
+      if (!val) return;
+      carregarMansoesWheel(wheelState.mapaId, new Date(val).toISOString());
+    });
+    el.querySelector("#btn-mw-prev")?.addEventListener("click", () => {
+      const baseMs = wheelState.dataIso ? new Date(wheelState.dataIso).getTime() : Date.now();
+      carregarMansoesWheel(wheelState.mapaId, new Date(baseMs - wheelState.stepMinutes * 60000).toISOString());
+    });
+    el.querySelector("#btn-mw-next")?.addEventListener("click", () => {
+      const baseMs = wheelState.dataIso ? new Date(wheelState.dataIso).getTime() : Date.now();
+      carregarMansoesWheel(wheelState.mapaId, new Date(baseMs + wheelState.stepMinutes * 60000).toISOString());
+    });
+    el.querySelector("#btn-mw-now")?.addEventListener("click", () => {
+      carregarMansoesWheel(wheelState.mapaId, new Date().toISOString());
+    });
+  }
+
+  function renderMansoesWheel(hostEl, mapaId) {
+    wheelState.hostEl = hostEl;
+    if (!mapaId) return;
+    if (wheelState.mapaId !== mapaId || !wheelState.dados) {
+      carregarMansoesWheel(mapaId, new Date().toISOString());
+    } else {
+      drawMansoesWheel();
+    }
+  }
+
   window.addEventListener("DOMContentLoaded", init);
-  return { renderEleicoesExtra, renderTalismasExtra, renderMansoesTab };
+  return { renderEleicoesExtra, renderTalismasExtra, renderMansoesTab, renderMansoesWheel };
 })();

@@ -105,10 +105,21 @@ function getAllImagesManifest() {
     const url = getMansionImageUrl(i);
     if (url) mansoes[i] = url;
   }
-  const chapterKeys = ["capa", "planetas", "partes", "interpretacoes", "ciclos", "hoje", "eleicoes", "talismas"];
+  const chapterKeys = [
+    "capa", "planetas", "partes", "interpretacoes", "ciclos",
+    "hoje", "eleicoes", "previsoes", "talismas",
+    "retificacao", "vitalidade", "relacionamentos", "carreira"
+  ];
+  const chapterFallbacks = {
+    previsoes: "ciclos",
+    retificacao: "planetas",
+    vitalidade: "capa",
+    relacionamentos: "interpretacoes",
+    carreira: "partes"
+  };
   const capitulos = {};
   for (const k of chapterKeys) {
-    const url = getChapterImageUrl(k);
+    const url = getChapterImageUrl(k) || (chapterFallbacks[k] ? getChapterImageUrl(chapterFallbacks[k]) : null);
     if (url) capitulos[k] = url;
   }
   return { mansoes, capitulos };
@@ -211,7 +222,7 @@ function buildAlmutenChartSVG(ranking, theme = "light") {
   const sortedTop = [...(ranking || [])].sort((a, b) => b.pontos - a.pontos);
   const firstPlanet = sortedTop[0]?.planeta;
   const secondPlanet = sortedTop[1]?.planeta;
-  const maxPts = Math.max(36, Math.ceil(((sortedTop[0]?.pontos || 30) + 4) / 5) * 5);
+  const maxPts = Math.max(35, Math.ceil(((sortedTop[0]?.pontos || 30) + 5) / 5) * 5);
 
   const pal = isDark
     ? { border: "rgba(226,178,86,0.45)", title: "#f5f0e4", label: "#e6edf7", axis: "#94a3b8", grid: "rgba(226,178,86,0.16)", bar1: "#3b82f6", bar2: "#14b8a6", barOther: "#7c8596" }
@@ -585,8 +596,8 @@ app.all("/relatorio/:id", (req, res) => {
 
   const theme = req.query.theme === "dark" ? "dark" : "light";
   const isDark = theme === "dark";
-  const bgSolid = isDark ? "#13233b" : "#f5eedc";
-  const bgViewport = isDark ? "#0d1a2e" : "#e9e0cb";
+  const bgSolid = isDark ? "#1b2538" : "#efe5cc";
+  const bgViewport = isDark ? "#121a29" : "#dfd2b2";
   const pageNumColor = isDark ? "#e2b85c" : "#7d5313";
   const pageBorderScreen = isDark ? "rgba(226, 178, 86, 0.52)" : "rgba(154, 114, 46, 0.48)";
   const cronoTagColor = isDark ? "#e8c16d" : "#8b5e2b";
@@ -675,7 +686,7 @@ app.all("/relatorio/:id", (req, res) => {
     { id: "sec-cap6", key: "title_cap6", titulo: "Capítulo 6: Aspectos, Recepção e Contraste de Naturezas" },
     { id: "sec-cap7", key: "title_cap7", titulo: "Capítulo 7: Relacionamentos, Carreira e Raízes" },
     { id: "sec-cap8", key: "title_cap8", titulo: "Capítulo 8: Corpo Físico e Saúde" },
-    { id: "sec-cap9", key: "title_cap9", titulo: "Capítulo 9: Mansão Lunar, Daemons e Duodécimas" },
+    { id: "sec-cap9", key: "title_cap9", titulo: "Capítulo 9: Mansões Lunares, Talismãs e Duodécimas" },
     { id: "sec-cap10", key: "title_cap10", titulo: "Capítulo 10: Firdaria, Subfirdarias e Retornos Planetários" },
     { id: "sec-cap11", key: "title_cap11", titulo: "Capítulo 11: Profecções, Revolução Solar, Direções e Trânsitos" },
     { id: "sec-cap12", key: "title_cap12", titulo: "Capítulo 12: Conclusão e Reflexões Finais" },
@@ -708,7 +719,7 @@ app.all("/relatorio/:id", (req, res) => {
     }
     @page {
       size: A4 portrait;
-      margin: 13mm 12mm 15mm 12mm;
+      margin: 15mm 14mm 17mm 14mm;
       background-color: ${bgSolid};
       background-image: ${starBgSvg};
       @bottom-center {
@@ -758,16 +769,29 @@ app.all("/relatorio/:id", (req, res) => {
     .toc-page { font-weight: 700; color: var(--accent-strong); min-width: 26px; text-align: right; }
 
     .editorial-block {
-      background: transparent;
-      border: none;
-      border-left: 3px solid var(--accent);
-      padding: 3px 0 3px 12px;
-      margin-bottom: 11px;
+      background: ${isDark ? "rgba(33, 46, 70, 0.56)" : "rgba(255, 250, 238, 0.68)"};
+      border: 1px solid ${tableBorder};
+      border-left: 3.5px solid var(--accent);
+      border-radius: 0 8px 8px 0;
+      padding: 9px 13px 9px 14px;
+      margin-bottom: 12px;
       break-inside: avoid;
       page-break-inside: avoid;
     }
-    .editorial-block h3 { font-family: var(--cms-font-heading); font-size: 0.93rem; color: var(--accent-strong); margin-bottom: 4px; }
-    .editorial-block p { font-size: 0.83rem; line-height: 1.52; color: var(--text-primary); text-align: justify; }
+    .editorial-block.allow-flow {
+      break-inside: auto;
+      page-break-inside: auto;
+    }
+    .editorial-block h3 { font-family: var(--cms-font-heading); font-size: 0.95rem; color: var(--accent-strong); margin: 0 0 5px; line-height: 1.3; }
+    .editorial-block p { font-size: 0.835rem; line-height: 1.54; color: var(--text-primary); text-align: justify; }
+    .planet-tech-details {
+      margin-top: 7px !important;
+      padding-top: 6px;
+      border-top: 1px dashed ${tableBorder};
+      font-size: 0.76rem !important;
+      color: var(--text-secondary);
+    }
+    .planet-tech-details > summary { display: none !important; }
     .editorial-plain { margin-bottom: 12px; }
     .editorial-plain h3 { font-family: var(--cms-font-heading); font-size: 0.96rem; color: var(--accent-strong); margin-bottom: 5px; }
     .editorial-plain p { font-size: 0.86rem; line-height: 1.56; color: var(--text-primary); text-align: justify; }
@@ -859,10 +883,21 @@ app.all("/relatorio/:id", (req, res) => {
     .tbl-duodecimas th:nth-child(4), .tbl-duodecimas td:nth-child(4) { width: 15% !important; }
     .tbl-duodecimas th:nth-child(5), .tbl-duodecimas td:nth-child(5) { width: 42% !important; }
 
-    .tbl-temas th:nth-child(1), .tbl-temas td:nth-child(1) { width: 13% !important; }
+    .tbl-mansoes-prio th:nth-child(1), .tbl-mansoes-prio td:nth-child(1) { width: 13% !important; }
+    .tbl-mansoes-prio th:nth-child(2), .tbl-mansoes-prio td:nth-child(2) { width: 25% !important; }
+    .tbl-mansoes-prio th:nth-child(3), .tbl-mansoes-prio td:nth-child(3) { width: 15% !important; white-space: nowrap; }
+    .tbl-mansoes-prio th:nth-child(4), .tbl-mansoes-prio td:nth-child(4) { width: 23% !important; }
+    .tbl-mansoes-prio th:nth-child(5), .tbl-mansoes-prio td:nth-child(5) { width: 24% !important; }
+
+    .tbl-talismas-comp th:nth-child(1), .tbl-talismas-comp td:nth-child(1) { width: 18% !important; }
+    .tbl-talismas-comp th:nth-child(2), .tbl-talismas-comp td:nth-child(2) { width: 22% !important; }
+    .tbl-talismas-comp th:nth-child(3), .tbl-talismas-comp td:nth-child(3) { width: 34% !important; }
+    .tbl-talismas-comp th:nth-child(4), .tbl-talismas-comp td:nth-child(4) { width: 26% !important; }
+
+    .tbl-temas th:nth-child(1), .tbl-temas td:nth-child(1) { width: 18% !important; white-space: nowrap; }
     .tbl-temas th:nth-child(2), .tbl-temas td:nth-child(2) { width: 17% !important; }
-    .tbl-temas th:nth-child(3), .tbl-temas td:nth-child(3) { width: 20% !important; }
-    .tbl-temas th:nth-child(4), .tbl-temas td:nth-child(4) { width: 50% !important; }
+    .tbl-temas th:nth-child(3), .tbl-temas td:nth-child(3) { width: 19% !important; }
+    .tbl-temas th:nth-child(4), .tbl-temas td:nth-child(4) { width: 46% !important; }
 
     .chart-box-pdf { width: 100%; max-width: 100%; margin: 8px auto 0; text-align: center; }
     .chart-box-pdf svg { max-width: 430px !important; width: 100% !important; height: auto !important; }
@@ -1126,6 +1161,19 @@ app.all("/relatorio/:id", (req, res) => {
         <p style="margin-top:3px;"><strong>O que moderar:</strong> ${c.almuten.honra.moderacao}</p>
       </div>` : ""}
 
+      ${c.cadeiaDispositores ? `
+      <div class="editorial-block">
+        <h3>Cadeia de Dispositores (Dispositor Tree)</h3>
+        <p>${c.cadeiaDispositores.resumo}</p>
+        <p style="margin-top:4px; font-size:0.78rem;">${(c.cadeiaDispositores.cadeias || []).map((cd) => cd.texto).join(" · ")}</p>
+      </div>` : ""}
+
+      ${c.doriforia ? `
+      <div class="editorial-block">
+        <h3>Doriforia — Escolta Solar e Lunar (${c.doriforia.nivel})</h3>
+        <p>${c.doriforia.resumo}</p>
+      </div>` : ""}
+
       ${c.horaNatal ? `
       <div class="editorial-block">
         <h3>Hora Planetária &amp; Anjo do Nascimento</h3>
@@ -1251,7 +1299,7 @@ app.all("/relatorio/:id", (req, res) => {
                   <td class="col-nowrap">${p.formatado}${p.retrograde ? " ℞" : ""}</td>
                   <td>Casa ${p.house}${alcTag}${p.inJoy ? " ★" : ""}</td>
                   <td>${p.dignidades.join(", ")}</td>
-                  <td>${p.solarCondition !== "Livre" ? p.solarCondition : p.pitted ? "Grau Poço" : "Normal"}</td>
+                  <td>${[p.solarCondition !== "Livre" ? p.solarCondition : null, p.pitted ? "Grau Poço" : null, p.estacionario ? "Estacionário ★" : (p.velocidadeStatus === "Rápido" || p.velocidadeStatus === "Lento" ? p.velocidadeStatus : null)].filter(Boolean).join(" · ") || "Normal"}</td>
                   <td><strong>${p.totalScore > 0 ? `+${p.totalScore}` : p.totalScore}</strong></td>
                 </tr>`;
     }).join("")}
@@ -1372,9 +1420,9 @@ app.all("/relatorio/:id", (req, res) => {
       <span class="kicker">CAPÍTULO 7</span>
       <h2 class="chapter-title" data-cms-global="title_cap7">Capítulo 7: Relacionamentos, Carreira e Raízes</h2>
       <p class="prose">${c.chapterIntros.cap7}</p>
-      <div class="editorial-block"><h3>Relacionamentos e Parcerias</h3><p>${c.capitulo7.relacionamentos}</p><p style="margin-top:5px;">${c.capitulo7.relacionamentosGuia}</p></div>
-      <div class="editorial-block"><h3>Mentalidade, Vocação e Carreira</h3><p>${c.capitulo7.carreira}</p></div>
-      <div class="editorial-block"><h3>Questões Familiares e Raízes</h3><p>${c.capitulo7.raizes}</p></div>
+      <div class="editorial-block allow-flow"><h3>Relacionamentos e Parcerias</h3><div>${c.capitulo7.relacionamentos}</div><p style="margin-top:7px;">${c.capitulo7.relacionamentosGuia}</p></div>
+      <div class="editorial-block allow-flow"><h3>Mentalidade, Vocação e Carreira</h3><div>${c.capitulo7.carreira}</div></div>
+      <div class="editorial-block allow-flow"><h3>Questões Familiares e Raízes</h3><div>${c.capitulo7.raizes}</div></div>
     </section>
 
     <!-- CAPÍTULO 8 -->
@@ -1410,12 +1458,12 @@ app.all("/relatorio/:id", (req, res) => {
 
     <!-- CAPÍTULO 9 -->
     <section id="sec-cap9" class="pdf-chapter page-break" data-cms-sec="cap9">
-      <span class="kicker">CAPÍTULO 9 · CAMADAS SUTIS DA TRADIÇÃO ÁRABE</span>
-      <h2 class="chapter-title" data-cms-global="title_cap9">Capítulo 9: Mansão Lunar, Daemons e Duodécimas</h2>
+      <span class="kicker">CAPÍTULO 9 · MANĀZIL AL-QAMAR, AL-ṬILASMĀT &amp; DUODÉCIMAS</span>
+      <h2 class="chapter-title" data-cms-global="title_cap9">Capítulo 9: Mansões Lunares, Talismãs e Duodécimas</h2>
       <p class="prose">${c.chapterIntros.cap9}</p>
 
       <div class="editorial-block">
-        <h3>Mansão Lunar Natal: Mansão ${c.mansaoLunar.numero} — ${c.mansaoLunar.nome} (${c.mansaoLunar.titulo})</h3>
+        <h3>Mansão Lunar Natal (Significador Primário): Mansão ${c.mansaoLunar.numero} — ${c.mansaoLunar.nome} (${c.mansaoLunar.titulo})</h3>
         <p style="margin-bottom:6px;">${c.capitulo9Extras.mansaoExplicacao}</p>
         <div class="mansion-media">
           ${mansaoImg ? `<img src="${mansaoImg}" alt="Mansão ${c.mansaoLunar.numero}" class="mansion-img" />` : ""}
@@ -1427,6 +1475,93 @@ app.all("/relatorio/:id", (req, res) => {
           </div>
         </div>
       </div>
+
+      ${c.mansoesPrioritariasCap9 ? `
+      <h3 class="sub-heading">Quadro dos Emissores Físicos do Mapa (Ótica dos Raios · Al-Kindī)</h3>
+      <p class="prose">${c.mansoesPrioritariasCap9.notaTradicao}</p>
+      <div class="table-card allow-split">
+        <table class="data-table tbl-mansoes-prio">
+          <thead><tr><th>Planeta Físico</th><th>Papel Estrutural</th><th>Posição</th><th>Mansão Lunar</th><th>Estrela Fixa Associada</th></tr></thead>
+          <tbody>
+            ${(c.mansoesPrioritariasCap9.pontosPrioritarios || []).map((pt) => `
+              <tr>
+                <td><strong>${pt.ponto}</strong></td>
+                <td>${pt.papelEstrutural}</td>
+                <td class="col-nowrap">${pt.posicao}</td>
+                <td><strong>${pt.mansaoNum}ª (${pt.mansaoNome})</strong>${pt.emTransicao ? " <em>(Transição)</em>" : ""}<div class="muted" style="font-size:0.65rem;">${pt.faixaTropical}</div></td>
+                <td>${pt.estrelaColuna}</td>
+              </tr>`).join("")}
+          </tbody>
+        </table>
+      </div>
+
+      ${(c.mansoesPrioritariasCap9.pontosPrioritarios || []).map((pt) => `
+      <div class="editorial-block">
+        <h3>${pt.ponto} (${pt.papelEstrutural}) — ${pt.mansaoNum}ª Mansão: ${pt.mansaoNome} (${pt.mansaoTitulo})</h3>
+        <p style="font-size:0.75rem; color:var(--accent-strong); margin-bottom:4px;">Estrelas determinantes (anwāʾ): ${pt.anwa} · Natureza: ${pt.naturezaElementar}</p>
+        <p>${pt.leitura}</p>
+        ${pt.notaUsoTalisma ? `<p style="margin-top:4px;"><strong>${pt.notaUsoTalisma.split(":")[0]}:</strong>${pt.notaUsoTalisma.slice(pt.notaUsoTalisma.indexOf(":") + 1)}</p>` : ""}
+      </div>`).join("")}
+
+      <div class="editorial-block">
+        <h3>Síntese dos Emissores Físicos no Mapa</h3>
+        <p>${c.mansoesPrioritariasCap9.sinteseFinal}</p>
+      </div>
+
+      <h3 class="sub-heading">Talismãs de Ressonância Natal &amp; Eleições Periódicas (Picatrix · De Radiis)</h3>
+      <p class="prose">Trabalhar com as mansões ocupadas por planetas corporais angulares e benéficos no mapa natal funciona por ressonância direta, amplificando canais já abertos na natividade.</p>
+      ${(c.mansoesPrioritariasCap9.talismasRessonancia || []).map((tl, idx) => `
+      <div class="editorial-block">
+        <h3>${idx + 1}. ${tl.mansaoNum}ª Mansão: ${tl.mansaoNome} (${tl.faixaTropical}) · ${tl.planetaAtivado}</h3>
+        <p>${tl.motivoRessonancia}</p>
+        <p style="margin-top:4px;"><strong>Finalidade (Picatrix):</strong> ${tl.finalidade}</p>
+        <p style="margin-top:3px;"><strong>Imagem e Material:</strong> ${tl.imagemMaterial}</p>
+        <p style="margin-top:3px;"><strong>Fumigação e Anjo:</strong> ${tl.fumigacaoAnjo}</p>
+        <p style="margin-top:3px;"><strong>Eleições Periódicas (sem talismã físico):</strong> ${tl.eleicaoPeriodica}</p>
+      </div>`).join("")}
+
+      ${(c.mansoesPrioritariasCap9.talismasRessonancia || []).length ? `
+      <div class="keep-block">
+        <div class="table-card">
+          <table class="data-table tbl-talismas-comp">
+            <thead><tr><th>Mansão</th><th>Planeta Natal</th><th>Foco Principal da Eleição</th><th>Melhores Dias do Mês Lunar</th></tr></thead>
+            <tbody>
+              ${c.mansoesPrioritariasCap9.talismasRessonancia.map((tl) => `
+                <tr>
+                  <td><strong>${tl.mansaoNum}ª (${tl.mansaoNome})</strong></td>
+                  <td>${tl.planetaAtivado}</td>
+                  <td>${tl.focoCurto}</td>
+                  <td>${tl.melhoresDias}</td>
+                </tr>`).join("")}
+            </tbody>
+          </table>
+        </div>
+      </div>` : ""}
+
+      ${c.mansoesPrioritariasCap9.guiaFinanceiroFortuna ? `
+      <h3 class="sub-heading">Eleições Financeiras pelo Senhor da Parte da Fortuna (Ṣāḥib al-Sahm: ${c.mansoesPrioritariasCap9.guiaFinanceiroFortuna.dispositorNome})</h3>
+      <div class="editorial-block allow-flow">
+        <p><strong>1. Ativação na Mansão Natal:</strong> ${c.mansoesPrioritariasCap9.guiaFinanceiroFortuna.regra1}</p>
+        <p style="margin-top:5px;"><strong>2. Transferência de Luz à Parte da Fortuna:</strong> ${c.mansoesPrioritariasCap9.guiaFinanceiroFortuna.regra2}</p>
+        <p style="margin-top:5px;"><strong>3. Integração com a 2ª Casa Natal:</strong> ${c.mansoesPrioritariasCap9.guiaFinanceiroFortuna.regra4}</p>
+      </div>
+      <div class="keep-block">
+        <div class="table-card">
+          <table class="data-table">
+            <thead><tr><th style="width:26%;">Condição na Carta Eletiva</th><th style="width:74%;">Regra Tradicional para Eleições Financeiras (Al-Khayyāṭ / Sahl)</th></tr></thead>
+            <tbody>
+              ${c.mansoesPrioritariasCap9.guiaFinanceiroFortuna.regrasQualidadeLua.map((rq) => `
+                <tr><td><strong>${rq.condicao}</strong></td><td>${rq.regra}</td></tr>`).join("")}
+            </tbody>
+          </table>
+        </div>
+      </div>` : ""}
+
+      <div class="editorial-block">
+        <h3>Checklist Rápido de Vetos (5 Travas Clássicas para Eleições e al-Wafq)</h3>
+        ${(c.mansoesPrioritariasCap9.checklistVetos || []).map((v, i) => `<p style="margin-top:3px;"><strong>${i + 1}. ${v.titulo}:</strong> ${v.texto}</p>`).join("")}
+        <p style="margin-top:5px;"><strong>Nota de execução:</strong> ${c.mansoesPrioritariasCap9.notaExecucao}</p>
+      </div>` : ""}
 
       <div class="editorial-block">
         <h3>Daemon (Natureza Perfeita / al-Ṭibāʿ al-Tāmm) — Esfera de ${c.daemonInfo.planeta} (${c.daemonInfo.anjo})</h3>
@@ -1621,6 +1756,7 @@ app.all("/relatorio/:id", (req, res) => {
         });
       }
 
+      document.querySelectorAll("details.planet-tech-details").forEach((d) => d.setAttribute("open", "open"));
       document.querySelectorAll("section[id^='sec-']").forEach((sec) => {
         const h2 = sec.querySelector("h2.chapter-title");
         if (h2) h2.setAttribute("data-toc-target", sec.id);
