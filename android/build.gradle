@@ -22,8 +22,9 @@ allprojects {
         google()
         mavenCentral()
     }
+    layout.buildDirectory.set(file("${System.getProperty('user.home')}/.gradle-builds/pegasus-astrologia/${project.name}"))
 }
 
 task clean(type: Delete) {
-    delete rootProject.buildDir
+    delete rootProject.layout.buildDirectory
 }

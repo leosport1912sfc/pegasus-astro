@@ -2042,7 +2042,7 @@ function buildChapter9MansionsAndTalismans(calculo, mapa) {
             const fortExtra = dispFortNome === "Lua"
                 ? " Como dispositora física da Parte da Fortuna (Ṣāḥib al-Sahm), a Lua também governa a entrega concreta dos recursos materiais."
                 : "";
-            leitura = `Como significador primário do ritmo vital e emocional, a Lua recebe diretamente a irradiação da ${activeM.numero}ª Mansão (${activeM.nome} — ${activeM.titulo}): ${activeM.natal}${fortExtra} Favorece: ${activeM.sad} Convém evitar: ${activeM.nahs}${estrelaTxt}`;
+            leitura = `Como significador primário do ritmo vital e emocional, a Lua recebe diretamente a irradiação da ${activeM.numero}ª Mansão (${activeM.nome} — ${activeM.titulo}): ${activeM.natal}${fortExtra}${notaTransicao} Favorece: ${activeM.sad} Convém evitar: ${activeM.nahs}${estrelaTxt}`;
         } else if (isMalefico) {
             const condMal = [foraDeSeita ? "fora de seita" : "em seita", p.retrograde ? "retrógrado" : "direto"].join(", ");
             leitura = `Emissor físico ativo na Casa ${p.house} (${papelEstrutural}; ${condMal}), ${p.nome} opera no interior da ${activeM.numero}ª Mansão (${activeM.nome} — ${activeM.titulo}). ${pic.usoPratico || activeM.sad} Como se trata de um maléfico (${condMal}), a mansão canaliza essa força para firmeza e proteção de bases, exigindo controle da impulsividade ou rigidez nos temas da Casa ${p.house}${p.nome === regCasa7Nome ? " e da Casa 7 (parcerias)" : ""}.${notaTransicao}${estrelaTxt}`;
@@ -2075,8 +2075,10 @@ function buildChapter9MansionsAndTalismans(calculo, mapa) {
             isMalefico,
             mansaoNum: activeM.numero,
             mansaoExataNum: exactM.numero,
+            mansaoExataNome: exactM.nome,
             emTransicao,
             distMinArc,
+            notaTransicao,
             mansaoNome: activeM.nome,
             mansaoTitulo: activeM.titulo,
             faixaTropical: activeM.faixaTropical,
@@ -2937,6 +2939,26 @@ function applyNatalEditorialReform(calculo, mapa, refDate = new Date()) {
     enrichChapter7Prose(calculo, mapa);
 
     calculo.mansoesPrioritariasCap9 = buildChapter9MansionsAndTalismans(calculo, mapa);
+    const luaEmissorCap9 = (calculo.mansoesPrioritariasCap9?.pontosPrioritarios || []).find((pt) => pt.nomePlaneta === "Lua");
+    if (luaEmissorCap9 && calculo.mansaoLunar && luaEmissorCap9.emTransicao && luaEmissorCap9.mansaoNum !== calculo.mansaoLunar.numero) {
+        const activeMansionData = getLunarMansionByNumber(luaEmissorCap9.mansaoNum);
+        calculo.mansaoLunar = {
+            ...calculo.mansaoLunar,
+            ...activeMansionData,
+            numero: activeMansionData.numero,
+            nome: activeMansionData.nome,
+            titulo: activeMansionData.titulo,
+            natureza: activeMansionData.natureza,
+            anjo: luaEmissorCap9.anjo || activeMansionData.anjo,
+            faixaTropical: activeMansionData.faixaTropical,
+            texto: `${activeMansionData.natal}${luaEmissorCap9.notaTransicao || ""}`,
+            sad: activeMansionData.sad,
+            evitar: activeMansionData.nahs,
+            emTransicao: true,
+            mansaoExataNumero: luaEmissorCap9.mansaoExataNum,
+            mansaoExataNome: luaEmissorCap9.mansaoExataNome
+        };
+    }
     calculo.duodecimasPuras = buildDuodecimasPure(calculo);
     if (calculo.capitulo9Extras) {
         calculo.capitulo9Extras.duodecimasExplicacao = "As Duodécimas Partes dividem cada signo em doze fatias iguais de 2°30', revelando uma tonalidade secundária discreta dentro de cada planeta ou ângulo e suas conexões com outras casas do mapa.";

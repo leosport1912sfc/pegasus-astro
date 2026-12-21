@@ -9,7 +9,7 @@ def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
 android {
     namespace = "br.com.pegasus.astrologia"
-    compileSdk = rootProject.ext.compileSdkVersion
+    compileSdk = 37
     defaultConfig {
         applicationId "br.com.pegasus.astrologia"
         minSdkVersion rootProject.ext.minSdkVersion
