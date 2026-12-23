@@ -542,7 +542,7 @@ function enrichChartWithTexts(calculo, mapa, refDate = new Date(), options = {})
         ? `Natividade Diurna (Sol acima do horizonte): os planetas em seita são Sol, Júpiter e Saturno, que atuam como grandes construtores da trajetória, sendo Júpiter o benéfico mais protetor. Lua, Vênus e Marte operam fora de seita, com Marte na Casa ${calculo.planetas.Marte.house} pedindo serenidade e estratégia para evitar desgastes.`
         : `Natividade Noturna (Sol abaixo do horizonte): os planetas em seita são Lua, Vênus e Marte, sendo Vênus a benéfica mais protetora da carta. Sol, Júpiter e Saturno atuam fora de seita, com Saturno na Casa ${calculo.planetas.Saturno.house} pedindo paciência e método diante de restrições.`;
 
-    const textoAlmuten = `Entre os sete planetas clássicos, ${calculo.almuten.vencedor} vence a pontuação geral dos cinco lugares vitais com ${calculo.almuten.pontos} pontos. Posicionado na Casa ${almutenPlanet.house} em ${almutenPlanet.signo}, ${calculo.almuten.vencedor} atua como comandante da natividade, indicando que o propósito e a realização mais consistente florescem nos temas de ${HOUSE_META[almutenPlanet.house].tema}, alinhados a ${PLANET_ROLE[calculo.almuten.vencedor].dominio}.`;
+    const textoAlmuten = `Entre os sete planetas clássicos, ${calculo.almuten.vencedor} vence a pontuação geral dos cinco lugares vitais com ${calculo.almuten.pontos} pontos. Posicionado na Casa ${almutenPlanet.house} em ${almutenPlanet.signo}, ${calculo.almuten.vencedor} atua como comandante da natividade, direcionando os resultados mais consistentes para ${HOUSE_META[almutenPlanet.house].tema}, sob a natureza de ${PLANET_ROLE[calculo.almuten.vencedor].dominio}.`;
 
     const textoTemperamento = `A soma das qualidades elementares aponta Quente (${calculo.temperamento.contagem.quente}), Frio (${calculo.temperamento.contagem.frio}), Úmido (${calculo.temperamento.contagem.umido}) e Seco (${calculo.temperamento.contagem.seco}), resultando no temperamento ${calculo.temperamento.principal}.`;
 
@@ -655,7 +655,7 @@ function enrichChartWithTexts(calculo, mapa, refDate = new Date(), options = {})
     const daemonInfo = {
         planeta: calculo.almuten.vencedor,
         anjo: PLANET_ROLE[calculo.almuten.vencedor].anjo,
-        texto: `Na tradição árabe-medieval (Ghāyat al-Ḥakīm / Picatrix), a Natureza Perfeita (Daemon) vincula-se à esfera do planeta que domina os cinco lugares vitais: ${calculo.almuten.vencedor}, presidido por ${PLANET_ROLE[calculo.almuten.vencedor].anjo}. Atua como bússola interior voltada para ${PLANET_ROLE[calculo.almuten.vencedor].dominio}.`
+        texto: `Na tradição árabe-medieval (Ghāyat al-Ḥakīm / Picatrix), a Natureza Perfeita (Daemon) vincula-se à esfera do planeta que domina os cinco lugares vitais: ${calculo.almuten.vencedor}, presidido por ${PLANET_ROLE[calculo.almuten.vencedor].anjo}. Atua como princípio orientador do discernimento voltado para ${PLANET_ROLE[calculo.almuten.vencedor].dominio}.`
     };
 
     const ascGlyph = SIGN_GLYPHS[calculo.angulos.asc.signIndex];
@@ -728,10 +728,10 @@ function enrichChartWithTexts(calculo, mapa, refDate = new Date(), options = {})
     ];
 
     const introducaoParagrafos = {
-        abertura: `Este conteúdo foi elaborado por Pégasus com base nos fundamentos da Astrologia Clássica, sobretudo na tradição árabe e medieval (ʿIlm Aḥkām al-Nujūm — a Ciência dos Juízos das Estrelas). Inspirado na tradição astrológica deixada por grandes autores árabes — como Al-Bīrūnī, Abū Maʿshar, Māshāʾallāh, Al-Khayyāṭ, Sahl ibn Bishr e Ibn Ezra —, este trabalho resgata uma poderosa ferramenta astrológica atemporal, estruturada e voltada para a compreensão clara e funcional de vários aspectos da vida de ${nativoArtigo}.`,
-        paraQueServe: `Na visão clássica, o céu no instante exato do nascimento não impõe um destino cego, mas funciona como uma bússola e um retrato simbólico da sua natureza. Ele revela as inclinações do temperamento, os talentos que fluem com facilidade, as áreas da vida que pedem mais paciência e os ciclos de tempo em que cada tema ganha destaque. Conhecer a própria carta é aprender a navegar com mais lucidez: aproveitar os ventos favoráveis e conduzir com prudência as travessias mais exigentes.`,
+        abertura: `Este tratado natal foi elaborado pelo Pégasus segundo os critérios da Astrologia Clássica, em especial a tradição árabe e medieval (ʿIlm Aḥkām al-Nujūm — a Ciência dos Juízos das Estrelas). Fundamentado nas obras de Al-Bīrūnī, Abū Maʿshar, Māshāʾallāh, Al-Khayyāṭ, Sahl ibn Bishr e Ibn Ezra, o estudo reúne os testemunhos técnicos do nascimento de ${nativoArtigo} em ordem clara e verificável.`,
+        paraQueServe: `Na doutrina clássica, a configuração celeste do nascimento não impõe fatalismo cego: ela delineia o temperamento natural, as aptidões que operam com autonomia, os setores sujeitos a maior esforço e os períodos em que cada assunto ganha peso concreto. Compreender esses testemunhos permite agir com medida nos ciclos exigentes e aproveitar com critério as fases de abertura.`,
         abordado: `A leitura percorre a natividade em camadas complementares: os Pilares Estruturais (Ascendente, Sol, Lua, Seita, Temperamento, Almuten Figuris e Lote da Fortuna), os Sete Planetas Clássicos e os Nodos Lunares, as Doze Casas com seus regentes, as Estrelas Fixas com precessão calculada para o ano do nascimento, as Partes Árabes, Aspectos, Recepção e Contraste de Naturezas, Relacionamentos, Carreira e Raízes, Corpo Físico e Saúde, Mansão Lunar, Daemon, Duodécimas, Firdaria, Retornos Planetários, Profecções, Revolução Solar, Direções e Trânsitos.`,
-        encerramento: `Que a leitura deste mapa natal seja assertiva e esclarecedora — contribuindo para o seu autoconhecimento, fortalecendo a capacidade de tomar decisões em harmonia com o seu propósito e iluminando com sabedoria os passos da sua jornada.`
+        encerramento: `Cada capítulo a seguir organiza os dados astronômicos e as regras da tradição em orientações diretas, voltadas ao discernimento prático e ao planejamento dos ciclos de vida.`
     };
     const introducao = `${introducaoParagrafos.abertura}\n\n${introducaoParagrafos.paraQueServe}`;
 
@@ -745,7 +745,7 @@ function enrichChartWithTexts(calculo, mapa, refDate = new Date(), options = {})
 
     const conclusaoParagrafos = [
         `A leitura íntegra do mapa natal de ${mapa.nome} revela uma estrutura coesa: a constituição e a postura diante do mundo apoiam-se no Ascendente em ${ascMeta.nome}, governado por ${ascRuler.nome} na Casa ${ascRuler.house}; o comando superior do Mapa Natal (Almuten Figuris) pertence a ${calculo.almuten.vencedor} (${calculo.almuten.pontos} pontos); a vocação e projeção profissional manifestam-se pelo Meio do Céu em ${mcMeta.nome}; e o sustento material corre pela Segunda Casa em ${casa2Meta.nome}.`,
-        `Nos setores testemunhados pelos benéficos — Júpiter na Casa ${jupHouse} e Vênus na Casa ${venHouse} —, a carta promete amparo, concórdia e caminhos favoráveis. Já onde operam os maléficos — Saturno na Casa ${satHouse} e Marte na Casa ${marHouse} —, o contexto exige aprendizado, prudência nas decisões e postura firme diante das adversidades. Conforme os autores árabes e medievais, os astros inclinam o temperamento e assinalam as estações do tempo, mas não suprimem a virtude da alma: a sabedoria coopera com o universo em consonância com o propósito, usando a prudência para vivenciar os desafios da jornada com equilíbrio e discernimento.`,
+        `Nos setores testemunhados pelos benéficos — Júpiter na Casa ${jupHouse} e Vênus na Casa ${venHouse} —, a carta promete amparo, concórdia e caminhos favoráveis. Já onde operam os maléficos — Saturno na Casa ${satHouse} e Marte na Casa ${marHouse} —, o contexto exige aprendizado, prudência nas decisões e postura firme diante das adversidades. Conforme ensinam os autores árabes e medievais, os astros inclinam o temperamento e assinalam as estações do tempo, mas não suprimem o juízo humano: a prudência permite aproveitar os testemunhos favoráveis e moderar com método os períodos mais exigentes.`,
         `Vivendo o ciclo maior da Firdaria de ${firdaria.ativo.planeta} (${firdaria.ativo.anoInicio}–${firdaria.ativo.anoFim})${subTxt}, o relógio celeste convoca a sua atenção para os assuntos da Casa ${casaRelogio} (${temaRelogio}). Conduzir esta etapa com diligência e medida é o caminho seguro para colher os frutos prometidos pela sua raiz natal.`,
         `Que este tratado sirva de guia para o seu autoconhecimento, saúde, prosperidade e paz de espírito.`
     ];
@@ -754,15 +754,21 @@ function enrichChartWithTexts(calculo, mapa, refDate = new Date(), options = {})
     const sinteseGeral = `Ascendente em ${ascMeta.nome}: ${ascMeta.resumo}. Sol em ${sun.signo} (Casa ${sun.house}) e Lua em ${moon.signo} (Casa ${moon.house}). Almuten em ${calculo.almuten.vencedor} (${calculo.almuten.pontos} pts), Temperamento ${calculo.temperamento.principal} e Mansão Lunar ${mansaoEnriched.numero} (${mansaoEnriched.nome}).`;
 
     const bibliografia = [
-        "Al-Bīrūnī (973–1048): Kitāb al-Tafhīm li-Awāʾil Ṣināʿat al-Tanjīm — Fundamentos astronômicos, dignidades, temperamentos, mediedades e Lotes Árabes.",
-        "Al-Khayyāṭ (c. 770–835): Kitāb al-Mawālīd — Delineação prática das doze casas, regentes e juízos sobre sustento, alianças e ofícios.",
-        "Māshāʾallāh (c. 740–815): Kitāb al-Mawālīd e Kitāb fī al-Qabūl — Regras clássicas de testemunho, aplicação, separação e recepção planetária.",
+        "Al-Bīrūnī (973–1048): Kitāb al-Tafhīm li-Awāʾil Ṣināʿat al-Tanjīm — Fundamentos astronômicos, dignidades, temperamentos, mediedades (jirm) e Lotes Árabes.",
         "Abū Maʿshar (787–886): Kitāb al-Mudkhal al-Kabīr e Taḥāwīl Sinī al-Mawālīd — Naturezas planetárias, seita, Firdaria, profecções e revoluções solares.",
+        "ʿUmar ibn al-Farrukhān al-Ṭabarī (c. 762–815): Kitāb al-Mawālīd (Três Livros das Natividades) — Julgamento dos pais, fases da vida pelas triplicidades e casamento.",
+        "Abū Bakr al-Khaṣībī / Albubather (séc. IX): Kitāb al-Mawālīd (De Nativitatibus) — Regras sistemáticas casa a casa para irmãos, patrimônio, ofício e saúde.",
+        "Al-Khayyāṭ (c. 770–835): Kitāb al-Mawālīd — Delineação prática das doze casas, regentes e eleições financeiras pelo dispositor da Fortuna.",
+        "Māshāʾallāh (c. 740–815): Kitāb al-Mawālīd e De Receptione — Regras clássicas de testemunho, aplicação, separação e recepção planetária.",
+        "Al-Kindī (c. 801–873): De Radiis e Os Quarenta Capítulos (Risāla fī Aḥkām al-Nujūm) — Ótica física dos raios celestes, Horária e Eleições.",
+        "Sahl ibn Bishr (c. 786–845): Kitāb al-Ikhtiyārāt e Kitāb al-Masāʾil — Aforismos de força acidental, eleições, Horária e condições lunares.",
+        "ʿAlī ibn Aḥmad al-ʿImrānī (m. 955): Kitāb al-Ikhtiyārāt (De Electionibus) — Regras eletivas clássicas por assunto das doze casas.",
+        "Thābit ibn Qurra (c. 836–901): De Imaginibus (Liber Imaginum Astronomicarum) — Metodologia astronômica fundadora da arte talismânica.",
+        "Kūshyār ibn Labbān (c. 971–1029): Kitāb al-Mudkhal — Sistematização matemática de dignidades e Tasyīr (Direções Primárias).",
+        "Ibn Abī al-Rijāl / Haly Abenragel (c. 965–1037): Kitāb al-Bāriʿ fī Aḥkām al-Nujūm — Síntese enciclopédica árabe de Natal, Horária e Sinastria.",
         "Ibn Ezra (1089–1167): Sefer ha-Moladot e Reshit Ḥokhmah — Sistematização medieval do Almuten Figuris sobre os cinco lugares vitais.",
-        "Sahl ibn Bishr (c. 786–845): Kitāb al-Ikhtiyārāt e Kitāb al-Mawālīd — Aforismos de força acidental, eleições e condições lunares.",
-        "Ibn Abī al-Rijāl (séc. XI): Kitāb al-Bāriʿ fī Aḥkām al-Nujūm — Síntese enciclopédica da tradição árabe sobre natividades.",
         "Al-Ṣūfī (903–986): Kitāb Ṣuwar al-Kawākib al-Thābita — Catálogo astronômico, magnitudes e naturezas das estrelas fixas e 48 constelações.",
-        "Al-Qurṭubī (906–964): Ghāyat al-Ḥakīm (Picatrix) — Doutrina das 28 Mansões Lunares, 36 Decanatos, Natureza Perfeita (Daemon) e imagens celestes."
+        "Al-Qurṭubī (906–964): Ghāyat al-Ḥakīm (Picatrix) e O Livro dos Nove Juízes (Liber Novem Iudicum) — 28 Mansões Lunares, Daemon e consenso clássico em Horária."
     ];
 
     const resultado = {

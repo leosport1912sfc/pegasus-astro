@@ -6,6 +6,7 @@ const { MANSION_SPAN, getLunarMansionByLon, getLunarMansionByNumber } = require(
 const { LUNAR_MANSIONS_FULL } = require("./eleicoes-talismas-extra");
 const {
     createProseLedger,
+    getHouseTheme,
     HOUSE_SHORT_LABEL,
     RULER_7_IN_HOUSE,
     RULER_10_IN_HOUSE,
@@ -1057,10 +1058,10 @@ function enrichIntroTriadAndCap1(calculo, mapa) {
 
     // Introdução por Pégasus
     calculo.introducaoParagrafos = {
-        abertura: "Este conteúdo foi elaborado por Pégasus com base nos fundamentos da Astrologia Clássica, sobretudo na tradição árabe e medieval (ʿIlm Aḥkām al-Nujūm — a Ciência dos Juízos das Estrelas). Inspirado no legado deixado por grandes mestres como Al-Bīrūnī, Abū Maʿshar, Māshāʾallāh, Al-Khayyāṭ, Sahl ibn Bishr e Ibn Ezra, este relatório resgata uma ferramenta atemporal, estruturada e voltada para a compreensão clara e prática da sua trajetória.",
-        paraQueServe: "Na visão clássica, o céu no instante exato do nascimento não impõe um destino rígido, mas funciona como uma bússola e uma carta náutica. Ele revela as inclinações do seu temperamento, os talentos que fluem com naturalidade, as áreas da vida que pedem mais paciência e os ciclos de tempo em que cada tema ganha destaque. Conhecer a própria carta é aprender a navegar com mais lucidez: aproveitar os ventos favoráveis e conduzir com prudência as travessias mais exigentes.",
+        abertura: "Este relatório natal foi elaborado pelo Pégasus segundo os critérios da Astrologia Clássica, em especial a tradição árabe e medieval (ʿIlm Aḥkām al-Nujūm — a Ciência dos Juízos das Estrelas). Fundamentado nas obras de Al-Bīrūnī, Abū Maʿshar, Māshāʾallāh, Al-Khayyāṭ, Sahl ibn Bishr e Ibn Ezra, o tratado organiza os testemunhos do céu de nascimento com método objetivo e transparência técnica.",
+        paraQueServe: "Na doutrina tradicional, a figura do nascimento não impõe um destino rígido: ela delineia o temperamento humoral, os setores onde os planetas atuam com autonomia, as áreas que exigem método e paciência, e os ciclos temporais em que cada assunto se ativa. Conhecer esses testemunhos permite planejar decisões com mais critério e conduzir os períodos exigentes com prudência.",
         abordado: "A leitura percorre a natividade em camadas complementares: os Pilares Estruturais, os Sete Planetas Clássicos e os Nodos Lunares, as Doze Casas com seus regentes, as Estrelas Fixas com precessão calculada para o ano do nascimento, as Partes Árabes, Aspectos e Recepção, Relacionamentos, Carreira e Raízes, Corpo Físico e Saúde, Mansão Lunar, Daemon, Duodécimas, Firdaria, Retornos Planetários, Profecções, Revolução Solar, Direções e Trânsitos.",
-        encerramento: `Cada seção a seguir foi estruturada para traduzir os testemunhos técnicos do céu de nascimento de ${nome} em orientação clara, objetiva e aplicável às decisões concretas do cotidiano.`
+        encerramento: `Cada seção a seguir traduz os testemunhos técnicos do céu de nascimento de ${nome} em leitura direta, verificável e aplicável às decisões concretas.`
     };
 
     // Tríade Pessoal (sem repetição mecânica)
@@ -1352,6 +1353,71 @@ function buildNodesProse(calculo) {
 /* ==========================================================================
    CAPÍTULO 5 — AS 12 CASAS (LEITURA DIDÁTICA E APROFUNDADA)
    ========================================================================== */
+
+/* Regras objetivas casa a casa — Abū Bakr al-Khaṣībī (Albubather, Kitāb al-Mawālīd) */
+const ABU_BAKR_HOUSE_RULES = {
+    1: {
+        forte: "Segundo Abū Bakr al-Khaṣībī, o regente do Ascendente bem dignificado e livre de aflições sustenta boa vitalidade e autonomia precoce nas decisões.",
+        moderado: "Conforme Abū Bakr al-Khaṣībī, a firmeza corporal e a condução autônoma da vida consolidam-se gradualmente pela constância dos hábitos.",
+        exigente: "Pela regra de Abū Bakr al-Khaṣībī, um regente do Ascendente em posição exigente pede proteção da saúde e prudência antes de assumir desgastes desnecessários."
+    },
+    2: {
+        forte: "Na tradição de Abū Bakr, o regente da Casa 2 fortalecido em ângulo ou casa sucedente indica capacidade consistente de acumular e preservar bens próprios.",
+        moderado: "Na leitura de Abū Bakr, os ganhos materiais crescem de maneira proporcional à organização prática e ao controle das despesas.",
+        exigente: "Segundo Abū Bakr, o regente financeiro em casa cadente ou debilitado pede reserva preventiva e cautela contra oscilações de renda."
+    },
+    3: {
+        forte: "Abū Bakr associa o regente da Casa 3 bem posicionado a boa harmonia com irmãos ou parentes próximos e clareza nos escritos e deslocamentos.",
+        moderado: "Na regra de Abū Bakr, o convívio com irmãos e o aprendizado prático fluem de modo estável quando mantidos em diálogo objetivo.",
+        exigente: "Segundo Abū Bakr, convém evitar ruídos de comunicação com parentes próximos e revisar documentos antes de viagens curtas."
+    },
+    4: {
+        forte: "Para Abū Bakr e ʿUmar al-Ṭabarī, o regente da Casa 4 forte promete aquisição estável de patrimônio imóvel e desfecho sereno das obras de maturidade.",
+        moderado: "Na tradição de Abū Bakr, a estabilidade doméstica e os bens de raiz firmam-se passo a passo com planejamento paciente.",
+        exigente: "Conforme Abū Bakr, assuntos de moradia ou bens familiares podem exigir reorganização ou mudança de base antes de alcançar estabilidade."
+    },
+    5: {
+        forte: "Segundo Abū Bakr, o regente da Casa 5 dignificado e bem aspectado favorece descendência, projetos criativos frutíferos e contentamento duradouro.",
+        moderado: "Na leitura de Abū Bakr, a vida criativa e os afetos amadurecem de forma equilibrada quando conduzidos com constância.",
+        exigente: "Pela regra de Abū Bakr, convém dosar riscos especulativos e cultivar paciência na realização de projetos autorais ou temas ligados a filhos."
+    },
+    6: {
+        forte: "Conforme Abū Bakr, o regente da Casa 6 em boa condição facilita o domínio técnico da rotina e a pronta recuperação diante de fadigas físicas.",
+        moderado: "Segundo Abū Bakr, disciplina diária e hábitos preventivos sustentam a saúde e o rendimento técnico no trabalho.",
+        exigente: "Na cautela de Abū Bakr, convém monitorar a carga de trabalho cotidiano para que o excesso de deveres não sobrecarregue a saúde."
+    },
+    7: {
+        forte: "Para ʿUmar al-Ṭabarī e Abū Bakr, o regente da Casa 7 dignificado e angular favorece alianças leais, contratos vantajosos e parceria conjugal respeitada.",
+        moderado: "Na regra de Abū Bakr, os compromissos duradouros consolidam-se pela clareza de acordos e pela convivência constante.",
+        exigente: "Conforme ʿUmar al-Ṭabarī, o regente da Casa 7 em condição exigente recomenda critério na escolha de sócios e paciência para firmar o casamento."
+    },
+    8: {
+        forte: "Segundo Abū Bakr, o regente da Casa 8 bem apoiado facilita a administração de bens compartilhados, partilhas justas e crédito ordenado.",
+        moderado: "Na leitura de Abū Bakr, recursos de terceiros e finanças conjuntas respondem bem a acordos documentados com clareza.",
+        exigente: "Pela prudência de Abū Bakr, convém evitar dívidas arriscadas e formalizar cuidadosamente qualquer contrato de bens compartilhados."
+    },
+    9: {
+        forte: "Abū Bakr associa o regente da Casa 9 fortalecido a êxito em estudos superiores, retidão de princípios e proveito em viagens longas.",
+        moderado: "Conforme Abū Bakr, a formação superior e o aprofundamento filosófico rendem frutos contínuos pelo estudo disciplinado.",
+        exigente: "Segundo Abū Bakr, viagens longas e processos acadêmicos ou jurídicos pedem planejamento prévio e atenção rigorosa aos prazos."
+    },
+    10: {
+        forte: "Para Abū Bakr, o regente da Casa 10 forte e bem aspectado sustenta ascensão profissional visível, crédito público e autoridade duradoura.",
+        moderado: "Na regra de Abū Bakr, a carreira progride de forma firme à medida que o ofício se apoia em competência técnica comprovada.",
+        exigente: "Conforme Abū Bakr, o reconhecimento profissional pode exigir etapas intermediárias de preparo e boas alianças antes de se consolidar."
+    },
+    11: {
+        forte: "Segundo Abū Bakr, o regente da Casa 11 dignificado atrai amizades leais, protetores influentes e bom retorno dos frutos da carreira.",
+        moderado: "Na leitura de Abū Bakr, as redes de apoio e os projetos de futuro amadurecem por meio de vínculos seletivos e confiáveis.",
+        exigente: "Pela regra de Abū Bakr, convém selecionar com critério os grupos de confiança para evitar dispersão de esforços em projetos coletivos."
+    },
+    12: {
+        forte: "Conforme Abū Bakr, o regente da Casa 12 bem disposto converte o trabalho reservado e a vida interior em fonte de lucidez e proteção discreta.",
+        moderado: "Segundo Abū Bakr, preservar momentos regulares de recolhimento e vigilância discreta evita desgastes desnecessários.",
+        exigente: "Na cautela de Abū Bakr, convém cuidar da clareza nos bastidores e não negligenciar o descanso diante de pressões silenciosas."
+    }
+};
+
 function buildTwelveHousesProse(calculo, ledger = createProseLedger("houses")) {
     const ascSignIdx = Math.floor(norm360(calculo.angulos.asc.lon) / 30);
     const seita = calculo.seita || "Diurna";
@@ -1382,6 +1448,7 @@ function buildTwelveHousesProse(calculo, ledger = createProseLedger("houses")) {
         const glyph = SIGN_GLYPHS_PROSE[signIdx] || "";
         const lCasa = getLayer(signObj.nome);
         const ht = HOUSE_THEMES[h];
+        const htCurto = getHouseTheme(h, ledger);
         const regNome = signObj.regente;
         const regP = calculo.planetas[regNome];
         const regHouse = regP?.house || 1;
@@ -1389,6 +1456,7 @@ function buildTwelveHousesProse(calculo, ledger = createProseLedger("houses")) {
         const regSign = regP?.signo || signObj.nome;
         const lReg = getLayer(regSign);
         const htReg = HOUSE_THEMES[regHouse] || HOUSE_THEMES[1];
+        const htRegCurto = getHouseTheme(regHouse, ledger);
         const regTipoCasa = classifyHouseType(regHouseAlc);
         const ocupantes = Object.values(calculo.planetas || {}).filter((p) => p.house === h);
 
@@ -1409,9 +1477,9 @@ function buildTwelveHousesProse(calculo, ledger = createProseLedger("houses")) {
         ]);
 
         const ato2 = ledger.pick("casa_clima", [
-            `<p style="margin-top:7px;"><strong>Clima de ${signObj.nome} (${lCasa.elem} · ${lCasa.mod}):</strong> Você tende a conduzir ${ht.curto} com <strong>${lCasa.estilo_acao}</strong>, priorizando <strong>${lCasa.valor_central}</strong> e agindo melhor quando consegue ${lCasa.expressao_verbo}. ${alertaSigno}</p>`,
+            `<p style="margin-top:7px;"><strong>Clima de ${signObj.nome} (${lCasa.elem} · ${lCasa.mod}):</strong> Você tende a conduzir ${htCurto} com <strong>${lCasa.estilo_acao}</strong>, priorizando <strong>${lCasa.valor_central}</strong> e agindo melhor quando consegue ${lCasa.expressao_verbo}. ${alertaSigno}</p>`,
             `<p style="margin-top:7px;"><strong>Estilo em ${signObj.nome} (${lCasa.elem} · ${lCasa.mod}):</strong> Este campo expressa-se por meio de <strong>${lCasa.estilo_acao}</strong>, buscando sustentar <strong>${lCasa.valor_central}</strong> ao ${lCasa.expressao_verbo}. ${alertaSigno}</p>`,
-            `<p style="margin-top:7px;"><strong>Abordagem de ${signObj.nome} (${lCasa.elem} · ${lCasa.mod}):</strong> Em ${ht.curto}, sua postura combina <strong>${lCasa.estilo_acao}</strong> com apreço por <strong>${lCasa.valor_central}</strong>, rendendo mais quando você consegue ${lCasa.expressao_verbo}. ${alertaSigno}</p>`
+            `<p style="margin-top:7px;"><strong>Abordagem de ${signObj.nome} (${lCasa.elem} · ${lCasa.mod}):</strong> Em ${htCurto}, sua postura combina <strong>${lCasa.estilo_acao}</strong> com apreço por <strong>${lCasa.valor_central}</strong>, rendendo mais quando você consegue ${lCasa.expressao_verbo}. ${alertaSigno}</p>`
         ]);
 
         const regCondMode = ledger.hasDescribedPlanet(regNome) ? "short" : "compact";
@@ -1420,6 +1488,8 @@ function buildTwelveHousesProse(calculo, ledger = createProseLedger("houses")) {
 
         const ondeRegente = buildHouseRulerBridge(h, regHouse, regNome, regSign, regCondShort, regTipoCasa, lReg, ledger);
         const regEA = classifyEssentialAccidental(regP);
+        const abTier = (regEA.quad === "forte_forte" || regEA.quad === "forte_fraca") ? "forte" : (regEA.quad === "fraca_fraca" ? "exigente" : "moderado");
+        const abuBakrNote = ABU_BAKR_HOUSE_RULES[h]?.[abTier] || "";
         const sinteseMultiOcup = buildSpecificMultiOccupantsSynthesis(ocupantes, h, signObj.nome);
 
         let ocupHtml = "";
@@ -1444,9 +1514,9 @@ function buildTwelveHousesProse(calculo, ledger = createProseLedger("houses")) {
         const chavePratica = regHouse === h
             ? `<p style="margin-top:7px;"><strong>Diretriz prática (${regEA.label}):</strong> Confie na sua condução autônoma neste setor: ${regNome} ${regEA.sintese}</p>`
             : ledger.pick("casa_chave", [
-                `<p style="margin-top:7px;"><strong>Diretriz prática (${regEA.label}):</strong> Os avanços em ${ht.curto} respondem bem quando você coordena esse tema com ${htReg.curto} (Casa ${regHouse}), pois ${regNome} ${regEA.sintese}</p>`,
-                `<p style="margin-top:7px;"><strong>Diretriz prática (${regEA.label}):</strong> Para consolidar ${ht.curto}, vale alinhar suas escolhas na Casa ${regHouse} (${htReg.curto}) com ${lReg.habilidade_pratica} — ${regNome} ${regEA.sintese}</p>`,
-                `<p style="margin-top:7px;"><strong>Diretriz prática (${regEA.label}):</strong> Sempre que precisar destravar ${ht.curto}, observe como está organizando ${htReg.curto} (Casa ${regHouse}); ${regNome} ${regEA.sintese}</p>`
+                `<p style="margin-top:7px;"><strong>Diretriz prática (${regEA.label}):</strong> Os avanços em ${htCurto} respondem bem quando você coordena esse tema com ${htRegCurto} (Casa ${regHouse}), pois ${regNome} ${regEA.sintese}</p>`,
+                `<p style="margin-top:7px;"><strong>Diretriz prática (${regEA.label}):</strong> Para consolidar ${htCurto}, vale alinhar suas escolhas na Casa ${regHouse} (${htRegCurto}) com ${lReg.habilidade_pratica} — ${regNome} ${regEA.sintese}</p>`,
+                `<p style="margin-top:7px;"><strong>Diretriz prática (${regEA.label}):</strong> Sempre que precisar destravar ${htCurto}, observe como está organizando ${htRegCurto} (Casa ${regHouse}); ${regNome} ${regEA.sintese}</p>`
             ]);
 
         todasCasas.push({
@@ -1454,7 +1524,7 @@ function buildTwelveHousesProse(calculo, ledger = createProseLedger("houses")) {
             titulo: ht.titulo,
             classificacao: ht.classif,
             subtitulo,
-            leitura: `${ato1}${ato2}<p style="margin-top:7px;"><strong>Regência e atuação:</strong> ${ondeRegente}</p>${ocupHtml}${chavePratica}`
+            leitura: `${ato1}${ato2}<p style="margin-top:7px;"><strong>Regência e atuação:</strong> ${ondeRegente}</p>${ocupHtml}${chavePratica}${abuBakrNote ? `<p style="margin-top:6px; font-size:0.86em;"><strong>Critério clássico (Abū Bakr al-Khaṣībī):</strong> ${abuBakrNote}</p>` : ""}`
         });
     }
     return todasCasas;
@@ -1478,7 +1548,7 @@ function buildCenarioGeralCap5(calculo, mapa) {
     const htRegAsc = HOUSE_THEMES[regAsc?.house || 1];
     const htAlm = HOUSE_THEMES[almP?.house || 1];
 
-    const contextoGeral = `Observando o mapa natal de ${nome} como um organismo integrado, a arquitetura da vida apoia-se em uma carta de seita ${seita.toLowerCase()} e temperamento ${tempPrincipal}, o que define o seu ritmo natural de reação, descanso e tomada de decisão. Com ${ascSign} subindo no Ascendente, você se apresenta ao mundo com ${lAsc.estilo_acao}, guiado por ${lAsc.valor_central}. Dois comandantes dão a direção principal dessa jornada: o regente do Ascendente (${regAscNome}, atuando na Casa ${regAsc?.house || 1} em ${regAsc?.signo || ascSign}, voltado para ${htRegAsc.curto}) e o Almuten Figuris (${almNome}, líder com ${almPts} pontos na Casa ${almP?.house || 1} em ${almP?.signo || ascSign}, focado em ${htAlm.curto}). Na prática, quando você alinha o seu temperamento natural às metas desses dois setores, a vida ganha coerência, fluidez e senso de direção.`;
+    const contextoGeral = `Observando o mapa natal de ${nome} como um organismo integrado, a arquitetura da vida apoia-se em uma carta de seita ${seita.toLowerCase()} e temperamento ${tempPrincipal}, o que define o seu ritmo natural de reação, descanso e tomada de decisão. Com ${ascSign} subindo no Ascendente, você se apresenta ao mundo com ${lAsc.estilo_acao}, guiado por ${lAsc.valor_central}. Dois comandantes dão a direção principal desta natividade: o regente do Ascendente (${regAscNome}, atuando na Casa ${regAsc?.house || 1} em ${regAsc?.signo || ascSign}, voltado para ${htRegAsc.curto}) e o Almuten Figuris (${almNome}, líder com ${almPts} pontos na Casa ${almP?.house || 1} em ${almP?.signo || ascSign}, focado em ${htAlm.curto}). Na prática, quando você alinha o seu temperamento natural às metas desses dois setores, a vida ganha coerência, fluidez e senso de direção.`;
 
     const contagemCasas = {};
     for (const p of Object.values(calculo.planetas || {})) contagemCasas[p.house] = (contagemCasas[p.house] || 0) + 1;
@@ -1499,7 +1569,7 @@ function buildCenarioGeralCap5(calculo, mapa) {
         ? ` Entre as Estrelas Fixas, merece destaque a conjunção de ${topEstrela.estrela} com ${topEstrela.alvo} na Casa ${topEstrela.casa}, adicionando uma assinatura simbólica de relevo à sua trajetória.`
         : "";
 
-    const temasENodos = `A distribuição dos planetas revela onde a história da sua vida concentra mais energia: a Casa ${casaFocoNum} em ${casaFocoSigno} (${HOUSE_THEMES[casaFocoNum].longo}) reúne ${qtdCasaFoco > 1 ? `${qtdCasaFoco} planetas` : "o foco principal"}, indicando que muitas escolhas importantes orbitam esse campo.${angTxt} Em paralelo, o eixo dos Nodos Lunares atua como bússola de crescimento: o Nodo Norte na Casa ${nnCasa} funciona como uma porta de expansão em ${HOUSE_THEMES[nnCasa].longo}, enquanto o Nodo Sul na Casa ${nsCasa} convida à sobriedade e ao desapego de excessos em ${HOUSE_THEMES[nsCasa].longo}, ensinando você a aproveitar sua bagagem sem ficar preso a padrões repetitivos.${estrelaFrase}`;
+    const temasENodos = `A distribuição dos planetas revela onde a história da sua vida concentra mais energia: a Casa ${casaFocoNum} em ${casaFocoSigno} (${HOUSE_THEMES[casaFocoNum].longo}) reúne ${qtdCasaFoco > 1 ? `${qtdCasaFoco} planetas` : "o foco principal"}, indicando que muitas escolhas importantes orbitam esse campo.${angTxt} Em paralelo, o eixo dos Nodos Lunares indica o equilíbrio entre aumento e contenção: o Nodo Norte na Casa ${nnCasa} amplia e acelera os assuntos de ${HOUSE_THEMES[nnCasa].longo}, enquanto o Nodo Sul na Casa ${nsCasa} recomenda sobriedade e depuração de excessos em ${HOUSE_THEMES[nsCasa].longo}, mantendo apenas o que tem base sólida.${estrelaFrase}`;
 
     const fortuna = (calculo.partes || []).find((pt) => pt.nome === "Fortuna") || calculo.partes?.[0];
     const espirito = (calculo.partes || []).find((pt) => pt.nome === "Espírito") || calculo.partes?.[1];
@@ -1558,8 +1628,8 @@ function enrichChapter6AspectsProse(calculo, ledger = createProseLedger("aspects
         const info2 = getPointInfo(a.p2, calculo);
         const p1Obj = calculo.planetas?.[a.p1] || null;
         const p2Obj = calculo.planetas?.[a.p2] || null;
-        const ht1 = HOUSE_THEMES[info1.house] || HOUSE_THEMES[1];
-        const ht2 = HOUSE_THEMES[info2.house] || HOUSE_THEMES[1];
+        const ht1 = { ...(HOUSE_THEMES[info1.house] || HOUSE_THEMES[1]), curto: getHouseTheme(info1.house, ledger) };
+        const ht2 = { ...(HOUSE_THEMES[info2.house] || HOUSE_THEMES[1]), curto: getHouseTheme(info2.house, ledger) };
         const l1 = getLayer(info1.signo);
         const l2 = getLayer(info2.signo);
         const glyph = ASPECT_GLYPHS_PROSE[a.aspecto] || "";
@@ -1875,7 +1945,25 @@ function enrichChapter7Prose(calculo, mapa) {
 
     const raizProfunda = `Na tradição clássica, a Casa 4 representa tanto a família de origem quanto o padrão de estabilidade que você constrói na vida adulta. A Lua em ${lua.signo} (Casa ${lua.house}) guarda as referências afetivas sob o tom de ${lLua.estilo_acao}, enquanto ${regIcNome} na Casa ${regIc.house} mostra que a serenidade doméstica se consolida ao cultivar ${lRegIc.habilidade_pratica}. O cuidado principal está em evitar ${lIc.excesso_negativo}, preservando o que há de construtivo nas suas origens e estruturando um lar cada vez mais autônomo e equilibrado.`;
 
-    const raizes = `<p style="margin-top:6px;">${raizIntro}</p><p style="margin-top:10px;"><strong>Raízes, Memórias do Passado e Amadurecimento Pessoal:</strong> ${raizProfunda}</p><p style="margin-top:8px;"><strong>Evolução do Lar e Patrimônio por Fases da Vida (Casa 4 · Doroteu):</strong> ${tripCasa4Txt}</p>`;
+
+    // Julgamento Clássico dos Pais — ʿUmar ibn al-Farrukhān al-Ṭabarī (Kitāb al-Mawālīd, Livro I)
+    const isDiurnaCap7 = (calculo.seita || "Diurna") === "Diurna";
+    const ascLonCap7 = norm360(calculo.angulos.asc.lon);
+    const ascIdxCap7 = Math.floor(ascLonCap7 / 30);
+    const satCap7 = calculo.planetas.Saturno;
+    const sigPai = isDiurnaCap7 ? sol : satCap7;
+    const sigMae = isDiurnaCap7 ? venus : lua;
+    const lotePaiLon = isDiurnaCap7 ? norm360(ascLonCap7 + satCap7.lon - sol.lon) : norm360(ascLonCap7 + sol.lon - satCap7.lon);
+    const loteMaeLon = isDiurnaCap7 ? norm360(ascLonCap7 + lua.lon - venus.lon) : norm360(ascLonCap7 + venus.lon - lua.lon);
+    const lotePaiSign = SIGNS[Math.floor(lotePaiLon / 30)];
+    const loteMaeSign = SIGNS[Math.floor(loteMaeLon / 30)];
+    const lotePaiCasa = ((Math.floor(lotePaiLon / 30) - ascIdxCap7 + 12) % 12) + 1;
+    const loteMaeCasa = ((Math.floor(loteMaeLon / 30) - ascIdxCap7 + 12) % 12) + 1;
+    const condPai = getPlanetConditionText(sigPai, seitaCarta, "short");
+    const condMae = getPlanetConditionText(sigMae, seitaCarta, "short");
+    const umarPaisTxt = `Pelo método de <strong>ʿUmar ibn al-Farrukhān al-Ṭabarī</strong> (<em>Kitāb al-Mawālīd</em>), em carta ${seitaCarta.toLowerCase()} a figura paterna é julgada por <strong>${sigPai.nome}</strong> (Casa ${sigPai.house} em ${sigPai.signo} · ${condPai}) junto ao <strong>Lote do Pai</strong> (<em>Sahm al-Ab</em>) em ${lotePaiSign.nome} ${fmtDegMin(lotePaiLon)} (Casa ${lotePaiCasa}, regente ${lotePaiSign.regente}); já a figura materna é avaliada por <strong>${sigMae.nome}</strong> (Casa ${sigMae.house} em ${sigMae.signo} · ${condMae}) junto ao <strong>Lote da Mãe</strong> (<em>Sahm al-Umm</em>) em ${loteMaeSign.nome} ${fmtDegMin(loteMaeLon)} (Casa ${loteMaeCasa}, regente ${loteMaeSign.regente}). A força relativa desses significadores indica o grau de apoio estrutural e afinidade herdada de cada linhagem.`;
+
+    const raizes = `<p style="margin-top:6px;">${raizIntro}</p><p style="margin-top:10px;"><strong>Raízes, Memórias do Passado e Amadurecimento Pessoal:</strong> ${raizProfunda}</p><p style="margin-top:8px;"><strong>Julgamento dos Pais e Linhagem (ʿUmar al-Ṭabarī):</strong> ${umarPaisTxt}</p><p style="margin-top:8px;"><strong>Evolução do Lar e Patrimônio por Fases da Vida (Casa 4 · Doroteu):</strong> ${tripCasa4Txt}</p>`;
 
     calculo.capitulo7 = { ...(calculo.capitulo7 || {}), relacionamentos, relacionamentosGuia, carreira, raizes };
 }
@@ -2385,8 +2473,8 @@ function enrichFirdariaProse(firdariaObj, calculo, mapa) {
                     ? `Como ${rMaior} e ${rSub} formam tensão no mapa natal, o período pede organização para conciliar ritmos distintos.`
                     : `Por ocuparem signos sem aspecto direto, o período rende mais quando você integra essas duas frentes com planejamento.`;
             const ponteCasas = pM.house === pS.house
-                ? `reforçando em dose dupla os assuntos da Casa ${pM.house} (${HOUSE_THEMES[pM.house].curto})`
-                : `conectando ${HOUSE_THEMES[pM.house].curto} aos temas de ${HOUSE_THEMES[pS.house].curto}`;
+                ? `reforçando em dose dupla os assuntos da Casa ${pM.house} (${getHouseTheme(pM.house, pM.house + pS.house)})`
+                : `conectando ${getHouseTheme(pM.house, pM.house)} aos temas de ${getHouseTheme(pS.house, pS.house + 1)}`;
             return `Sob a regência maior de ${rMaior} (Casa ${pM.house}), ${rSub} conduz a execução prática a partir da Casa ${pS.house} (${pS.signo}), ${ponteCasas}. ${relTxt}`;
         }
         return `Regência maior de ${rMaior} associada à sub-regência de ${rSub}, combinando ${tM} com ${tS}.`;
@@ -2871,8 +2959,8 @@ function enrichConclusionProse(calculo, mapa) {
     const temp = calculo.temperamento?.principal || "Equilibrado";
 
     calculo.conclusaoParagrafos = [
-        `Ao reunir todos os fios desta leitura, o eixo central da natividade de ${nome} revela-se na integração entre o Ascendente em ${ascSign}, o Sol em ${sol.signo} na Casa ${sol.house}, a Lua em ${lua.signo} na Casa ${lua.house}, o comando do Almuten Figuris ${almNome} e o ritmo do temperamento ${temp}. Cada planeta, casa e ciclo temporal trabalha em conjunto para mostrar onde a sua energia rende mais e quais caminhos pedem paciência e estratégia.`,
-        `Na sabedoria dos antigos mestres árabes e medievais, vale sempre a máxima clássica: "Os astros inclinam, mas não obrigam" (Astra inclinant, non necessitant). Este mapa natal não é uma sentença imutável, mas uma carta náutica: conhecendo o terreno, os ventos e as estações do tempo, você ganha lucidez para fazer escolhas mais conscientes, honrar os seus talentos e conduzir a própria história com firmeza.`
+        `Reunidos os testemunhos desta natividade, o eixo estrutural do mapa de ${nome} apoia-se na combinação entre o Ascendente em ${ascSign}, o Sol em ${sol.signo} na Casa ${sol.house}, a Lua em ${lua.signo} na Casa ${lua.house}, o comando do Almuten Figuris ${almNome} e o ritmo do temperamento ${temp}. Cada planeta, casa e ciclo temporal indica onde há recursos naturais disponíveis e quais frentes demandam preparo e constância.`,
+        `Na tradição árabe e medieval, prevalece a máxima clássica: "Os astros inclinam, mas não obrigam" (Astra inclinant, non necessitant). Conhecendo a força de cada setor e a sucessão dos Senhores do Tempo (Firdaria, Profecções, Revolução Solar e Direções), o estudo serve de base prudente para decidir com clareza, aproveitar os períodos férteis e moderar desgastes nos ciclos mais exigentes.`
     ];
     calculo.conclusao = calculo.conclusaoParagrafos.join(" ");
 }

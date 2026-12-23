@@ -36,6 +36,66 @@ const TOPIC_HOUSES = {
   causa_justica: { label: "Processo, Justiça ou Decisão Oficial", house: 7, secondary: 10 }
 };
 
+
+/* ==========================================================================
+   PAINEL DE CONSENSO DOS MESTRES (AL-KINDĪ · SAHL · IBN ABĪ AL-RIJĀL · NOVE JUÍZES)
+   ========================================================================== */
+const NINE_JUDGES_TOPIC_GUIDES = {
+  emprego_carreira: {
+    alKindi: "Al-Kindī (Os Quarenta Capítulos): observa a força do Senhor da 10ª Casa e sua aplicação ao Senhor da 1ª ou à Lua; se houver recepção, a nomeação ou o cargo tende a se firmar.",
+    sahl: "Sahl ibn Bishr (Kitāb al-Masāʾil): exige que o significador da 10ª não esteja cadente nem impedido por maléfico sem recepção, garantindo estabilidade no ofício.",
+    abenragel: "Ibn Abī al-Rijāl (Kitāb al-Bāriʿ): verifica o testemunho do Sol e de Júpiter sobre a 10ª Casa para medir apoio de superiores e permanência na função."
+  },
+  dinheiro_contrato: {
+    alKindi: "Al-Kindī (Os Quarenta Capítulos): julga o ganho pela ligação entre o Senhor da 2ª, o Lote da Fortuna e o Senhor da 1ª; aspectos aplicativos com recepção asseguram liquidez.",
+    sahl: "Sahl ibn Bishr: alerta que a Lua Fora de Curso ou um impedimento sobre o Senhor da 2ª indica atraso no pagamento ou necessidade de renegociar cláusulas.",
+    abenragel: "Ibn Abī al-Rijāl: avalia a 8ª Casa (bens da outra parte) e a 7ª (contrato) para confirmar se a contraparte dispõe de meios reais para cumprir o acordo."
+  },
+  relacionamento: {
+    alKindi: "Al-Kindī (Os Quarenta Capítulos): avalia a mútua inclinação pela recepção entre os Senhores da 1ª e da 7ª; quando ambos se recebem, há boa vontade sincera.",
+    sahl: "Sahl ibn Bishr: dá peso decisivo à Translação ou Coleção de Luz quando não há aspecto direto, sinalizando reconciliação ou aproximação por meio de terceiros.",
+    abenragel: "Ibn Abī al-Rijāl: examina Vênus e a Lua em paralelo aos regentes angulares para distinguir atração passageira de vínculo estável."
+  },
+  estudos_viagem: {
+    alKindi: "Al-Kindī (Os Quarenta Capítulos): examina a 9ª Casa, seu regente e Mercúrio; estando diretos e livres de combustão, favorecem aprovação, ensino e viagem proveitosa.",
+    sahl: "Sahl ibn Bishr: verifica se a Lua se separa de benéfico e aplica ao regente da 9ª, assegurando segurança no percurso e clareza intelectual.",
+    abenragel: "Ibn Abī al-Rijāl: observa a 3ª e a 9ª Casas em conjunto para avaliar documentação, preparação prévia e retorno prático da empreitada."
+  },
+  objeto_perdido: {
+    alKindi: "Al-Kindī (Os Quarenta Capítulos): indica recuperação provável quando o Senhor da 2ª aplica ao Senhor da 1ª, ao Ascendente ou está angular em casa visível.",
+    sahl: "Sahl ibn Bishr: associa o signo do regente da 2ª e da 4ª ao local do objeto (Fogo: alto/calor; Terra: chão/baixo; Ar: prateleiras/alto; Água: áreas úmidas).",
+    abenragel: "Ibn Abī al-Rijāl: confirma o reencontro quando a Lua ou o regente da 2ª recebe aspecto aplicativo benéfico antes de mudar de signo."
+  },
+  causa_justica: {
+    alKindi: "Al-Kindī (Os Quarenta Capítulos): compara a dignidade essencial e acidental do Senhor da 1ª (consulente) frente ao Senhor da 7ª (parte contrária) e o apoio do Senhor da 10ª (juiz).",
+    sahl: "Sahl ibn Bishr: aponta acordo vantajoso quando há recepção mútua entre a 1ª e a 7ª, e vitória formal quando o Senhor da 10ª aplica ao Senhor da 1ª.",
+    abenragel: "Ibn Abī al-Rijāl: verifica a 4ª Casa (desfecho final — finis rei) para confirmar se o resultado se sustenta após a decisão oficial."
+  }
+};
+
+function buildMastersConsensus(topicKey, { aspect, reception, prohibition, impBloqueante, mediacaoAtiva, moonVoid }) {
+  const guide = NINE_JUDGES_TOPIC_GUIDES[topicKey] || NINE_JUDGES_TOPIC_GUIDES.emprego_carreira;
+  let vereditoConsenso = "Consenso Prudente (Aguardar Confirmação)";
+  if (prohibition || impBloqueante) {
+    vereditoConsenso = "Consenso de Impedimento (Exige Contorno ou Revisão)";
+  } else if (mediacaoAtiva) {
+    vereditoConsenso = "Consenso de Mediação (Desfecho via Terceiros / Naql ou Jamʿ al-Nūr)";
+  } else if (aspect && ["Conjunção", "Trígono", "Sextil"].includes(aspect.nome)) {
+    vereditoConsenso = reception ? "Consenso Favorável Forte (Perfeição com Recepção)" : "Consenso Favorável (Perfeição Direta)";
+  } else if (moonVoid) {
+    vereditoConsenso = "Consenso de Espera (Lua Fora de Curso — Pouca Mudança Imediata)";
+  }
+  return {
+    fonte: "Al-Kindī (Quarenta Capítulos) · Sahl ibn Bishr · Ibn Abī al-Rijāl · O Livro dos Nove Juízes",
+    vereditoConsenso,
+    pareceres: [
+      { mestre: "Al-Kindī", texto: guide.alKindi },
+      { mestre: "Sahl ibn Bishr", texto: guide.sahl },
+      { mestre: "Ibn Abī al-Rijāl", texto: guide.abenragel }
+    ]
+  };
+}
+
 function getHouseWholeSign(ascLon, lon) {
   const ascIdx = Math.floor(norm360(ascLon) / 30);
   const pIdx = Math.floor(norm360(lon) / 30);
@@ -485,6 +545,17 @@ function analyzeHoraryQuestion(rawChart, mapa, topicKey = "emprego_carreira", re
     ? `No fluxo dos acontecimentos, a Lua está em ${moonEval.formatado} (Casa ${moonEval.house}) e aplica seu próximo aspecto de ${proxAspectoLua.nome.toLowerCase()} (${proxAspectoLua.glyph}) a ${proxAspectoLua.de === "Lua" ? proxAspectoLua.para : proxAspectoLua.de} (orbe ${proxAspectoLua.orb}°)${["Júpiter", "Vênus", "Sol"].includes(proxAspectoLua.de === "Lua" ? proxAspectoLua.para : proxAspectoLua.de) ? " — um testemunho benéfico que traz apoio e abertura no desenrolar da questão." : " — indicando que o desfecho exigirá atenção prática aos detalhes dessa etapa."}`
     : `A Lua percorre ${moonEval.formatado} (Casa ${moonEval.house}) sem formar um aspecto aplicativo estreito imediato, sugerindo um período de espera ou estabilidade antes da próxima virada.`;
 
+  const consensoMestres = buildMastersConsensus(topicKey, {
+    aspect,
+    reception,
+    prohibition,
+    impBloqueante,
+    mediacaoAtiva,
+    moonVoid: Boolean(radicalidade.luaForaDeCurso)
+  });
+
+  const orientacaoEnriquecida = `${orientacaoPratica} [${consensoMestres.vereditoConsenso} — ${consensoMestres.pareceres[0].texto}]`;
+
   return {
     topic: topic.label,
     timestampIso: refDate.toISOString(),
@@ -514,11 +585,12 @@ function analyzeHoraryQuestion(rawChart, mapa, topicKey = "emprego_carreira", re
     },
     verdict,
     summary,
+    consensoMestres,
     interpretacaoDidatica: {
       radicalidade: blocoRadicalidade,
       significadores: blocoSignificadores,
       fluxoLunar: blocoLuaFluxo,
-      orientacao: orientacaoPratica
+      orientacao: orientacaoEnriquecida
     }
   };
 }

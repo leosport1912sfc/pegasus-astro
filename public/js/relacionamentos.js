@@ -1612,7 +1612,7 @@ window.RelacionamentosUI = (() => {
   <title>${tituloDoc}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Inter:wght@400;500;600;700&family=Noto+Sans+Symbols+2&display=swap" rel="stylesheet" />
   <style>
     @page {
       size: A4 portrait;
@@ -1750,7 +1750,11 @@ window.RelacionamentosUI = (() => {
       color: ${textPrimary};
     }
     table.data-table tbody tr:nth-child(even) { background: ${zebraBg}; }
-    table.data-table tbody tr { break-inside: avoid; }
+    .sub-heading, .sec-title { break-after: avoid; page-break-after: avoid; }
+    table.data-table thead { display: table-header-group; }
+    table.data-table tbody tr { break-inside: avoid; page-break-inside: avoid; }
+    table.data-table td, table.data-table th { break-inside: avoid; page-break-inside: avoid; vertical-align: top; font-variant-numeric: tabular-nums; }
+    body { font-variant-emoji: text; }
     .tbl-pilares th:nth-child(1), .tbl-pilares td:nth-child(1) { width: 22%; }
     .tbl-pilares th:nth-child(2), .tbl-pilares td:nth-child(2) { width: 66%; }
     .tbl-pilares th:nth-child(3), .tbl-pilares td:nth-child(3) { width: 12%; text-align: right; white-space: nowrap; }

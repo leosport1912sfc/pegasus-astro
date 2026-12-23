@@ -671,6 +671,7 @@ function auditElectionMoment(dateUtc, mapa, calculoNatal, { objetivo = "negocios
         dataIso: dateUtc.toISOString(),
         dataLocal: `${parts.dataNascimento} ${parts.horaNascimento.slice(0, 5)}`,
         objetivo: cfg.label,
+        regraAlImrani: AL_IMRANI_ELECTION_RULES[objetivo] || AL_IMRANI_ELECTION_RULES.negocios,
         score,
         statusGeral,
         ascFormatado: decomposeLon(ascLon).formatado,
@@ -1294,6 +1295,32 @@ function searchMansionTalismanWindows(mapa, optsOrNum = 6, diasFallback = 28, ca
     return dedup.slice(0, 18);
 }
 
+
+/* ==========================================================================
+   REGRAS ELETIVAS DE AL-ʿIMRĀNĪ (KITĀB AL-IKHTIYĀRĀT) & PROTOCOLO DE THĀBIT IBN QURRA (DE IMAGINIBUS)
+   ========================================================================== */
+const AL_IMRANI_ELECTION_RULES = {
+    negocios: "Al-ʿImrānī (De Electionibus): fortifique o Ascendente, a Casa 2 e a Casa 10; evite que o regente da 2ª esteja retrógrado ou em casa cadente.",
+    casamento: "Al-ʿImrānī: assegure harmonia entre o Senhor da 1ª e o Senhor da 7ª com Vênus direta e livre de combustão; a Lua crescente em signo fixo favorece durabilidade.",
+    viagens: "Al-ʿImrānī: fortaleça o regente da 9ª (ou 3ª em trajetos curtos) e a Lua rápida, mantendo Marte afastado dos ângulos para evitar imprevistos no percurso.",
+    estudos: "Al-ʿImrānī: posicione Mercúrio direto e bem dignificado com apoio de Júpiter sobre a Casa 9 ou Casa 3, livre de combustão.",
+    saude: "Al-ʿImrānī: evite a Lua no signo correspondente ao órgão tratado e mantenha o Senhor da 1ª livre de aflições de Marte ou Saturno.",
+    imoveis: "Al-ʿImrānī: firme a Casa 4 em signo fixo com seu regente forte e a Lua em aspecto harmônico a Saturno ou Vênus para estabilidade patrimonial.",
+    carreira: "Al-ʿImrānī: eleve o Senhor da 10ª ao Meio do Céu ou em recepção com o Sol/Júpiter, garantindo boa acolhida diante de autoridades.",
+    justica: "Al-ʿImrānī: o Senhor da 1ª deve superar em dignidade o Senhor da 7ª e receber aspecto aplicativo benéfico do Senhor da 10ª (juiz)."
+};
+
+const THABIT_DE_IMAGINIBUS_PROTOCOL = {
+    fonte: "Thābit ibn Qurra (c. 836–901) — De Imaginibus (Liber Imaginum Astronomicarum)",
+    principios: [
+        "1. Angularidade Efetiva: o planeta significador deve ocupar o Ascendente ou o Meio do Céu (em Alcabitius com regra dos 5°), nunca as Casas 6, 8 ou 12.",
+        "2. Dignidade Essencial: o astro precisa estar em Domicílio ou Exaltação, em movimento direto e livre de combustão.",
+        "3. Pureza Lunar: a Lua deve estar em curso, fora da Via Combusta e de Graus de Poço (al-Ḥufar), aplicando aspecto harmônico ao planeta alvo.",
+        "4. Afastamento de Maléficos: Saturno e Marte não devem ocupar os ângulos nem afligir a Lua ou o regente do Ascendente.",
+        "5. Concordância Temporal: a gravação e consagração ocorrem no Dia e na Hora Planetária do astro escolhido, com imagem e metal correspondentes."
+    ]
+};
+
 function getTalismanRitualSheet(planeta = "Vênus") {
     const p = CORRESPONDENCIAS_AL_MUNASABAT[planeta] ? planeta : "Vênus";
     return {
@@ -1301,7 +1328,8 @@ function getTalismanRitualSheet(planeta = "Vênus") {
         correspondencias: CORRESPONDENCIAS_AL_MUNASABAT[p],
         kamea: KAMEAS?.[p] || null,
         estrelasBehenianas: BEHENIAN_STARS || [],
-        mansoes: LUNAR_MANSIONS_FULL
+        mansoes: LUNAR_MANSIONS_FULL,
+        protocoloThabit: THABIT_DE_IMAGINIBUS_PROTOCOL
     };
 }
 
@@ -1336,6 +1364,8 @@ function evaluateNatalTalismanEligibility(emitter) {
 
 module.exports = {
     OBJECTIVES_CONFIG,
+    AL_IMRANI_ELECTION_RULES,
+    THABIT_DE_IMAGINIBUS_PROTOCOL,
     LUNAR_MANSIONS_FULL,
     isPitDegree,
     isViaCombusta,

@@ -737,7 +737,7 @@ app.all("/relatorio/:id", (req, res) => {
   <title>Relatório Natal — ${mapa.nome}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Cormorant+Garamond:ital,wght@0,500;0,700;1,500&family=EB+Garamond:ital,wght@0,400;0,600;1,400&family=Inter:wght@400;500;600;700&family=Lora:ital,wght@0,400;0,600;1,400&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Cormorant+Garamond:ital,wght@0,500;0,700;1,500&family=EB+Garamond:ital,wght@0,400;0,600;1,400&family=Inter:wght@400;500;600;700&family=Lora:ital,wght@0,400;0,600;1,400&family=Noto+Sans+Symbols+2&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/styles.css" />
   <style>
     :root {
@@ -761,7 +761,9 @@ app.all("/relatorio/:id", (req, res) => {
     }
     @page :first { margin: 0; @bottom-center { content: none; } }
     html, body { margin: 0 !important; padding: 0 !important; background-color: ${bgSolid} !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-    body { padding: 24px 0 48px !important; }
+    body { padding: 24px 0 48px !important; font-variant-emoji: text; }
+    .astro-glyph { font-family: 'Noto Sans Symbols 2', 'DejaVu Sans', 'Segoe UI Symbol', 'Apple Symbols', sans-serif; font-style: normal; font-weight: 400; }
+    .data-table td, .data-table th { font-variant-numeric: tabular-nums; vertical-align: top; }
     .report-sheet { max-width: 820px; margin: 0 auto; display: block; position: relative; z-index: 2; }
     .report-actions { display: flex; justify-content: flex-end; gap: 10px; padding: 0 8px; margin-bottom: 18px; }
     .pdf-cover, .pdf-chapter { margin-bottom: 20px; }
@@ -1129,7 +1131,7 @@ app.all("/relatorio/:id", (req, res) => {
         <div class="visao-box">
           <span class="kicker" style="color:#60a5fa;">PRINCIPAIS ASPECTOS DO MAPA (${aspectosFiltrados.length} EXIBIDOS)</span>
           <div class="compact-aspects-grid">
-            ${aspectosFiltrados.slice(0, 12).map((a) => `
+            ${aspectosFiltrados.map((a) => `
               <div class="compact-asp-row">
                 <span><strong>${a.p1}</strong> ${ASP_GLYPH[a.aspecto] || ""} <strong>${a.p2}</strong>${a.recepcao ? ` <em style="color:var(--success);">(Rec.)</em>` : ""}</span>
                 <span class="muted" style="font-size:0.71rem; white-space:nowrap;">${fmtOrbDM(a.orb)}${a.orb <= 1 ? " (P)" : ""}</span>
@@ -1314,7 +1316,7 @@ app.all("/relatorio/:id", (req, res) => {
         <h3 class="sub-heading">Tabela de Dignidades e Condições Planetárias</h3>
         <div class="table-card">
           <table class="data-table">
-            <thead><tr><th style="width:12%;">Planeta</th><th style="width:17%;">Posição</th><th style="width:16%;">Casa (SI / Alc.)</th><th style="width:25%;">Dignidades</th><th style="width:19%;">Condições</th><th style="width:11%;">Score</th></tr></thead>
+            <thead><tr><th style="width:11%;">Planeta</th><th style="width:16%;">Posição</th><th style="width:15%;">Casa (SI / Alc.)</th><th style="width:23%;">Dignidades</th><th style="width:19%;">Condições</th><th style="width:16%;">Força Total</th></tr></thead>
             <tbody>
               ${listaPlanetas.map((p) => {
       const alcTag = p.houseAlcabitius && p.houseAlcabitius !== p.house
@@ -1329,7 +1331,7 @@ app.all("/relatorio/:id", (req, res) => {
                   <td>Casa ${p.house}${alcTag}${p.inJoy ? " ★" : ""}</td>
                   <td>${p.dignidades.join(", ")}</td>
                   <td>${[p.solarCondition !== "Livre" ? p.solarCondition : null, p.pitted ? "Grau Poço" : null, p.estacionario ? "Estacionário ★" : (p.velocidadeStatus === "Rápido" || p.velocidadeStatus === "Lento" ? p.velocidadeStatus : null)].filter(Boolean).join(" · ") || "Normal"}</td>
-                  <td><strong>${p.totalScore > 0 ? `+${p.totalScore}` : p.totalScore}</strong></td>
+                  <td><strong>${p.totalScore > 0 ? `+${p.totalScore}` : p.totalScore}</strong><div class="muted" style="font-size:0.64rem;">Ess. ${p.essentialScore > 0 ? `+${p.essentialScore}` : (p.essentialScore ?? 0)} · Acid. ${(p.totalScore - (p.essentialScore ?? 0)) > 0 ? `+${p.totalScore - (p.essentialScore ?? 0)}` : (p.totalScore - (p.essentialScore ?? 0))}</div></td>
                 </tr>`;
     }).join("")}
             </tbody>
@@ -1356,6 +1358,14 @@ app.all("/relatorio/:id", (req, res) => {
       <div class="table-card allow-split">
         ${estrelasFiltradas.length ? `
           <table class="data-table tbl-estrelas">
+            <colgroup>
+              <col style="width:19%;" />
+              <col style="width:7%;" />
+              <col style="width:15%;" />
+              <col style="width:13%;" />
+              <col style="width:9%;" />
+              <col style="width:37%;" />
+            </colgroup>
             <thead>
               <tr>
                 <th>Estrela</th>
@@ -1385,6 +1395,12 @@ app.all("/relatorio/:id", (req, res) => {
       <div class="table-card allow-split">
         ${partesFiltradas.length ? `
           <table class="data-table tbl-partes">
+            <colgroup>
+              <col style="width:23%;" />
+              <col style="width:17%;" />
+              <col style="width:13%;" />
+              <col style="width:47%;" />
+            </colgroup>
             <thead><tr><th>Parte</th><th>Posição &amp; Casa</th><th>Regente</th><th>Significado Prático</th></tr></thead>
             <tbody>
               ${partesFiltradas.map((pt) => `

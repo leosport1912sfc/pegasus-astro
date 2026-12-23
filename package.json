@@ -6,7 +6,9 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "audit": "node scripts/audit-engine.js"
+    "audit": "node scripts/audit-engine.js",
+    "audit:text": "node scripts/audit-text.js",
+    "audit:all": "npm run audit && npm run audit:text"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.0",

@@ -1495,6 +1495,8 @@ function render() {
                 </div>
             </section>
 
+            ${window.GuiasAbasUI?.buildGuideHTML("natal") || ""}
+
             ${State.showToc ? `
             <section class="doc-section toc-panel">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
@@ -1729,14 +1731,14 @@ function render() {
                 ${buildDignityScaleHTML(listaPlanetas)}
                 <div class="table-wrap" style="margin-bottom:16px;">
                     <table class="data-table">
-                        <thead><tr><th>Planeta</th><th>Posição</th><th>Casa (SI / Alc.)</th><th>Dignidades</th><th>Condições</th><th>Score</th><th>al-Wafq</th></tr></thead>
+                        <thead><tr><th>Planeta</th><th>Posição</th><th>Casa (SI / Alc.)</th><th>Dignidades</th><th>Condições</th><th>Força Total</th><th>al-Wafq</th></tr></thead>
                         <tbody>${listaPlanetas.map((p) => {
       const alcTag = p.houseAlcabitius && p.houseAlcabitius !== p.house
         ? ` <span class="muted" style="font-size:0.74rem;">(C.${p.houseAlcabitius} Alc.${p.promovidaPor5Graus ? " 5°" : ""})</span>`
         : p.promovidaPor5Graus
           ? ` <span class="muted" style="font-size:0.74rem;">(Alc. 5°)</span>`
           : "";
-      return `<tr><td><strong>${p.nome}</strong></td><td>${p.formatado}${p.retrograde ? " ℞" : ""}</td><td>Casa ${p.house}${alcTag}${p.inJoy ? " ★" : ""}</td><td>${p.dignidades.join(", ")}</td><td>${[p.solarCondition !== "Livre" ? p.solarCondition : null, p.pitted ? "Grau Poço" : null, p.estacionario ? "Estacionário ★" : (p.velocidadeStatus === "Rápido" || p.velocidadeStatus === "Lento" ? p.velocidadeStatus : null)].filter(Boolean).join(" · ") || "Normal"}</td><td><strong>${p.totalScore > 0 ? `+${p.totalScore}` : p.totalScore}</strong></td><td><button type="button" class="btn btn-sm btn-ghost" data-open-kamea="${p.nome}">◈ Kamea</button></td></tr>`;
+      return `<tr><td><strong>${p.nome}</strong></td><td>${p.formatado}${p.retrograde ? " ℞" : ""}</td><td>Casa ${p.house}${alcTag}${p.inJoy ? " ★" : ""}</td><td>${p.dignidades.join(", ")}</td><td>${[p.solarCondition !== "Livre" ? p.solarCondition : null, p.pitted ? "Grau Poço" : null, p.estacionario ? "Estacionário ★" : (p.velocidadeStatus === "Rápido" || p.velocidadeStatus === "Lento" ? p.velocidadeStatus : null)].filter(Boolean).join(" · ") || "Normal"}</td><td><strong>${p.totalScore > 0 ? `+${p.totalScore}` : p.totalScore}</strong><div class="muted" style="font-size:0.7rem;">Ess. ${p.essentialScore > 0 ? `+${p.essentialScore}` : (p.essentialScore ?? 0)} · Acid. ${(p.totalScore - (p.essentialScore ?? 0)) > 0 ? `+${p.totalScore - (p.essentialScore ?? 0)}` : (p.totalScore - (p.essentialScore ?? 0))}</div></td><td><button type="button" class="btn btn-sm btn-ghost" data-open-kamea="${p.nome}">◈ Kamea</button></td></tr>`;
     }).join("")}</tbody>
                     </table>
                 </div>
@@ -2187,6 +2189,7 @@ function render() {
 
     elContent.innerHTML = `
         ${buildTabBannerCard("hoje", "Céu de Hoje & Trânsitos")}
+        ${window.GuiasAbasUI?.buildGuideHTML("hoje", { pdfTarget: "#main-content", pdfTitle: "Céu de Hoje & Trânsitos" }) || ""}
 
         <section class="card col-12">
             <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:14px;">
@@ -2407,7 +2410,7 @@ function render() {
     const ateDataStr = addMonthsToDateStr(agora, State.eleicoesIntervaloMeses);
 
     const subNavHtml = `${buildTabBannerCard("eleicoes", "Eleições Astrológicas")}
-        ${window.GuiasAbasUI?.buildGuideHTML("eleicoes") || ""}
+        ${window.GuiasAbasUI?.buildGuideHTML("eleicoes", { pdfTarget: "#main-content", pdfTitle: "Eleições Astrológicas" }) || ""}
         <section class="card col-12" style="padding:14px 20px;">
             <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px;">
                 <div class="subtabs">
@@ -2857,7 +2860,7 @@ function render() {
 
     const talismasHeaderHtml = `
         ${buildTabBannerCard("talismas", "Talismãs")}
-        ${window.GuiasAbasUI?.buildGuideHTML("talismas") || ""}
+        ${window.GuiasAbasUI?.buildGuideHTML("talismas", { pdfTarget: "#main-content", pdfTitle: "Arte Eletiva dos Talismãs" }) || ""}
         <div id="tal-mansoes-wheel-host" style="display:contents;"></div>
 
         <section class="card col-12">
@@ -2944,6 +2947,7 @@ function render() {
   } else if (State.activeTab === "retificacao") {
     elContent.innerHTML = `
       ${buildTabBannerCard("retificacao", "Retificação de Horário Natal")}
+      ${window.GuiasAbasUI?.buildGuideHTML("retificacao", { pdfTarget: "#retificacao-tab-host", pdfTitle: "Estudo de Retificação do Mapa Natal" }) || ""}
       <div id="retificacao-tab-host" style="display:contents;"></div>`;
     applyCmsEdits(mapa.id);
     window.RetificacaoUI.render(document.getElementById("retificacao-tab-host"), mapa, {
@@ -2953,6 +2957,7 @@ function render() {
   } else if (State.activeTab === "vitalidade") {
     elContent.innerHTML = `
       ${buildTabBannerCard("vitalidade", "Vitalidade & Longevidade")}
+      ${window.GuiasAbasUI?.buildGuideHTML("vitalidade", { pdfTarget: "#vitalidade-tab-host", pdfTitle: "Estudo de Vitalidade & Longevidade" }) || ""}
       <div id="vitalidade-tab-host" style="display:contents;"></div>`;
     applyCmsEdits(mapa.id);
     window.VitalidadeUI?.render(document.getElementById("vitalidade-tab-host"), mapa);
@@ -2965,6 +2970,7 @@ function render() {
   } else if (State.activeTab === "carreira") {
     elContent.innerHTML = `
       ${buildTabBannerCard("carreira", "Carreira & Riqueza")}
+      ${window.GuiasAbasUI?.buildGuideHTML("carreira", { pdfTarget: "#carreira-tab-host", pdfTitle: "Dossiê de Carreira & Riqueza" }) || ""}
       <section class="card col-12" id="carreira-tab-host"></section>`;
     applyCmsEdits(mapa.id);
     window.CareerWealthUI?.render(document.getElementById("carreira-tab-host"), mapa);

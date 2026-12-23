@@ -47,6 +47,32 @@ function createProseLedger(baseSeed = "pegasus") {
    analisado, em português direto e natural.
    ========================================================================== */
 
+const HOUSE_SYNONYMS = {
+    1: ["identidade e iniciativa pessoal", "postura espontânea e vitalidade", "autonomia e presença pessoal"],
+    2: ["sustento material e finanças próprias", "recursos pessoais e ganhos do trabalho", "segurança financeira e gestão de bens"],
+    3: ["estudos práticos, comunicação e rotina próxima", "trocas cotidianas e aprendizado aplicado", "escrita, deslocamentos e ambiente imediato"],
+    4: ["lar, família de origem e patrimônio imóvel", "raízes familiares e base doméstica", "estabilidade privada e bens de raiz"],
+    5: ["criatividade, romances e filhos", "expressão autoral e afetos", "projetos criativos, lazer e descendência"],
+    6: ["rotina técnica e cuidados com a saúde", "deveres diários e organização do trabalho", "hábitos preventivos e serviço cotidiano"],
+    7: ["casamento, sociedades e contratos", "parcerias duradouras e acordos formais", "vida a dois e alianças estratégicas"],
+    8: ["recursos compartilhados e transições", "finanças conjuntas e bens de terceiros", "heranças, partilhas e viradas de ciclo"],
+    9: ["estudos superiores, fé e horizontes amplos", "conhecimento avançado e princípios éticos", "filosofia de vida, leis e viagens longas"],
+    10: ["carreira, ofício e reputação pública", "vocação, autoridade e legado profissional", "vida pública, chefias e reconhecimento"],
+    11: ["amizades fiéis, redes e frutos da carreira", "grupos de confiança e alianças coletivas", "projetos futuros, protetores e suporte social"],
+    12: ["privacidade, bastidores e vida interior", "recolhimento restaurador e processos ocultos", "descanso, introspecção e vigilância discreta"]
+};
+
+function getHouseTheme(houseNum, ledgerOrVariant = null) {
+    const arr = HOUSE_SYNONYMS[Number(houseNum)] || [HOUSE_SHORT_LABEL[Number(houseNum)] || `Casa ${houseNum}`];
+    if (ledgerOrVariant && typeof ledgerOrVariant.pick === "function") {
+        return ledgerOrVariant.pick(`house_syn_${houseNum}`, arr);
+    }
+    if (typeof ledgerOrVariant === "number") {
+        return arr[Math.abs(ledgerOrVariant) % arr.length];
+    }
+    return arr[0];
+}
+
 const HOUSE_SHORT_LABEL = {
     1: "identidade, postura pessoal e vitalidade",
     2: "finanças próprias, recursos e sustento",
@@ -476,13 +502,13 @@ function getPlanetConditionText(p, seita, mode = "compact", ledger = null) {
  */
 function buildTransitNarrative(ev, ledger) {
     const cT = ev.transitoCasa, cN = ev.natalCasa;
-    const tT = HOUSE_SHORT_LABEL[cT] || `Casa ${cT}`;
-    const tN = HOUSE_SHORT_LABEL[cN] || `Casa ${cN}`;
+    const tT = getHouseTheme(cT, ledger);
+    const tN = getHouseTheme(cN, ledger);
 
     if (ev.isNodeTransit) {
         return ev.transito === "Nodo Norte"
             ? `Passagem do Nodo Norte sobre ${ev.natal}: intensifica contatos e abre espaço para novos desdobramentos em ${tN}.`
-            : `Passagem do Nodo Sul sobre ${ev.natal}: convida a simplificar expectativas e filtrar o que realmente faz sentido em ${tN}.`;
+            : `Passagem do Nodo Sul sobre ${ev.natal}: recomenda simplificar expectativas e depurar o que realmente sustenta ${tN}.`;
     }
     if (ev.isRelationshipLot) {
         if (ev.lotCategory === "dodecatemoria") {
@@ -543,6 +569,8 @@ function buildTransitNarrative(ev, ledger) {
 
 module.exports = {
     createProseLedger,
+    HOUSE_SYNONYMS,
+    getHouseTheme,
     HOUSE_SHORT_LABEL,
     RULER_7_IN_HOUSE,
     RULER_10_IN_HOUSE,

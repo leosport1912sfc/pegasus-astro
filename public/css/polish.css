@@ -2021,3 +2021,182 @@ details[open]>summary .pill {
         border-color: var(--border-strong);
     }
 }
+
+/* ==========================================================================
+   REFORMA VISUAL V7 — GUIAS DIDÁTICOS EM 100% DAS ABAS, GLIFOS & POLIMENTO
+   ========================================================================== */
+.astro-glyph {
+    font-family: 'Noto Sans Symbols 2', 'DejaVu Sans', 'Segoe UI Symbol', 'Apple Symbols', sans-serif;
+    font-style: normal;
+    font-weight: 400;
+}
+
+.guide-accordion-card {
+    padding: 13px 18px !important;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-left: 3.5px solid var(--accent);
+}
+
+.guide-accordion-topbar {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.guide-accordion-details {
+    flex: 1;
+    min-width: 260px;
+}
+
+.guide-accordion-summary {
+    cursor: pointer;
+    list-style: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.guide-accordion-summary::-webkit-details-marker {
+    display: none;
+}
+
+.guide-accordion-title strong {
+    font-family: var(--cms-font-heading);
+    font-size: 0.98rem;
+    color: var(--text-primary);
+}
+
+.guide-accordion-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.guide-accordion-body {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+}
+
+.guide-step-card {
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 11px 13px;
+}
+
+.guide-step-card p {
+    margin: 5px 0 0;
+    font-size: 0.83rem;
+    line-height: 1.62;
+    color: var(--text-primary);
+}
+
+/* Botões de PDF de módulo com destaque suave dourado */
+.btn-export-module-pdf {
+    border-color: var(--border-strong);
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+    white-space: nowrap;
+}
+
+.btn-export-module-pdf:hover {
+    background: var(--accent);
+    color: #161108;
+    border-color: var(--accent-strong);
+}
+
+[data-theme="light"] .btn-export-module-pdf:hover {
+    color: #fffaf0;
+}
+
+/* Harmonização fina de respiro em tabelas, painéis e leitura */
+.doc-section .guide-accordion-card {
+    margin: 0;
+}
+
+.card h2.serif-title,
+.doc-section h2.serif-title {
+    letter-spacing: -0.01em;
+}
+
+.data-table th,
+.data-table td {
+    vertical-align: top;
+}
+
+@media (max-width: 820px) {
+    .guide-accordion-topbar {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .guide-accordion-actions {
+        width: 100%;
+    }
+
+    .guide-accordion-actions .btn-export-module-pdf {
+        width: 100%;
+    }
+}
+
+/* ==========================================================================
+   HARMONIZAÇÃO DE GRIDS, CARDS, TABELAS & KAMEAS EM TODAS AS ABAS (V8)
+   ========================================================================== */
+*, *::before, *::after {
+    box-sizing: border-box;
+}
+
+.qe-grid-2,
+.qe-grid-3,
+.angles-grid,
+.life-areas-grid,
+.canopy-deck-grid,
+.election-results-grid {
+    align-items: stretch;
+}
+
+.qe-card,
+.angle-box,
+.life-area-box,
+.canopy-deck-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    min-width: 0;
+}
+
+.table-wrap {
+    width: 100%;
+    margin: 10px 0 14px;
+    background: var(--bg-card);
+}
+
+.data-table th,
+.data-table td {
+    padding: 10px 12px;
+    line-height: 1.45;
+    vertical-align: top;
+    overflow-wrap: break-word;
+}
+
+.kamea-grid {
+    display: grid;
+    gap: 5px;
+    max-width: 340px;
+    margin: 12px auto 4px;
+}
+
+.kamea-cell {
+    aspect-ratio: 1 / 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 4px;
+    text-align: center;
+}
