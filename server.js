@@ -772,20 +772,33 @@ app.all("/relatorio/:id", (req, res) => {
     .pdf-cover .cover-art { max-width: 280px; width: 100%; border-radius: 14px; border: 2px solid var(--border-strong); margin: 22px auto; display: block; }
     .pdf-chapter { background: var(--bg-card); border: 1px solid var(--border); border-radius: 14px; padding: 22px 24px; box-shadow: var(--shadow-card); }
 
+    .chapter-banner {
+      width: 100%;
+      max-height: 155px;
+      object-fit: cover;
+      object-position: center 25%;
+      border-radius: 10px;
+      margin-bottom: 10px;
+      display: block;
+    }
     .chapter-title {
       font-family: var(--cms-font-heading);
-      font-size: calc(1.28rem * var(--cms-title-scale));
+      font-size: calc(1.26rem * var(--cms-title-scale));
       font-weight: 500;
       color: var(--text-primary);
       border-left: 3.5px solid var(--accent);
       padding-left: 12px;
       margin: 4px 0 12px;
+      break-after: avoid;
+      page-break-after: avoid;
     }
     .sub-heading, .qe-heading {
       font-family: var(--cms-font-heading);
-      font-size: calc(1.0rem * var(--cms-title-scale));
+      font-size: calc(0.98rem * var(--cms-title-scale));
       color: var(--accent-strong);
-      margin: 13px 0 5px;
+      margin: 14px 0 6px;
+      break-after: avoid;
+      page-break-after: avoid;
     }
     .keep-block {
       break-inside: avoid;
@@ -804,10 +817,13 @@ app.all("/relatorio/:id", (req, res) => {
       border: 1px solid ${tableBorder};
       border-left: 3.5px solid var(--accent);
       border-radius: 0 8px 8px 0;
-      padding: 9px 13px 9px 14px;
-      margin-bottom: 12px;
+      padding: 10px 14px;
+      margin-bottom: 11px;
       break-inside: avoid;
       page-break-inside: avoid;
+    }
+    .editorial-block p + p {
+      margin-top: 6px;
     }
     .editorial-block.allow-flow {
       break-inside: auto;
@@ -883,7 +899,12 @@ app.all("/relatorio/:id", (req, res) => {
     .report-sheet .data-table tbody tr:nth-child(even) {
       background: ${zebraBg};
     }
-    .report-sheet .data-table tbody tr {
+    .report-sheet .data-table thead {
+      display: table-header-group;
+    }
+    .report-sheet .data-table tbody tr,
+    .report-sheet .data-table td,
+    .report-sheet .data-table th {
       break-inside: avoid;
       page-break-inside: avoid;
     }

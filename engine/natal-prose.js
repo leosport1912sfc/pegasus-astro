@@ -1913,8 +1913,8 @@ function enrichChapter7Prose(calculo, mapa) {
 
     const mentalidadeTxt = sanitizeAstroText(`No plano intelectual, Mercúrio em ${merc.signo} na Casa ${merc.house} (${getPlanetConditionText(merc, seitaCarta, "short")}) direciona o raciocínio para ${HOUSE_SHORT_LABEL[merc.house]}, atuando com ${lMerc.habilidade_pratica}. Em complemento, a Lua em ${lua.signo} na Casa ${lua.house} soma memória prática e percepção ágil moldadas por ${lLua.estilo_acao}, facilitando a leitura de pessoas e cenários. O cuidado principal na vida profissional é evitar ${excessoCarreira}; ${fraseUniaoCarreira}`);
 
-    // Triplicidades de Doroteu para Casa 4 e Casa 9 (concordância plural corrigida)
-    const buildDorotheusHouseTriplicity = (houseNum, temaLabel) => {
+    // Triplicidades de Doroteu para Casa 4 e Casa 9 — prosa fluida, interpretativa e sem parênteses excessivos
+    const buildDorotheusHouseTriplicity = (houseNum, temaLabel, fechoPratico) => {
         const ascIdx = Math.floor(norm360(calculo.angulos.asc.lon) / 30);
         const sObj = SIGNS[(ascIdx + houseNum - 1) % 12];
         const tr = TRIPLICITY[sObj.elemento];
@@ -1924,14 +1924,45 @@ function enrichChapter7Prose(calculo, mapa) {
         const r2 = isDiurnalChart ? tr.night : tr.day;
         const r3 = tr.part;
         const p1 = calculo.planetas[r1], p2 = calculo.planetas[r2], p3 = calculo.planetas[r3];
-        const statusDe = (px) => (px?.totalScore ?? 0) >= 6 ? "forte e fluido" : (px?.totalScore ?? 0) >= 0 ? "estável e construtivo" : "exigente (pede método)";
-        return `Pelas Triplicidades de Doroteu para a Casa ${houseNum} (${sObj.nome} · ${sObj.elemento}), ${temaLabel} evoluem em três fases: na juventude sob <strong>${r1}</strong> (Casa ${p1?.house || "—"}, ${statusDe(p1)}); na maturidade sob <strong>${r2}</strong> (Casa ${p2?.house || "—"}, ${statusDe(p2)}); e com suporte contínuo do regente participante <strong>${r3}</strong> (Casa ${p3?.house || "—"}).`;
+
+        const artNome = (n) => (n === "Sol" ? "o Sol" : n === "Lua" ? "a Lua" : n);
+        const ritmoDe = (px) => {
+            const sc = px?.totalScore ?? 0;
+            if (sc >= 6) return "encontra terreno fértil e boa capacidade de realização";
+            if (sc >= 0) return "desenvolve-se de modo estável e construtivo";
+            return "pede método, paciência e preparo gradual para render frutos";
+        };
+        const estiloDe = (px) => getLayer(px?.signo || sObj.nome).habilidade_pratica;
+        const temaCasaDe = (px) => HOUSE_SHORT_LABEL[px?.house || houseNum] || "este setor";
+
+        const s1 = p1?.totalScore ?? 0;
+        const s2 = p2?.totalScore ?? 0;
+        const arco = s2 > s1
+            ? "Esse percurso desenha uma curva ascendente, com maior consolidação e colheita na segunda metade da vida."
+            : s1 > s2
+                ? "Esse percurso favorece uma base firme construída cedo, que na maturidade pede organização constante para preservar os ganhos."
+                : "Esse percurso mantém constância equilibrada entre os primeiros anos e a maturidade.";
+
+        return sanitizeAstroText(
+            `Segundo a doutrina das triplicidades de Doroteu de Sídon para a Casa ${houseNum} em ${sObj.nome}, ${temaLabel} amadurecem em três etapas complementares. ` +
+            `Na primeira fase da vida, a condução cabe a ${artNome(r1)} na Casa ${p1?.house || "—"} em ${p1?.signo || sObj.nome}, onde ${ritmoDe(p1)}, ligando esses temas a ${temaCasaDe(p1)} por meio de ${estiloDe(p1)}. ` +
+            `Na maturidade, o comando passa para ${artNome(r2)} na Casa ${p2?.house || "—"} em ${p2?.signo || sObj.nome}, fase que ${ritmoDe(p2)} e conecta esse campo a ${temaCasaDe(p2)} com ${estiloDe(p2)}. ` +
+            `Ao longo de todo o percurso, ${artNome(r3)} na Casa ${p3?.house || "—"} atua como regente participante, oferecendo apoio contínuo em ${temaCasaDe(p3)}. ${arco} ${fechoPratico}`
+        );
     };
 
-    const tripCasa9Txt = buildDorotheusHouseTriplicity(9, "os estudos superiores, a visão filosófica e as viagens");
-    const tripCasa4Txt = buildDorotheusHouseTriplicity(4, "a vida familiar, a moradia e o patrimônio");
+    const tripCasa9Txt = buildDorotheusHouseTriplicity(
+        9,
+        "os estudos superiores, a visão filosófica e a ampliação de horizontes",
+        "Na prática, o conhecimento aprofundado e as decisões de longo alcance rendem mais quando alinhados ao ofício e à disciplina intelectual."
+    );
+    const tripCasa4Txt = buildDorotheusHouseTriplicity(
+        4,
+        "a vida familiar, a moradia e a formação do patrimônio",
+        "Assim, a estabilidade doméstica e os bens de raiz fortalecem-se conforme você integra planejamento material e serenidade nas relações familiares."
+    );
 
-    const carreira = `<p style="margin-top:6px;">${carIntro}</p><p style="margin-top:9px;"><strong>Vocação, Mentalidade e Natureza do Ofício:</strong> ${aliancaVocacao}${ocup10Car}</p><p style="margin-top:8px;">${mentalidadeTxt}</p><p style="margin-top:8px;"><strong>Estudos Superiores, Horizontes e Fases da Vida (Casa 9 · Doroteu):</strong> ${tripCasa9Txt}</p>`;
+    const carreira = `<p style="margin-top:6px;">${carIntro}</p><p style="margin-top:9px;"><strong>Vocação, Mentalidade e Natureza do Ofício:</strong> ${aliancaVocacao}${ocup10Car}</p><p style="margin-top:8px;">${mentalidadeTxt}</p><p style="margin-top:8px;"><strong>Estudos Superiores, Horizontes e Fases da Vida:</strong> ${tripCasa9Txt}</p>`;
 
     /* ----------------------------------------------------------------------
        3. QUESTÕES FAMILIARES E RAÍZES
@@ -1959,11 +1990,28 @@ function enrichChapter7Prose(calculo, mapa) {
     const loteMaeSign = SIGNS[Math.floor(loteMaeLon / 30)];
     const lotePaiCasa = ((Math.floor(lotePaiLon / 30) - ascIdxCap7 + 12) % 12) + 1;
     const loteMaeCasa = ((Math.floor(loteMaeLon / 30) - ascIdxCap7 + 12) % 12) + 1;
-    const condPai = getPlanetConditionText(sigPai, seitaCarta, "short");
-    const condMae = getPlanetConditionText(sigMae, seitaCarta, "short");
-    const umarPaisTxt = `Pelo método de <strong>ʿUmar ibn al-Farrukhān al-Ṭabarī</strong> (<em>Kitāb al-Mawālīd</em>), em carta ${seitaCarta.toLowerCase()} a figura paterna é julgada por <strong>${sigPai.nome}</strong> (Casa ${sigPai.house} em ${sigPai.signo} · ${condPai}) junto ao <strong>Lote do Pai</strong> (<em>Sahm al-Ab</em>) em ${lotePaiSign.nome} ${fmtDegMin(lotePaiLon)} (Casa ${lotePaiCasa}, regente ${lotePaiSign.regente}); já a figura materna é avaliada por <strong>${sigMae.nome}</strong> (Casa ${sigMae.house} em ${sigMae.signo} · ${condMae}) junto ao <strong>Lote da Mãe</strong> (<em>Sahm al-Umm</em>) em ${loteMaeSign.nome} ${fmtDegMin(loteMaeLon)} (Casa ${loteMaeCasa}, regente ${loteMaeSign.regente}). A força relativa desses significadores indica o grau de apoio estrutural e afinidade herdada de cada linhagem.`;
 
-    const raizes = `<p style="margin-top:6px;">${raizIntro}</p><p style="margin-top:10px;"><strong>Raízes, Memórias do Passado e Amadurecimento Pessoal:</strong> ${raizProfunda}</p><p style="margin-top:8px;"><strong>Julgamento dos Pais e Linhagem (ʿUmar al-Ṭabarī):</strong> ${umarPaisTxt}</p><p style="margin-top:8px;"><strong>Evolução do Lar e Patrimônio por Fases da Vida (Casa 4 · Doroteu):</strong> ${tripCasa4Txt}</p>`;
+    const artSig = (n) => (n === "Sol" ? "o Sol" : n === "Lua" ? "a Lua" : n);
+    const lSigPai = getLayer(sigPai.signo);
+    const lSigMae = getLayer(sigMae.signo);
+    const paiForte = (sigPai.totalScore ?? 0) >= 6;
+    const maeForte = (sigMae.totalScore ?? 0) >= 6;
+    const paiNota = paiForte
+        ? "Essa posição confere presença estruturante e apoio consistente da linhagem paterna."
+        : "Essa posição sugere uma referência paterna construída pelo esforço gradual, pedindo diálogo maduro para alinhar expectativas.";
+    const maeNota = maeForte
+        ? "Essa configuração indica forte respaldo afetivo, visibilidade e influência construtiva da linhagem materna."
+        : "Essa configuração aponta um vínculo materno que amadurece com constância prática e respeito aos limites de cada um.";
+
+    const umarPaisTxt = sanitizeAstroText(
+        `No método clássico de ʿUmar ibn al-Farrukhān al-Ṭabarī, em uma carta ${seitaCarta.toLowerCase()} a linhagem paterna é avaliada por ${artSig(sigPai.nome)} na Casa ${sigPai.house} em ${sigPai.signo}, ` +
+        `associando a figura do pai a ${HOUSE_SHORT_LABEL[sigPai.house]} e ao estilo de ${lSigPai.habilidade_pratica}. ` +
+        `Em complemento, o Lote do Pai em ${lotePaiSign.nome} ${fmtDegMin(lotePaiLon)} ocupa a Casa ${lotePaiCasa} sob regência de ${artSig(lotePaiSign.regente)}, conectando essa herança a ${HOUSE_SHORT_LABEL[lotePaiCasa]}. ${paiNota} ` +
+        `Já a linhagem materna é representada por ${artSig(sigMae.nome)} na Casa ${sigMae.house} em ${sigMae.signo}, vinculando a figura da mãe a ${HOUSE_SHORT_LABEL[sigMae.house]} com o traço de ${lSigMae.habilidade_pratica}, ` +
+        `enquanto o Lote da Mãe em ${loteMaeSign.nome} ${fmtDegMin(loteMaeLon)} na Casa ${loteMaeCasa}, regido por ${artSig(loteMaeSign.regente)}, reforça a ligação com ${HOUSE_SHORT_LABEL[loteMaeCasa]}. ${maeNota}`
+    );
+
+    const raizes = `<p style="margin-top:6px;">${raizIntro}</p><p style="margin-top:10px;"><strong>Raízes, Memórias do Passado e Amadurecimento Pessoal:</strong> ${raizProfunda}</p><p style="margin-top:8px;"><strong>Julgamento dos Pais e Linhagem:</strong> ${umarPaisTxt}</p><p style="margin-top:8px;"><strong>Evolução do Lar e Patrimônio por Fases da Vida:</strong> ${tripCasa4Txt}</p>`;
 
     calculo.capitulo7 = { ...(calculo.capitulo7 || {}), relacionamentos, relacionamentosGuia, carreira, raizes };
 }
