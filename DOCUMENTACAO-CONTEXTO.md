@@ -31,13 +31,13 @@ O **Pégasus** foi concebido para unir **rigor astronômico e fidelidade histór
 ### 2.1 Mapa Natal Completo (*Mawālīd*) e Relatório Editorial PDF
 * **Visualização Celeste & Desktop Split-Screen (`≥ 1024px`):** Layout dividido na aba Natal com coluna esquerda fixa (sem rolagem interna) mantendo visíveis a Roda SVG, 6 KPIs (*Ascendente*, *Almuten Figuris*, *Sol*, *Lua*, *Senhor do Ano* e *Lote da Fortuna*), Temperamento, Mansão Lunar e atalhos dos 12 capítulos, com alternador `◫ Roda Fixa: ON/OFF` salvo em `localStorage`, barrinha superior `sticky` com *blur*, menu dropdown **`⋯ Ferramentas ▾`** no cabeçalho desktop (*Modo Editor, Horária, Backup, Manual*), *banners* compactos (`175px`), `loading="lazy"` e *Skeleton Loader* animado.
 * **Motor Textual Contextual & Sanitização (`contextual-matrices.js`, `texts.js`, `natal-prose.js`):**
-  * **Matrizes 12×12 por Domínio** e **Matriz dos 21 Pares Planetários Clássicos** com memória de renderização (`ProseLedger`), sinônimos rotativos para as 12 casas, 4 variações rotativas de *Oportunidade/Atenção* nos 12 Meses (com regra de conjunção Marte–Júpiter e indicação `Sol Casa X → Y`), eliminação de parênteses aninhados/ecos de mesma casa e filtro `sanitizeAstroText`.
+  * **Matrizes 12×12 por Domínio**, **21 Pares Planetários Clássicos** e **Expansão Árabe-Medieval:** memória de renderização (`ProseLedger`), `HOUSE_SYNONYMS` rotativos nos Caps. 5, 6 e 10, critérios casa a casa de **Abū Bakr al-Khaṣībī** (Cap. 5), **Julgamento dos Pais** de **ʿUmar al-Ṭabarī** (*Sahm al-Ab* e *Sahm al-Umm*, Cap. 7), 4 variações rotativas nos 12 Meses, prosa livre de chavões modernos e validação automatizada via `scripts/audit-text.js`.
   * **Condições Solares Refinadas (`traditional.js`):** distingue **Cazimi** e **Em Sua Carruagem (*In Curru Suo*)** como testemunhos positivos (`✓` em `fortunas`), separando o ofuscamento solar (**Combusto / Sob os Raios**) da revisão de **Retrógrado**.
   * **Partes Árabes (*al-Sihām*):** catálogo oficial `ARABIC_LOTS_CATALOG` exibindo os nomes técnicos *Sahm* na Coluna 1 e avaliando cada lote pela matriz tradicional de dois eixos (**1º Regente vê a Parte → 2º Parte vê o Ascendente**).
   * **Estrelas Fixas & Mansões Lunares:** síntese fluida de esfera de atuação (`buildFixedStarInfluence`), limpeza sintática de prefixos (`formatMansionPurpose`), arredondamento sexagesimal exato nas cúspides e sincronização automática de `calculo.mansaoLunar` com a transição de cúspide (`≤ 30'`) dos Emissores Físicos (alinhando barra lateral, Cap. 9 e PDF).
 * **Estrutura em 12 Capítulos + Bibliografia:**
   * *Introdução & Visão do Céu* → *Cap. 1 (Pilares Estruturais, Cadeia de Dispositores & Doriforia)* → *Caps. 2–4 (7 Planetas & Nodos)* → *Cap. 5 (12 Casas, Dignidades SI/Alc., Estrelas Fixas & Partes Árabes)* → *Cap. 6 (Aspectos por Jirm · Al-Bīrūnī §492, Recepção & Translação/Coleção de Luz)* → *Cap. 7 (Relacionamentos, Carreira & Raízes com Triplicidades C.4/C.9)* → *Cap. 8 (Corpo Físico & Saúde)* → *Cap. 9 (Mansões Lunares pelos 5 Emissores Físicos de Al-Kindī, Talismãs de Ressonância, Ṣāḥib al-Sahm, 5 Vetos, Daemon & Duodécimas)* → *Caps. 10–12 (Firdaria, Retornos, Profecções, RS, Direções, 12 Meses e Conclusão)*.
-* **Personalização & Exportação:** Filtros salvos por mapa, **Modo Editor (CMS)** com persistência em `db/cms.json`, e **PDF Modular** paginado via **Paged.js** (`?sections=...`).
+* **Personalização, Guias & Exportação PDF Unificada:** Filtros salvos por mapa, **Modo Editor (CMS)** em `db/cms.json`, guias didáticos recolhíveis em **100% das 9 abas** (`guias-abas.js`), **PDF Modular** (`?sections=...`) com `Força Total (Ess. · Acid.)`, glifos `Noto Sans Symbols 2` e **Exportação PDF de Módulo** com capa editorial, tabelas protegidas contra quebras e *Kameas* em grade quadrada.
 
 ### 2.2 Experiência Mobile Estilo App & Empacotamento Android (`Capacitor`)
 * **Canopy Mobile Shell (`mobile-canopy-ui.js` & `polish.css`):** ativo exclusivamente em telas `≤ 820px` (desktop `≥ 821px` 100% inalterado), com **Top App Bar** compacta (respeitando `env(safe-area-inset-top)`), botão em pílula **`⊞ Cartões`**, **Barra Inferior Flutuante** de 5 ícones (*Hoje*, *Carta*, *Eleições*, *Talismãs*, *Mais*), *Bottom Sheets* com alça superior (*grabber*) e proteção `overscroll-behavior-y: contain`.
@@ -56,8 +56,8 @@ O **Pégasus** foi concebido para unir **rigor astronômico e fidelidade histór
 * **4 Sub-abas Sem Duplicação:** *Visão Geral & Síntese* (com **Boletim Preditivo em PDF**), *Anual & Mensal* (RS, **Revolução Lunar Mensal** com Roda Dupla e 12 Meses), *Grandes Ciclos* (Firdaria *Abū Maʿshar × Bonatti*, Liberação Zodiacal L1–L3 e Retornos) e *Direções & Lotes*.
 
 ### 2.5 Eleições Astrológicas & Talismãs (*al-Ikhtiyārāt & al-Ṭilasmāt*)
-* **Eleições:** 16 propósitos clássicos (Sahl ibn Bishr / Doroteu), Auditor Semáforo (10 regras), Eleições Planetárias, 35 Estrelas Fixas e Vértice, com Roda Dupla e `.ics`.
-* **Talismãs:** Talismãs Planetários com Quadrados Mágicos (*al-Wafq / Kameas*), 15 Estrelas Behenianas (*Picatrix*), verificação de elegibilidade natal (`evaluateNatalTalismanEligibility` bloqueando talismãs permanentes sob maléficos/retrógrados/debilitados) e sub-aba das **28 Mansões Lunares** (varredura de 20 em 20 min, bloqueio de Casas 6/8/12 em Alcabitius, **Graus de Poço — *al-Ḥufar***, **Via Combusta** com exceção de Spica, Prece Dinâmica, exportação `.ics` e botão **`💾 Salvar Card`** para baixar a ficha completa em HTML imprimível em PDF).
+* **Eleições:** 16 propósitos clássicos (Sahl ibn Bishr / Doroteu / **al-ʿImrānī**), Auditor Semáforo (10 regras + `regraAlImrani`), Eleições Planetárias, 35 Estrelas Fixas e Vértice, com Roda Dupla, `.ics` e exportação em PDF.
+* **Talismãs:** Talismãs Planetários com Quadrados Mágicos (*al-Wafq / Kameas*) e protocolo de **Thābit ibn Qurra** (*De Imaginibus*), 15 Estrelas Behenianas (*Picatrix*), verificação de elegibilidade natal (`evaluateNatalTalismanEligibility` bloqueando talismãs permanentes sob maléficos/retrógrados/debilitados) e sub-aba das **28 Mansões Lunares** (varredura de 20 em 20 min, bloqueio de Casas 6/8/12 em Alcabitius, **Graus de Poço — *al-Ḥufar***, **Via Combusta** com exceção de Spica, Prece Dinâmica, exportação `.ics` e botão **`💾 Salvar Card`** para baixar a ficha completa em HTML imprimível em PDF).
 
 ### 2.6 Relacionamentos & Teste de Vínculo (*al-Muwāfaqa*)
 * **Direções no Tempo para Romance (1 Mapa ou Comparativo A × B):** as 5 técnicas clássicas completas (Profecção dos 3 Lotes, Valens Casa 7, *Tasyīr* por OA, Liberação Zodiacal de Eros L1–L3 e Revolução Solar sobre Lotes Profectados).
@@ -70,7 +70,7 @@ O **Pégasus** foi concebido para unir **rigor astronômico e fidelidade histór
 ### 2.8 Vitalidade, Retificação & Astrologia Horária
 * **Vitalidade:** *Hyleg* e *Alcocoden* em Alcabitius Semi-Arco (com trava de Lua combusta), Direções Primárias pelo Semi-Arco de Placidus com intercepção benéfica, *Anareta*, Lotes Finais, Biografia Preventiva (0–90 anos com Anos Climatéricos) e Mapa Anatômico.
 * **Retificação (*Namūdār*):** Animodar (`calcAnimodarPtolomeu` & `calculateAnimodar`), Trutina de Hermes, Engenharia Reversa por OA/OD/RA, calibração biográfica pela Chave de Naibod (`calibrateBirthTimeByEvents`), Zoom em Segundos (±2 min, passo de 5s) e **Diário Biográfico**.
-* **Horária (*al-Masāʾil*):** Auditoria de radicalidade (incluindo **Lua Fora de Curso — *Khāliya al-Sayr*** com exceção clássica de Touro, Câncer, Sagitário e Peixes), Roda SVG, **Impedimentos Avançados** (*Proibição, Frustração, Refranação, Corte/Retorno, Translação e Coleção de Luz*), histórico salvo, PDF/JSON, **Backup Unificado (`.json`)** e **tooltips automáticos para 26 termos clássicos**.
+* **Horária (*al-Masāʾil*):** Auditoria de radicalidade (incluindo **Lua Fora de Curso — *Khāliya al-Sayr*** com exceção clássica), Roda SVG, **Impedimentos Avançados** (*Proibição, Frustração, Refranação, Corte/Retorno, Translação e Coleção de Luz*), **Painel de Consenso dos Mestres** (**Al-Kindī · Sahl · Ibn Abī al-Rijāl · O Livro dos Nove Juízes**), histórico salvo, PDF/JSON, **Backup Unificado (`.json`)** e **tooltips automáticos para 26 termos clássicos**.
 
 ---
 
@@ -85,7 +85,7 @@ O **Pégasus** foi concebido para unir **rigor astronômico e fidelidade histór
 | **Gráficos & Impressão** | **SVG dinâmico** (`public/js/chart-wheel.js`) + **Paged.js** para paginação A4 editorial unificada nos 3 PDFs |
 | **Persistência & Deploy** | JSON local (`db/data/mapas.json`, `db/cms.json`, `db/retificacao.json`) + ponte stateless via **`localStorage`** para **Vercel** |
 | **App Mobile (Android)** | **Capacitor** (`@capacitor/core`, `@capacitor/android`, `SplashScreen`, `StatusBar`, `Filesystem`, `Share`) envolvendo `public/` em APK/AAB conectado à API na Vercel + `public/privacidade.html` |
-| **Qualidade & Auditoria** | `scripts/audit-engine.js` (`npm run audit`) validando automaticamente cartas diurnas e noturnas |
+| **Qualidade & Auditoria** | `scripts/audit-engine.js` (`npm run audit`) + `scripts/audit-text.js` (`npm run audit:text` / `npm run audit:all`) |
 
 ---
 
@@ -103,3 +103,8 @@ O **Pégasus** foi concebido para unir **rigor astronômico e fidelidade histór
 10. **PTOLOMEU, Cláudio.** *Tetrabiblos* (Livros I–IV).
 11. **IBN EZRA, Abraham.** *Sefer ha-Moladot* e *Sefer Reshit Hokhmah*.
 12. **BONATTI, Guido.** *Liber Astronomiae* (*De Astronomia Tractatus X*).
+13. **ʿUMAR IBN AL-FARRUKHĀN AL-ṬABARĪ.** *Kitāb al-Mawālīd* (*Três Livros das Natividades*).
+14. **ABŪ BAKR AL-KHAṢĪBĪ (Albubather).** *Kitāb al-Mawālīd* (*De Nativitatibus*).
+15. **ʿALĪ IBN AḤMAD AL-ʿIMRĀNĪ.** *Kitāb al-Ikhtiyārāt* (*De Electionibus*).
+16. **THĀBIT IBN QURRA.** *De Imaginibus* (*Liber Imaginum Astronomicarum*).
+17. **IBN ABĪ AL-RIJĀL (Haly Abenragel)** & ***O Livro dos Nove Juízes*** (*Kitāb al-Bāriʿ* / *Liber Novem Iudicum*).

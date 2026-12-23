@@ -14,7 +14,7 @@ window.ManualAjudaUI = (() => {
 
         <div class="guide-note module-intro-box" style="margin-top:12px;">
           <strong>Base Doutrinária Unificada:</strong>
-          Todo o motor do Pégasus cobre os <strong>4 pilares clássicos</strong> (Natal, Previsões, Eleições/Talismãs e Horária) sob parâmetros coerentes com <em>Al-Kindī (De Radiis)</em>, <em>Al-Bīrūnī</em>, <em>Abū Maʿshar</em>, <em>Māshāʾallāh</em>, <em>Al-Khayyāṭ</em>, <em>Sahl ibn Bishr</em>, <em>Doroteu de Sídon</em>, <em>Vettius Valens</em>, <em>Ibn Ezra</em>, <em>Guido Bonatti</em> e <em>Ghāyat al-Ḥakīm (Picatrix)</em>.
+          Todo o motor do Pégasus cobre os <strong>4 pilares clássicos</strong> (Natal, Previsões, Eleições/Talismãs e Horária) sob parâmetros coerentes com <em>Al-Kindī (De Radiis &amp; Quarenta Capítulos)</em>, <em>Al-Bīrūnī</em>, <em>Abū Maʿshar</em>, <em>ʿUmar al-Ṭabarī</em>, <em>Abū Bakr al-Khaṣībī</em>, <em>Māshāʾallāh</em>, <em>Al-Khayyāṭ</em>, <em>Sahl ibn Bishr</em>, <em>al-ʿImrānī</em>, <em>Thābit ibn Qurra</em>, <em>Ibn Abī al-Rijāl</em>, <em>Doroteu de Sídon</em>, <em>Vettius Valens</em>, <em>Ibn Ezra</em>, <em>Guido Bonatti</em>, <em>O Livro dos Nove Juízes</em> e <em>Ghāyat al-Ḥakīm (Picatrix)</em>.
         </div>
 
         <!-- 1. PARÂMETROS BASE -->
@@ -93,7 +93,7 @@ window.ManualAjudaUI = (() => {
             </div>
             <div class="qe-card" style="background:var(--bg-elevated);">
               <h4>Céu de Hoje &amp; Astrologia Horária</h4>
-              <p style="font-size:0.8rem; margin-top:4px;">No <strong>Céu de Hoje</strong> acompanhe Hora Planetária, Lua, 6 Áreas, trânsitos filtrados por <strong>Cronocratores</strong> (≤ 2°) e o <strong>Calendário Anual Mundano</strong>. Em <strong>⏳ Horária (al-Masāʾil)</strong> julgue perguntas com radicalidade (incluindo <em>Khāliya al-Sayr</em> com exceção dos signos de força) e impedimentos clássicos (Proibição, Frustração, Refranação, Corte/Retorno, Translação e Coleção de Luz).</p>
+              <p style="font-size:0.8rem; margin-top:4px;">No <strong>Céu de Hoje</strong> acompanhe Hora Planetária, Lua, 6 Áreas, trânsitos filtrados por <strong>Cronocratores</strong> (≤ 2°) e o <strong>Calendário Anual Mundano</strong>. Em <strong>⏳ Horária (al-Masāʾil)</strong> julgue perguntas com radicalidade (incluindo <em>Khāliya al-Sayr</em> com exceção dos signos de força) impedimentos clássicos (Proibição, Frustração, Refranação, Corte/Retorno, Translação e Coleção de Luz) e o <strong>Painel de Consenso dos Mestres</strong> (<em>Al-Kindī · Sahl · Ibn Abī al-Rijāl · Nove Juízes</em>).</p>
             </div>
             <div class="qe-card" style="background:var(--bg-elevated);">
               <h4>Relacionamentos &amp; Carreira</h4>
@@ -117,7 +117,8 @@ window.ManualAjudaUI = (() => {
             <p style="margin-top:4px;">• <strong>Fonte Única &amp; Direções Esféricas:</strong> mantenha as fórmulas de lotes sincronizadas entre <code>traditional.js</code>, <code>natal-prose.js</code>, <code>relationships.js</code> e <code>career-wealth.js</code>, e use sempre OA/OD/RA ou <code>placidusArcs</code> em Direções Primárias.</p>
             <p style="margin-top:4px;">• <strong>Aplicativo Android (Capacitor), PDF &amp; Offline:</strong> a ponte <code>local-storage-bridge.js</code> redireciona <code>/api/...</code> e <code>/relatorio/...</code> para a Vercel, abre relatórios em visualizador interno com exportação via <code>Filesystem + Share</code>, exibe aviso amigável offline e preserva seus mapas no dispositivo; <code>mobile-canopy-ui.js</code> trata o botão <em>Voltar</em> nativo do Android.</p>
             <p style="margin-top:4px;">• <strong>Privacidade (LGPD / Play Store):</strong> consulte a política pública em <a href="/privacidade.html" target="_blank" rel="noopener" style="color:var(--accent-strong); text-decoration:underline;"><code>/privacidade.html</code></a>.</p>
-            <p style="margin-top:4px;">• <strong>Auditoria Automática:</strong> antes de qualquer commit ou deploy, rode <code>node -c server.js</code> e <code>npm run audit</code> para validar automaticamente um mapa Diurno e um Noturno.</p>
+            <p style="margin-top:4px;">• <strong>Relatórios PDF Unificados &amp; Guias:</strong> todas as 9 abas contam com guia didático recolhível e exportação em PDF com capa editorial, glifos <code>Noto Sans Symbols 2</code> e proteção de tabelas contra quebras.</p>
+            <p style="margin-top:4px;">• <strong>Auditoria Automática:</strong> antes de qualquer commit ou deploy, rode <code>node -c server.js</code> e <code>npm run audit:all</code> (auditoria técnica + auditoria editorial/gramatical em mapa Diurno e Noturno).</p>
           </div>
         </details>
       </div>
