@@ -1741,6 +1741,20 @@ window.RelacionamentosUI = (() => {
                   <h3>Sobreposições Exatas (Revolução Lunar × Mapa Natal de ${nomeNativo})</h3>
                   ${rl.sobreposicoes.map((s) => `<p style="margin:3px 0;">★ ${s}</p>`).join("")}
                 </div>` : ""}
+                ${(() => {
+                    const ascAspectosPdf = getLunarReturnAscAspects(rl, nomeNativo);
+                    if (!ascAspectosPdf.length) return "";
+                    return `
+                <div class="editorial-block allow-flow" style="margin-top:8px;">
+                  <h3>Ativações do ASC da Revolução Lunar no Mapa do Par (${ascAspectosPdf.length})</h3>
+                  ${ascAspectosPdf.map((ev) => `
+                    <div style="margin:6px 0; padding:6px 8px; border-left:2.5px solid ${accent}; background:${blockBg}; border-radius:4px;">
+                      <p style="margin:0 0 3px; font-weight:700;">${ev.titulo || ""}</p>
+                      ${ev.detalhe ? `<p style="margin:0 0 3px;">${ev.detalhe}</p>` : ""}
+                      ${ev.significado ? `<p style="margin:0;"><strong>Significado:</strong> ${ev.significado}</p>` : ""}
+                    </div>`).join("")}
+                </div>`;
+                })()}
               </section>`;
             };
 
@@ -2113,6 +2127,18 @@ window.RelacionamentosUI = (() => {
     }
 
 
+    function getLunarReturnAscAspects(rl, nomeNativo) {
+        const lista = local.sinDados?.contatosHistoricos || [];
+        if (!rl || !rl.dataInicioBR || !lista.length) return [];
+        const alvoBadge = `★ Revolução Lunar (${nomeNativo})`;
+        const dataIni = String(rl.dataInicioBR).trim();
+        return lista.filter((item) => {
+            const isRlDono = item.badge === alvoBadge || String(item.titulo || "").includes(`ASC da Revolução Lunar de ${nomeNativo}`);
+            if (!isRlDono) return false;
+            return String(item.periodoDias || "").includes(dataIni) || String(item.detalhe || "").includes(dataIni);
+        });
+    }
+
     function buildLunarReturnSideCard(rl, nomeNativo, secLabel, theme) {
         if (!rl) {
             return `<div class="guide-note" style="margin:0; padding:12px;"><span class="kicker">${secLabel} · AL-TAḤWĪL AL-SHAHRĪ (~27,3 DIAS)</span><p class="muted" style="margin:6px 0 0; font-size:0.8rem;">Revolução Lunar de ${nomeNativo} indisponível para a data selecionada.</p></div>`;
@@ -2122,6 +2148,7 @@ window.RelacionamentosUI = (() => {
             : "";
         const planetas = Array.isArray(rl.planetasRL) ? rl.planetasRL : [];
         const sobreposicoes = Array.isArray(rl.sobreposicoes) ? rl.sobreposicoes : [];
+        const ascAspectos = getLunarReturnAscAspects(rl, nomeNativo);
         return `
           <div class="guide-note" style="margin:0; padding:14px; background:var(--bg-elevated); border-radius:12px; color:var(--text-primary); border:1px solid var(--border);">
             <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
@@ -2170,6 +2197,16 @@ window.RelacionamentosUI = (() => {
               <div style="margin-top:6px; padding-top:6px; border-top:1px dashed var(--border); font-size:0.76rem;">
                 <strong style="color:var(--accent-strong);">Sobreposições Exatas (RL × Natal):</strong>
                 ${sobreposicoes.map((s) => `<div style="margin-top:2px;">★ ${s}</div>`).join("")}
+              </div>` : ""}
+            ${ascAspectos.length ? `
+              <div style="margin-top:8px; padding-top:8px; border-top:1px dashed var(--border); font-size:0.76rem;">
+                <strong style="color:var(--accent-strong);">Ativações do ASC da Revolução Lunar no Mapa do Par (${ascAspectos.length}):</strong>
+                ${ascAspectos.map((ev) => `
+                  <div style="margin-top:6px; padding:8px 10px; border-radius:8px; background:var(--bg-card); border-left:3px solid var(--accent);">
+                    <div style="font-weight:700; color:var(--text-primary);">${ev.titulo || ""}</div>
+                    ${ev.detalhe ? `<div style="margin-top:3px; line-height:1.42;">${ev.detalhe}</div>` : ""}
+                    ${ev.significado ? `<div class="muted" style="margin-top:3px; line-height:1.42;"><strong>Significado:</strong> ${ev.significado}</div>` : ""}
+                  </div>`).join("")}
               </div>` : ""}
           </div>`;
     }
