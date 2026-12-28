@@ -1623,6 +1623,15 @@ window.RelacionamentosUI = (() => {
                   <h3>Cobertura desta Linha do Tempo</h3>
                   <p>Reúne os marcos do período atual (${anoRefPdf - 2} a ${anoRefPdf + 4}) entre <strong>${sin.mapaA.nome}</strong> e <strong>${sin.mapaB.nome}</strong>: Profecções Coincidentes, Firdaria Coincidente, Direções Primárias Cruzadas (OA/RA · Naibod), Ressonância Direta (Senhor do Ano Cruzado, Lotes Relacionais simultâneos, Eclipse Solar Compartilhado e Dod. DSC) e conjunções do <strong>ASC da Revolução Lunar</strong> (≤ 2°) com ângulos e planetas natais.</p>
                 </div>
+                ${(() => {
+                  if (!histAtualPdf.length) {
+                    return `<div class="editorial-block"><p>Nenhum contato histórico registrado para o período ${anoRefPdf - 2}–${anoRefPdf + 4}.</p></div>`;
+                  }
+                  const chunks = [];
+                  for (let i = 0; i < histAtualPdf.length; i += 18) {
+                    chunks.push(histAtualPdf.slice(i, i + 18));
+                  }
+                  return chunks.map((chunk) => `
                 <div class="table-card allow-split">
                   <table class="data-table tbl-hist">
                     <thead>
@@ -1633,15 +1642,16 @@ window.RelacionamentosUI = (() => {
                       </tr>
                     </thead>
                     <tbody>
-                      ${histAtualPdf.length ? histAtualPdf.map((ev) => `
+                      ${chunk.map((ev) => `
                         <tr>
                           <td><strong>${ev.mesAno || ev.ano}</strong><div style="font-size:7.1pt;color:${textMuted};margin-top:2px;">${ev.periodoDias || "—"}</div></td>
                           <td><strong>${ev.badge}</strong><div style="font-size:7.1pt;color:${textMuted};margin-top:2px;">${ev.idades || ""}</div></td>
                           <td><strong>${ev.titulo}</strong><div style="font-size:7.2pt;color:${textMuted};margin-top:2px;">${ev.detalhe || ""}</div>${ev.significado ? `<div style="font-size:7.3pt;margin-top:2px;"><em>Significado:</em> ${ev.significado}</div>` : ""}</td>
-                        </tr>`).join("") : `<tr><td colspan="3">Nenhum contato histórico registrado para o período ${anoRefPdf - 2}–${anoRefPdf + 4}.</td></tr>`}
+                        </tr>`).join("")}
                     </tbody>
                   </table>
-                </div>
+                </div>`).join("");
+                })()}
               </section>`;
               })()}` : "";
 
@@ -1704,25 +1714,21 @@ window.RelacionamentosUI = (() => {
                   <div class="rl-kpi-box"><span class="kicker">Senhor do Ano na RL</span><strong>${rl.senhorAno} · ${rl.senhorAnoPosRL} (C.${rl.senhorAnoCasaRL} RL)</strong></div>
                   <div class="rl-kpi-box"><span class="kicker">Lua no Retorno</span><strong>${rl.luaRLPos} (Casa ${rl.luaRLCasa} RL)</strong></div>
                 </div>
-                <div class="rl-two-col">
-                  ${svgRl ? `<div class="chart-cell rl-chart-cell"><span class="kicker" style="margin-bottom:5px;">MAPA DA REVOLUÇÃO LUNAR · ${nomeNativo.toUpperCase()}</span>${svgRl}</div>` : ""}
-                  <div>
-                    <h3 class="sub-heading" style="margin-top:0;">Planetas na Revolução Lunar (Casa RL / Natal)</h3>
-                    <div class="table-card">
-                      <table class="data-table tbl-rl-planets">
-                        <thead><tr><th>Planeta</th><th>Posição RL</th><th>Casa RL / Nat</th><th>Dignidades</th></tr></thead>
-                        <tbody>
-                          ${(rl.planetasRL || []).map((p) => `
-                            <tr style="${p.angularRL ? `background:${thBg}; font-weight:600;` : ""}">
-                              <td><strong>${p.nome}</strong>${p.angularRL ? " ★" : ""}</td>
-                              <td style="white-space:nowrap;">${p.formatado}${p.retrograde ? " ℞" : ""}</td>
-                              <td>C.${p.casaRL} / C.${p.casaNoNatal}</td>
-                              <td>${p.dignidades || "—"}</td>
-                            </tr>`).join("")}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
+                ${svgRl ? `<div class="chart-cell rl-chart-cell" style="margin:8px auto 12px; max-width:340px;"><span class="kicker" style="margin-bottom:5px;">MAPA DA REVOLUÇÃO LUNAR · ${nomeNativo.toUpperCase()}</span>${svgRl}</div>` : ""}
+                <h3 class="sub-heading">Planetas na Revolução Lunar (Casa RL / Natal)</h3>
+                <div class="table-card allow-split">
+                  <table class="data-table tbl-rl-planets">
+                    <thead><tr><th>Planeta</th><th>Posição RL</th><th>Casa RL / Nat</th><th>Dignidades</th></tr></thead>
+                    <tbody>
+                      ${(rl.planetasRL || []).map((p) => `
+                        <tr style="${p.angularRL ? `background:${thBg}; font-weight:600;` : ""}">
+                          <td><strong>${p.nome}</strong>${p.angularRL ? " ★" : ""}</td>
+                          <td style="white-space:nowrap;">${p.formatado}${p.retrograde ? " ℞" : ""}</td>
+                          <td>C.${p.casaRL} / C.${p.casaNoNatal}</td>
+                          <td>${p.dignidades || "—"}</td>
+                        </tr>`).join("")}
+                    </tbody>
+                  </table>
                 </div>
                 ${(rl.sobreposicoes || []).length ? `
                 <div class="editorial-block allow-flow" style="margin-top:8px;">
@@ -1924,17 +1930,8 @@ window.RelacionamentosUI = (() => {
       line-height: 1.35;
     }
     .rl-kpi-box strong { display: block; margin-top: 2px; color: ${textPrimary}; font-size: 8.2pt; }
-    .rl-two-col {
-      display: grid;
-      grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
-      gap: 10px;
-      align-items: start;
-      width: 100%;
-      max-width: 100%;
-      overflow: hidden;
-      break-inside: avoid;
-    }
-    .rl-chart-cell svg { max-width: 285px !important; width: 100% !important; height: auto !important; margin: 0 auto; display: block; }
+    .rl-chart-cell { break-inside: avoid; page-break-inside: avoid; }
+    .rl-chart-cell svg { max-width: 315px !important; width: 100% !important; height: auto !important; margin: 0 auto; display: block; }
     .tbl-rl-planets th:nth-child(1), .tbl-rl-planets td:nth-child(1) { width: 24%; }
     .tbl-rl-planets th:nth-child(2), .tbl-rl-planets td:nth-child(2) { width: 26%; white-space: nowrap; }
     .tbl-rl-planets th:nth-child(3), .tbl-rl-planets td:nth-child(3) { width: 20%; white-space: nowrap; }
@@ -2028,6 +2025,7 @@ window.RelacionamentosUI = (() => {
       box-shadow: 0 10px 30px rgba(0,0,0,${isDark ? "0.42" : "0.18"}) !important;
       background-color: ${bgSolid} !important;
       background-image: ${starBgSvg} !important;
+      overflow: hidden !important;
     }
     #pdf-floating-bar {
       position: fixed;
