@@ -77,6 +77,12 @@ window.RevolucaoLunarUI = (() => {
           <strong>Síntese do Mês Lunar (${d.dataInicioBR} às ${d.horaInicioBR}):</strong> ${d.sinteseMensal}
         </div>
 
+        ${(d.ordemPrioridade || []).length ? `
+          <div class="interp-item" style="margin-bottom:14px; border-left:3px solid var(--accent);">
+            <strong style="color:var(--accent-strong);">Ordem de Prioridade na Revolução Lunar (Os 4 Fatores que Mandam no Mês)</strong>
+            ${d.ordemPrioridade.map((f) => `<p style="margin-top:5px; font-size:0.81rem; line-height:1.46;"><strong>${f.ordem}. ${f.titulo}:</strong> ${f.texto}</p>`).join("")}
+          </div>` : ""}
+
         <div class="angles-grid" style="margin-bottom:14px;">
           <div class="angle-box"><span class="kicker">ASC da Revolução Lunar</span><strong>${d.ascRL} (Casa ${d.ascRLNaCasaNatal} natal)</strong></div>
           <div class="angle-box"><span class="kicker">Regente do Mês Lunar</span><strong>${d.regenteAscRL} (Casa ${d.regenteAscRLCasa} RL)</strong></div>
@@ -113,13 +119,58 @@ window.RevolucaoLunarUI = (() => {
               </table>
             </div>
 
-            ${(d.sobreposicoes || []).length ? `
+            ${d.luaRetornoAnalise ? `
               <div class="interp-item" style="margin-top:12px;">
-                <strong>Sobreposições Exatas (RL × Mapa Natal)</strong>
+                <strong>1. Posição da Lua de Retorno (Casa ${d.luaRetornoAnalise.casaRL} RL · Dignidade Natal: ${d.luaRetornoAnalise.dignidadeNatal})</strong>
+                <p style="margin-top:4px; font-size:0.81rem; line-height:1.48;">${d.luaRetornoAnalise.resumoInterpretativo || `A Lua retorna ao grau natal mantendo sua dignidade essencial, ativando a Casa ${d.luaRetornoAnalise.casaRL} da RL (${d.luaRetornoAnalise.temaCasaRL}).`}</p>
+                ${(d.luaRetornoAnalise.separativos || []).length ? `
+                  <div style="margin-top:8px;">
+                    <strong style="font-size:0.79rem; color:var(--accent-strong);">Aspectos Separativos (impulso recente já em curso):</strong>
+                    ${d.luaRetornoAnalise.separativos.map((a) => `<div style="margin-top:4px; font-size:0.8rem; line-height:1.45;">• <strong>${a.titulo || a.planeta}:</strong> ${a.interpretacao || a.texto}</div>`).join("")}
+                  </div>` : ""}
+                ${(d.luaRetornoAnalise.aplicativos || []).length ? `
+                  <div style="margin-top:8px;">
+                    <strong style="font-size:0.79rem; color:var(--accent-strong);">Aspectos Aplicativos (o que se desenrola nas próximas semanas):</strong>
+                    ${d.luaRetornoAnalise.aplicativos.map((a) => `<div style="margin-top:4px; font-size:0.8rem; line-height:1.45;">• <strong>${a.titulo || a.planeta}:</strong> ${a.interpretacao || a.texto}</div>`).join("")}
+                  </div>` : ""}
+              </div>` : ""}
+
+            ${d.destaquesAngulares ? `
+              <div class="interp-item" style="margin-top:10px;">
+                <strong>2. Senhor do Ano &amp; Planetas nos Ângulos (Casas 1, 10, 7, 4)</strong>
+                <p style="margin-top:4px; font-size:0.81rem;"><strong>Senhor do Ano (${d.destaquesAngulares.senhorAno}):</strong> atua na <strong>Casa ${d.destaquesAngulares.senhorAnoCasaRL} da RL</strong> (${d.destaquesAngulares.senhorAnoTema})${d.destaquesAngulares.senhorAnoAngular ? " — em casa angular de alto destaque!" : "."}${d.destaquesAngulares.regenteRS ? ` · <strong>Regente da RS (${d.destaquesAngulares.regenteRS}):</strong> Casa ${d.destaquesAngulares.regenteRSCasaRL} da RL.` : ""}</p>
+                ${(d.destaquesAngulares.angulares || []).length ? `<p style="margin-top:4px; font-size:0.8rem;"><strong>Agentes Angulares na RL:</strong> ${d.destaquesAngulares.angulares.map((p) => `${p.nome} (C.${p.casaRL}${p.pertoCuspide ? `, junto ao ${p.anguloProximo}` : ""})`).join(" · ")}</p>` : ""}
+              </div>` : ""}
+
+            ${(d.sobreposicoes || []).length ? `
+              <div class="interp-item" style="margin-top:10px;">
+                <strong>3. Sobreposições Exatas (RL × Natal &amp; Revolução Solar · orbe ≤ 2°–3°)</strong>
                 ${d.sobreposicoes.map((s) => `<p style="margin-top:4px; font-size:0.81rem;">★ ${s}</p>`).join("")}
               </div>` : ""}
           </div>
         </div>
+
+        ${(d.cronologiaInterna || []).length ? `
+          <div style="margin-top:16px; padding-top:14px; border-top:1px solid var(--border);">
+            <span class="kicker">CRONOLOGIA INTERNA DO MÊS (~27,3 DIAS)</span>
+            <h3 class="qe-heading" style="margin:2px 0 6px;">Movimento da Lua na Revolução Lunar (${d.cronologiaInterna.length} gatilhos)</h3>
+            <p class="muted" style="font-size:0.8rem; margin:0 0 10px;">Datas exatas em que a Lua em trânsito cruza os ângulos da Revolução Lunar (ASC, MC, DSC, IC) ou ativa por conjunção, quadratura ou oposição os planetas em destaque do mês.</p>
+            <div class="table-wrap card-scroll" style="max-height:320px;">
+              <table class="data-table" style="font-size:0.79rem;">
+                <thead><tr><th>Data &amp; Hora</th><th>Lua em Trânsito</th><th>Gatilho</th><th>Destaque</th><th>Leitura Prática</th></tr></thead>
+                <tbody>
+                  ${d.cronologiaInterna.map((ev) => `
+                    <tr style="${ev.tipo === "angulo" ? "background:var(--accent-soft);" : ""}">
+                      <td style="white-space:nowrap;"><strong>${ev.dataBR}</strong> <span class="muted">${ev.horaBR}</span></td>
+                      <td style="white-space:nowrap;">${ev.luaPos}</td>
+                      <td style="white-space:nowrap;"><strong>${ev.simbolo} ${ev.alvo}</strong></td>
+                      <td><span class="pill ${ev.prioridade === "alta" ? "pill-ok" : (ev.prioridade === "cautela" ? "pill-warn" : "")}">${ev.prioridadeLabel || ev.papel}</span><div class="muted" style="font-size:0.71rem; margin-top:2px;">${ev.papel}</div></td>
+                      <td>${ev.descricao}</td>
+                    </tr>`).join("")}
+                </tbody>
+              </table>
+            </div>
+          </div>` : ""}
       </section>
     `;
 

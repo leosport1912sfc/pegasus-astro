@@ -3,6 +3,7 @@ const { norm360, getPlanetLon } = require("./ephemeris");
 const { SIGNS, decomposeLon } = require("./traditional");
 const { angularDiff } = require("./today");
 const { buildWholeSignDiagramSVG } = require("../public/js/chart-wheel");
+const { calculateLunarReturn } = require("./lunar-return");
 
 const ZR_YEARS = {
     Áries: 15, Touro: 8, Gêmeos: 20, Câncer: 25,
@@ -575,6 +576,19 @@ function buildPredictiveBulletinHTML(mapa, calculo, extra, options = {}) {
         natalDiagramSvg = "";
     }
 
+    let rlData = null;
+    let rlDiagramSvg = "";
+    try {
+        const refDt = options.dataReferencia ? new Date(`${options.dataReferencia}T12:00:00Z`) : new Date();
+        rlData = calculateLunarReturn(calculo, mapa, isNaN(refDt.getTime()) ? new Date() : refDt);
+        if (rlData && rlData.chartRL) {
+            rlDiagramSvg = buildWholeSignDiagramSVG({ ...rlData.chartRL, nomeMapa: `RL ${mapa.nome} (${rlData.dataInicioBR})` }, { theme });
+        }
+    } catch (_) {
+        rlData = null;
+        rlDiagramSvg = "";
+    }
+
     const cleanAspectText = (txt = "") => String(txt)
         .replace(/\s*Pela Regra de Ouro, ativar .*?movimenta diretamente relacionamentos\.?/gi, "")
         .replace(/\s*Sincronizado ao ciclo anual \(.*?\)\./gi, "")
@@ -980,6 +994,57 @@ function buildPredictiveBulletinHTML(mapa, calculo, extra, options = {}) {
           </ul>
         </div>`).join("")}
     </section>
+
+    ${rlData ? `
+    <!-- SEÇÃO 5: REVOLUÇÃO LUNAR MENSAL & CRONOLOGIA INTERNA -->
+    <section class="page-break">
+      <span class="kicker">SEÇÃO 5 · AL-TAḤWĪL AL-SHAHRĪ (~27,3 DIAS)</span>
+      <h2 class="chapter-title">Revolução Lunar Mensal (${rlData.dataInicioBR} a ${rlData.dataFimBR})</h2>
+      <div class="editorial-block allow-flow">
+        <h3>Síntese do Mês Lunar (${rlData.dataInicioBR} às ${rlData.horaInicioBR} · Seita ${rlData.seitaRL})</h3>
+        <p>${rlData.sinteseMensal || ""}</p>
+        <p style="margin-top:4px;"><strong>ASC da RL:</strong> ${rlData.ascRL} (Casa ${rlData.ascRLNaCasaNatal} natal) · <strong>Regente do Mês:</strong> ${rlData.regenteAscRL} (C.${rlData.regenteAscRLCasa} RL) · <strong>Senhor do Ano na RL:</strong> ${rlData.senhorAno} (${rlData.senhorAnoPosRL}, C.${rlData.senhorAnoCasaRL} RL) · <strong>Lua:</strong> ${rlData.luaRLPos} (C.${rlData.luaRLCasa} RL).</p>
+      </div>
+      ${(rlData.ordemPrioridade || []).length ? `
+      <div class="editorial-block allow-flow" style="margin-top:6px;">
+        <h3>Ordem de Prioridade na Revolução Lunar (Os 4 Fatores que Mandam no Mês)</h3>
+        ${rlData.ordemPrioridade.map((f) => `<p style="margin:2.5px 0;"><strong>${f.ordem}. ${f.titulo}:</strong> ${f.texto}</p>`).join("")}
+      </div>` : ""}
+      ${rlDiagramSvg ? `<div class="chart-box-pdf">${rlDiagramSvg}</div>` : ""}
+      ${rlData.luaRetornoAnalise ? `
+      <div class="editorial-block allow-flow" style="margin-top:6px;">
+        <h3>1. Posição da Lua de Retorno (Casa ${rlData.luaRetornoAnalise.casaRL} RL · Dignidade Natal: ${rlData.luaRetornoAnalise.dignidadeNatal})</h3>
+        <p style="margin:2px 0;">${rlData.luaRetornoAnalise.resumoInterpretativo || `Palco cotidiano do mês: ${rlData.luaRetornoAnalise.temaCasaRL}.`}</p>
+        ${(rlData.luaRetornoAnalise.separativos || []).length ? `
+          <p style="margin:4px 0 2px;"><strong>Aspectos Separativos (já em curso):</strong></p>
+          ${rlData.luaRetornoAnalise.separativos.map((a) => `<p style="margin:2px 0;">• <strong>${a.titulo || a.planeta}:</strong> ${a.interpretacao || a.texto}</p>`).join("")}` : ""}
+        ${(rlData.luaRetornoAnalise.aplicativos || []).length ? `
+          <p style="margin:4px 0 2px;"><strong>Aspectos Aplicativos (próximas semanas):</strong></p>
+          ${rlData.luaRetornoAnalise.aplicativos.map((a) => `<p style="margin:2px 0;">• <strong>${a.titulo || a.planeta}:</strong> ${a.interpretacao || a.texto}</p>`).join("")}` : ""}
+      </div>` : ""}
+      ${(rlData.sobreposicoes || []).length ? `
+      <div class="editorial-block allow-flow" style="margin-top:6px;">
+        <h3>2. Sobreposições Exatas (RL × Natal &amp; Revolução Solar)</h3>
+        ${rlData.sobreposicoes.map((s) => `<p style="margin:2px 0;">★ ${s}</p>`).join("")}
+      </div>` : ""}
+      ${(rlData.cronologiaInterna || []).length ? `
+      <h3 style="margin-top:8px;">Cronologia Interna do Mês — Movimento da Lua na RL (${rlData.cronologiaInterna.length} gatilhos)</h3>
+      <div class="table-card allow-split">
+        <table class="data-table">
+          <thead><tr><th>Data &amp; Hora</th><th>Lua em Trânsito</th><th>Gatilho</th><th>Destaque</th><th>Leitura Prática</th></tr></thead>
+          <tbody>
+            ${rlData.cronologiaInterna.map((ev) => `
+              <tr style="${ev.tipo === "angulo" ? `background:${thBg}; font-weight:600;` : ""}">
+                <td style="white-space:nowrap;"><strong>${ev.dataBR}</strong> ${ev.horaBR}</td>
+                <td style="white-space:nowrap;">${ev.luaPos}</td>
+                <td style="white-space:nowrap;">${ev.simbolo} ${ev.alvo}</td>
+                <td>${ev.papel}</td>
+                <td>${ev.descricao}</td>
+              </tr>`).join("")}
+          </tbody>
+        </table>
+      </div>` : ""}
+    </section>` : ""}
   </div>
 
   <script>

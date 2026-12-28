@@ -1633,47 +1633,98 @@ function calcHistoricalInterChartContacts(calcA, mapaA, calcB, mapaB, lotsA, lot
     const fmtMesAno = (dt) => `${MESES_FULL[dt.getUTCMonth()]} de ${dt.getUTCFullYear()}`;
 
     const describeMeaning = (nome1, nome2, tipo) => {
-        const s = `${nome1} ${nome2}`.toLowerCase();
+        const n1 = String(nome1 || "").toLowerCase();
+        const n2 = String(nome2 || "").toLowerCase();
+        const s = `${n1} ${n2}`;
+
+        const ctxSuffix = (t) => {
+            if (t === "revolucao_lunar") {
+                return " No ciclo da Revolução Lunar (al-Taḥwīl al-Shahrī), esse contato atua de forma imediata e prática ao longo das quatro semanas seguintes.";
+            }
+            if (t === "senhor_do_ano") {
+                return " Por envolver o Senhor do Ano (Ṣāḥib al-Sana), o tema anual de um nativo encontra expressão concreta e visível na vida do outro.";
+            }
+            if (t === "direcao_primaria") {
+                return " Nas Direções Primárias (Tasyīr), trata-se de um marco estrutural de longo alcance que amadurece decisões e viradas biográficas.";
+            }
+            if (t === "lote_simultaneo") {
+                return " A ativação simultânea pelos regentes anuais de ambos reforça a sincronia do momento e amplia a receptividade mútua.";
+            }
+            return "";
+        };
+
+        const extra = ctxSuffix(tipo);
+
         if (tipo === "encontro_identico") {
-            return `Convergência rara de sincronia mútua: o mesmo ponto (${nome1}) de ambos encontra-se no mesmo grau do zodíaco, criando um marco biográfico de forte espelhamento, reconhecimento imediato e alinhamento de destino.`;
+            return `Convergência rara de sincronia mútua: o mesmo ponto (${nome1}) de ambos os mapas encontra-se no mesmo grau do zodíaco, criando um marco biográfico de forte espelhamento, reconhecimento imediato e alinhamento de destino.`;
         }
         if (s.includes("san") || s.includes("sizígia")) {
-            return "Ativação pela Sizígia Pré-Natal (SAN): toca a lunação anterior ao nascimento (Māshāʾallāh / Ibn Ezra), despertando reconhecimento imediato e vínculos de forte marca vital.";
+            return `Ativação pela Sizígia Pré-Natal (SAN): toca o grau da lunação anterior ao nascimento (Māshāʾallāh / Ibn Ezra), despertando reconhecimento imediato, afinidade profunda e vínculos de forte marca vital.${extra}`;
         }
         if (s.includes("vértex") || s.includes("vertex")) {
-            return "Ativação do eixo do Vértex (Ponto do Destino): marca encontros imprevistos, viradas súbitas de trajetória e sincronicidades que aproximam os dois caminhos.";
+            return `Ativação do eixo do Vértex (Ponto do Destino): assinala encontros imprevistos, viradas súbitas de trajetória e sincronicidades marcantes que aproximam os dois caminhos.${extra}`;
         }
-        if (s.includes("casamento") && !s.includes("facilidade")) {
-            return "Ativação direta de compromisso e formalização: janela clássica de noivado, casamento, morar junto ou decisões sérias que definem o futuro do casal.";
+        if ((s.includes("casamento") && !s.includes("facilidade")) || s.includes("núpcias") || s.includes("celebração")) {
+            return `Ativação direta de compromisso e formalização: janela clássica de noivado, casamento, vida em comum ou decisões maduras que consolidam o futuro do casal.${extra}`;
+        }
+        if (s.includes("filhos") || s.includes("awlād")) {
+            return `Ativação do Lote dos Filhos (Sahm al-Awlād): desperta temas de fecundidade, projetos criativos conjuntos, construção familiar e continuidade afetiva.${extra}`;
         }
         if (s.includes("união") || s.includes("facilidade")) {
-            return "Abertura de caminhos para encontro e aproximação: favorece cruzar caminhos, reencontros espontâneos e fluidez para engatar ou retomar um vínculo sem entraves.";
+            return `Abertura de caminhos para encontro e aproximação: favorece cruzar caminhos, reencontros espontâneos e fluidez prática para iniciar ou retomar o vínculo sem entraves.${extra}`;
         }
         if (s.includes("eros") || s.includes("amor e prazer")) {
-            return "Despertar de química, magnetismo e romance: período favorável a paixão, reaproximação afetiva, início de namoro ou renovação intensa do desejo e contentamento mútuo.";
+            return `Despertar de química, magnetismo e romance: período altamente favorável à paixão, à reaproximação afetiva, ao início de namoro ou à renovação do desejo e do contentamento mútuo.${extra}`;
         }
         if (s.includes("fortuna")) {
-            return "Sincronia pelo Lote da Fortuna (Tychē): alinha o cotidiano, o bem-estar físico e as condições materiais de ambos, favorecendo convivência próspera e apoio prático.";
+            return `Sincronia pelo Lote da Fortuna (Sahm al-Saʿāda): alinha o cotidiano, o bem-estar físico e as condições materiais de ambos, favorecendo convivência próspera e apoio mútuo concreto.${extra}`;
         }
         if (s.includes("nodo norte")) {
-            return "Ativação pelo Nodo Norte (Cabeça do Dragão): amplifica oportunidades de união, acelera aproximações marcantes e expande o horizonte compartilhado.";
+            return `Ativação pelo Nodo Norte (Raʾs al-Tinnīn — Cabeça do Dragão): amplifica oportunidades de união, acelera aproximações marcantes e expande o horizonte compartilhado pelo par.${extra}`;
         }
         if (s.includes("nodo sul")) {
-            return "Ativação pelo Nodo Sul (Cauda do Dragão): pede depuração de padrões antigos, clareza de limites e resgate maduro de vínculos com história em comum.";
+            return `Ativação pelo Nodo Sul (Dhanab al-Tinnīn — Cauda do Dragão): convida à depuração de padrões antigos, à clareza de limites e ao resgate maduro de vínculos com história em comum.${extra}`;
         }
         if (s.includes("dod.")) {
-            return "Ativação pela Dodecatemória (12ª Parte): desperta afinidades sutis e traços discretos do par que normalmente ficam nos bastidores, trazendo revelações afetivas.";
+            return `Ativação pela Dodecatemória (12ª Parte): traz à tona afinidades sutis e traços discretos do par que normalmente permanecem nos bastidores, gerando revelações afetivas importantes.${extra}`;
         }
-        if (s.includes("dsc") || s.includes("reg. c7")) {
-            return "Ativação do eixo de parceria (Casa 7): momento propício para encontro decisivo, reencontro marcante ou transição de amizade para relacionamento assumido.";
+        if (s.includes("dsc") || s.includes("descendente") || s.includes("reg. c7") || s.includes("regente c7")) {
+            return `Ativação direta do eixo de parceria (Casa 7): momento propício para encontro decisivo, reencontro marcante, conversa definidora ou transição de proximidade para relacionamento assumido.${extra}`;
+        }
+        if (s.includes("mc") || s.includes("meio do céu")) {
+            return `Ativação do Meio do Céu (MC — Casa 10): confere visibilidade pública, reconhecimento social e peso concreto ao vínculo, favorecendo decisões assumidas abertamente ou metas compartilhadas.${extra}`;
+        }
+        if (s.includes("ic") || s.includes("fundo do céu")) {
+            return `Ativação do Fundo do Céu (IC — Casa 4): toca as raízes emocionais, a intimidade do lar e o senso de pertencimento, favorecendo acolhimento profundo, confiança privada e construção de base familiar.${extra}`;
         }
         if (s.includes("vênus")) {
-            return "Toque direto do significador natural do amor: favorece concórdia, declarações de afeto, cura de distâncias e abertura emocional genuína.";
+            return `Toque direto de Vênus (significador natural do amor): favorece concórdia, encanto mútuo, declarações de afeto, cura de distâncias e abertura emocional genuína.${extra}`;
         }
-        if (s.includes("sol") || s.includes("lua")) {
-            return "Alinhamento dos luminares: traz clareza de propósito, acolhimento cotidiano e sintonia prática entre o ritmo de vida e os planos de ambos.";
+        if (s.includes("sol") && s.includes("lua")) {
+            return `Alinhamento clássico dos luminares (Sol e Lua): harmoniza propósito de vida e sensibilidade cotidiana, gerando clareza de intenções, acolhimento recíproco e forte sintonia prática.${extra}`;
         }
-        return "Contato estrutural de alta relevância: coloca os dois nativos na mesma sintonia temporal, favorecendo iniciativas concretas e aproximação.";
+        if (s.includes("sol")) {
+            return `Ativação solar direta: ilumina o vínculo com clareza de propósito, vitalidade e franqueza, retirando dúvidas e trazendo maior presença consciente entre ambos.${extra}`;
+        }
+        if (s.includes("lua")) {
+            return `Ativação lunar direta: aprofunda a sintonia emocional, a empatia e o ritmo cotidiano do par, favorecendo gestos de cuidado, proximidade afetiva e acolhimento espontâneo.${extra}`;
+        }
+        if (s.includes("júpiter")) {
+            return `Contato benéfico de Júpiter (o Grande Benéfico): amplia a boa vontade, a generosidade e a confiança mútua, abrindo portas para crescimento conjunto, otimismo e proteção ao vínculo.${extra}`;
+        }
+        if (s.includes("saturno")) {
+            return `Contato estrutural de Saturno: traz seriedade, senso de responsabilidade e busca por solidez duradoura; pede paciência, maturidade e clareza de compromissos para consolidar a relação em bases firmes.${extra}`;
+        }
+        if (s.includes("marte")) {
+            return `Ativação intensa de Marte: eleva o magnetismo, a coragem e a iniciativa direta para agir ou buscar contato; convém dosar o ritmo com calma para evitar precipitação ou atritos desnecessários.${extra}`;
+        }
+        if (s.includes("mercúrio")) {
+            return `Contato direto de Mercúrio: estimula mensagens, conversas esclarecedoras, afinidade intelectual e acordos práticos, facilitando reaproximações por meio do diálogo objetivo.${extra}`;
+        }
+        if (s.includes("asc") || s.includes("ascendente")) {
+            return `Ativação direta do Ascendente (Casa 1): impacta a presença pessoal, a identidade e a iniciativa de um nativo diante do outro, gerando reconhecimento imediato e forte foco presencial.${extra}`;
+        }
+        return `Contato estrutural de alta relevância: coloca os dois nativos na mesma sintonia temporal, favorecendo iniciativas concretas, alinhamento de prioridades e aproximação consistente.${extra}`;
     };
 
     const getCorePoints = (calc, lots, reg7, sanObj) => {
@@ -1755,7 +1806,7 @@ function calcHistoricalInterChartContacts(calcA, mapaA, calcB, mapaB, lotsA, lot
                         idades: `${mapaA.nome}: ${ageA}a · ${mapaB.nome}: ${ageB}a`,
                         titulo: `${pSrc.nome} (${srcNome}) dirigido alcança ${pDst.nome} natal (${dstNome})`,
                         detalhe: `Arco equatorial primário (OA/RA) de ${arco.toFixed(1)}° levando ${pSrc.nome} de ${srcNome} à conjunção com ${pDst.nome} natal de ${dstNome} (${decomposeLon(pDst.lon).formatado}).`,
-                        significado: describeMeaning(pSrc.nome, pDst.nome, "direcao_cruzada")
+                        significado: describeMeaning(pSrc.nome, pDst.nome, "direcao_primaria")
                     });
                 }
             }
@@ -2118,7 +2169,7 @@ function calcHistoricalInterChartContacts(calcA, mapaA, calcB, mapaB, lotsA, lot
                                 idades: `${mapaA.nome}: ${ageA}a · ${mapaB.nome}: ${ageB}a`,
                                 titulo: `Senhor do Ano de ${ld.dono} (${ld.planeta}) em conjunção exata a ${pt.nome} de ${ld.outroDono}`,
                                 detalhe: `Ativa diretamente o regente anual de ${ld.dono} sobre ${pt.nome} de ${ld.outroDono} (${pt.posFmt}, orbe ${orb.toFixed(1)}°), abrindo oportunidade concreta de contato ou definição — trazendo ${cfg.acao}.`,
-                                significado: describeMeaning(ld.planeta, pt.nome, "direcao_cruzada")
+                                significado: describeMeaning(ld.planeta, pt.nome, "senhor_do_ano")
                             });
                             break;
                         }
@@ -2179,7 +2230,7 @@ function calcHistoricalInterChartContacts(calcA, mapaA, calcB, mapaB, lotsA, lot
                                 idades: `${mapaA.nome}: ${ageA}a · ${mapaB.nome}: ${ageB}a`,
                                 titulo: `${cb.tituloPrefix} ${pLabel} de ${mapaA.nome} e ${mapaB.nome}`,
                                 detalhe: `${hA.planeta} (${cb.roleA} de ${mapaA.nome}) toca ${pLabel} de ${mapaA.nome} (${lotA.posFmt}, orbe ${hA.orb.toFixed(1)}°) e ${hB.planeta} (${cb.roleB} de ${mapaB.nome}) toca ${pLabel} de ${mapaB.nome} (${lotB.posFmt}, orbe ${hB.orb.toFixed(1)}°) no mesmo período.`,
-                                significado: describeMeaning(hA.planeta, pLabel, "direcao_cruzada")
+                                significado: describeMeaning(hA.planeta, pLabel, "lote_simultaneo")
                             });
                         }
                     }
@@ -2383,7 +2434,7 @@ function calcHistoricalInterChartContacts(calcA, mapaA, calcB, mapaB, lotsA, lot
                                 idades: `${mapaA.nome}: ${ageA}a · ${mapaB.nome}: ${ageB}a`,
                                 titulo: `★ ASC da Revolução Lunar de ${ch.dono} (${lr.ascFormatado}) ☌ ${alvoLabel} (${orb.toFixed(1)}°) — ativação direta neste ciclo lunar.`,
                                 detalhe: `Revolução Lunar em ${lr.dataBR} às ${lr.horaBR}: o Ascendente lunar ativa diretamente ${alvoLabel} (${decomposeLon(pt.lon).formatado}), trazendo foco prático e abertura para encontros ou definições nas 4 semanas seguintes.`,
-                                significado: describeMeaning("ASC", pt.nome, "direcao_cruzada")
+                                significado: describeMeaning("ASC", pt.nome, "revolucao_lunar")
                             });
                         }
                     }

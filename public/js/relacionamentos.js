@@ -1714,6 +1714,11 @@ window.RelacionamentosUI = (() => {
                   <h3>Síntese do Mês Lunar (${rl.dataInicioBR} às ${rl.horaInicioBR} · Seita ${rl.seitaRL})</h3>
                   <p>${rl.sinteseMensal || ""}</p>
                 </div>
+                ${(rl.ordemPrioridade || []).length ? `
+                <div class="editorial-block allow-flow" style="margin-top:6px;">
+                  <h3>Ordem de Prioridade na Revolução Lunar (Os 4 Fatores que Mandam no Mês)</h3>
+                  ${rl.ordemPrioridade.map((f) => `<p style="margin:3px 0;"><strong>${f.ordem}. ${f.titulo}:</strong> ${f.texto}</p>`).join("")}
+                </div>` : ""}
                 <div class="rl-kpi-grid">
                   <div class="rl-kpi-box"><span class="kicker">ASC da Revolução Lunar</span><strong>${rl.ascRL} (Casa ${rl.ascRLNaCasaNatal} natal)</strong></div>
                   <div class="rl-kpi-box"><span class="kicker">Regente do Mês Lunar</span><strong>${rl.regenteAscRL} (Casa ${rl.regenteAscRLCasa} RL)</strong></div>
@@ -1736,9 +1741,20 @@ window.RelacionamentosUI = (() => {
                     </tbody>
                   </table>
                 </div>
+                ${rl.luaRetornoAnalise ? `
+                <div class="editorial-block allow-flow" style="margin-top:8px;">
+                  <h3>Lua de Retorno (Casa ${rl.luaRetornoAnalise.casaRL} RL · Dignidade Natal: ${rl.luaRetornoAnalise.dignidadeNatal})</h3>
+                  <p style="margin:3px 0;">${rl.luaRetornoAnalise.resumoInterpretativo || `Campo prático do mês: ${rl.luaRetornoAnalise.temaCasaRL}.`}</p>
+                  ${(rl.luaRetornoAnalise.separativos || []).length ? `
+                    <p style="margin:5px 0 2px;"><strong>Aspectos Separativos (impulso recente em curso):</strong></p>
+                    ${rl.luaRetornoAnalise.separativos.map((a) => `<p style="margin:2px 0;">• <strong>${a.titulo || a.planeta}:</strong> ${a.interpretacao || a.texto}</p>`).join("")}` : ""}
+                  ${(rl.luaRetornoAnalise.aplicativos || []).length ? `
+                    <p style="margin:5px 0 2px;"><strong>Aspectos Aplicativos (próximas semanas):</strong></p>
+                    ${rl.luaRetornoAnalise.aplicativos.map((a) => `<p style="margin:2px 0;">• <strong>${a.titulo || a.planeta}:</strong> ${a.interpretacao || a.texto}</p>`).join("")}` : ""}
+                </div>` : ""}
                 ${(rl.sobreposicoes || []).length ? `
                 <div class="editorial-block allow-flow" style="margin-top:8px;">
-                  <h3>Sobreposições Exatas (Revolução Lunar × Mapa Natal de ${nomeNativo})</h3>
+                  <h3>Sobreposições Exatas (Revolução Lunar × Natal &amp; Solar de ${nomeNativo})</h3>
                   ${rl.sobreposicoes.map((s) => `<p style="margin:3px 0;">★ ${s}</p>`).join("")}
                 </div>` : ""}
                 ${(() => {
@@ -1755,6 +1771,21 @@ window.RelacionamentosUI = (() => {
                     </div>`).join("")}
                 </div>`;
                 })()}
+                ${(rl.cronologiaInterna || []).length ? `
+                <h3 class="sub-heading" style="margin-top:10px;">Cronologia Interna do Mês — Movimento da Lua na RL (${rl.cronologiaInterna.length} gatilhos)</h3>
+                <div class="table-card allow-split">
+                  <table class="data-table tbl-rl-crono">
+                    <thead><tr><th>Data &amp; Hora</th><th>Gatilho &amp; Prioridade</th><th>Leitura Prática</th></tr></thead>
+                    <tbody>
+                      ${rl.cronologiaInterna.map((ev) => `
+                        <tr style="${ev.prioridade === "alta" ? `background:${thBg};` : ""}">
+                          <td><strong>${ev.dataBR}</strong><br/><span style="font-size:0.85em; opacity:0.8;">${ev.horaBR}</span></td>
+                          <td><strong>${ev.simbolo} ${ev.alvo}</strong><br/><span style="font-size:0.82em; font-weight:600;">${ev.prioridadeLabel || ev.papel}</span><br/><span style="font-size:0.8em; opacity:0.82;">${ev.papel} · Lua ${ev.luaPos}</span></td>
+                          <td>${ev.descricao || ""}</td>
+                        </tr>`).join("")}
+                    </tbody>
+                  </table>
+                </div>` : ""}
               </section>`;
             };
 
@@ -1986,6 +2017,11 @@ window.RelacionamentosUI = (() => {
     .tbl-rl-planets th:nth-child(2), .tbl-rl-planets td:nth-child(2) { width: 26%; white-space: nowrap; }
     .tbl-rl-planets th:nth-child(3), .tbl-rl-planets td:nth-child(3) { width: 20%; white-space: nowrap; }
     .tbl-rl-planets th:nth-child(4), .tbl-rl-planets td:nth-child(4) { width: 30%; }
+    .tbl-rl-crono { table-layout: fixed; width: 100%; }
+    .tbl-rl-crono th, .tbl-rl-crono td { white-space: normal !important; word-wrap: break-word; overflow-wrap: break-word; vertical-align: top; }
+    .tbl-rl-crono th:nth-child(1), .tbl-rl-crono td:nth-child(1) { width: 14%; }
+    .tbl-rl-crono th:nth-child(2), .tbl-rl-crono td:nth-child(2) { width: 25%; }
+    .tbl-rl-crono th:nth-child(3), .tbl-rl-crono td:nth-child(3) { width: 61%; }
     .pdf-conv-card {
       background: ${blockBg};
       border: 1px solid ${tableBorder};
@@ -2149,6 +2185,7 @@ window.RelacionamentosUI = (() => {
         const planetas = Array.isArray(rl.planetasRL) ? rl.planetasRL : [];
         const sobreposicoes = Array.isArray(rl.sobreposicoes) ? rl.sobreposicoes : [];
         const ascAspectos = getLunarReturnAscAspects(rl, nomeNativo);
+        const cronologia = Array.isArray(rl.cronologiaInterna) ? rl.cronologiaInterna : [];
         return `
           <div class="guide-note" style="margin:0; padding:14px; background:var(--bg-elevated); border-radius:12px; color:var(--text-primary); border:1px solid var(--border);">
             <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
@@ -2159,6 +2196,11 @@ window.RelacionamentosUI = (() => {
               <span class="pill">${rl.seitaRL ? `Seita ${rl.seitaRL}` : "Ciclo Lunar"}</span>
             </div>
             ${rl.sinteseMensal ? `<p style="font-size:0.8rem; line-height:1.48; margin:0 0 10px;">${rl.sinteseMensal}</p>` : ""}
+            ${(rl.ordemPrioridade || []).length ? `
+              <div style="margin:0 0 10px; padding:9px 11px; border-radius:8px; background:var(--bg-card); border-left:3px solid var(--accent); font-size:0.75rem; line-height:1.44;">
+                <strong style="color:var(--accent-strong);">Ordem de Prioridade (Os 4 Fatores que Mandam no Mês):</strong>
+                ${rl.ordemPrioridade.map((f) => `<div style="margin-top:4px;"><strong>${f.ordem}. ${f.titulo}:</strong> ${f.texto}</div>`).join("")}
+              </div>` : ""}
             <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:6px; margin-bottom:10px; font-size:0.76rem;">
               <div style="padding:7px 9px; border-radius:8px; background:var(--bg-card); border:1px solid var(--border);">
                 <div class="muted" style="font-size:0.68rem;">ASC DA REVOLUÇÃO LUNAR</div>
@@ -2193,9 +2235,24 @@ window.RelacionamentosUI = (() => {
                   </tbody>
                 </table>
               </div>` : ""}
+            ${rl.luaRetornoAnalise ? `
+              <div style="margin-top:8px; padding-top:8px; border-top:1px dashed var(--border); font-size:0.76rem; line-height:1.45;">
+                <strong style="color:var(--accent-strong);">Lua de Retorno (Casa ${rl.luaRetornoAnalise.casaRL} RL · Dignidade Natal: ${rl.luaRetornoAnalise.dignidadeNatal}):</strong>
+                <div style="margin-top:3px;">${rl.luaRetornoAnalise.resumoInterpretativo || `Palco prático do mês: ${rl.luaRetornoAnalise.temaCasaRL}.`}</div>
+                ${(rl.luaRetornoAnalise.separativos || []).length ? `
+                  <div style="margin-top:5px;">
+                    <strong>Separativos (em curso):</strong>
+                    ${rl.luaRetornoAnalise.separativos.map((a) => `<div class="muted" style="margin-top:3px;">• <strong>${a.titulo || a.planeta}:</strong> ${a.interpretacao || a.texto}</div>`).join("")}
+                  </div>` : ""}
+                ${(rl.luaRetornoAnalise.aplicativos || []).length ? `
+                  <div style="margin-top:5px;">
+                    <strong>Aplicativos (próximas semanas):</strong>
+                    ${rl.luaRetornoAnalise.aplicativos.map((a) => `<div style="margin-top:3px;">• <strong>${a.titulo || a.planeta}:</strong> ${a.interpretacao || a.texto}</div>`).join("")}
+                  </div>` : ""}
+              </div>` : ""}
             ${sobreposicoes.length ? `
               <div style="margin-top:6px; padding-top:6px; border-top:1px dashed var(--border); font-size:0.76rem;">
-                <strong style="color:var(--accent-strong);">Sobreposições Exatas (RL × Natal):</strong>
+                <strong style="color:var(--accent-strong);">Sobreposições Exatas (RL × Natal &amp; Solar):</strong>
                 ${sobreposicoes.map((s) => `<div style="margin-top:2px;">★ ${s}</div>`).join("")}
               </div>` : ""}
             ${ascAspectos.length ? `
@@ -2207,6 +2264,26 @@ window.RelacionamentosUI = (() => {
                     ${ev.detalhe ? `<div style="margin-top:3px; line-height:1.42;">${ev.detalhe}</div>` : ""}
                     ${ev.significado ? `<div class="muted" style="margin-top:3px; line-height:1.42;"><strong>Significado:</strong> ${ev.significado}</div>` : ""}
                   </div>`).join("")}
+              </div>` : ""}
+            ${cronologia.length ? `
+              <div style="margin-top:8px; padding-top:8px; border-top:1px dashed var(--border); font-size:0.75rem;">
+                <strong style="color:var(--accent-strong);">Cronologia Interna do Mês — Movimento da Lua na RL (${cronologia.length}):</strong>
+                <div class="table-wrap" style="margin-top:6px; max-height:280px; overflow:auto;">
+                  <table class="data-table" style="font-size:0.73rem;">
+                    <thead><tr><th>Data &amp; Hora</th><th>Gatilho &amp; Interpretação</th><th>Papel</th></tr></thead>
+                    <tbody>
+                      ${cronologia.map((ev) => `
+                        <tr style="${ev.tipo === "angulo" ? "background:var(--accent-soft);" : ""}">
+                          <td style="white-space:nowrap; vertical-align:top;"><strong>${ev.dataBR}</strong><div class="muted" style="font-size:0.69rem;">${ev.horaBR}</div></td>
+                          <td style="line-height:1.4;">
+                            <strong>${ev.simbolo} ${ev.alvo}</strong> <span class="muted" style="font-size:0.69rem;">(Lua ${ev.luaPos})</span>
+                            ${ev.descricao ? `<div style="margin-top:2px; font-size:0.71rem;">${ev.descricao}</div>` : ""}
+                          </td>
+                          <td style="vertical-align:top;"><span class="pill ${ev.prioridade === "alta" ? "pill-ok" : (ev.prioridade === "cautela" ? "pill-warn" : "")}" style="font-size:0.66rem;">${ev.prioridadeLabel || ev.papel}</span><div class="muted" style="font-size:0.68rem; margin-top:2px;">${ev.papel}</div></td>
+                        </tr>`).join("")}
+                    </tbody>
+                  </table>
+                </div>
               </div>` : ""}
           </div>`;
     }
