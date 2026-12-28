@@ -1531,6 +1531,7 @@ window.RelacionamentosUI = (() => {
             const accent = isDark ? "#d4a64e" : "#a2711f";
             const accentStrong = isDark ? "#f0d58e" : "#6e480c";
             const blockBg = isDark ? "rgba(33, 46, 70, 0.62)" : "rgba(255, 250, 238, 0.72)";
+            const cardBg = isDark ? "rgba(33, 46, 70, 0.92)" : "rgba(252, 249, 242, 0.94)";
             const zebraBg = isDark ? "rgba(255, 255, 255, 0.035)" : "rgba(154, 114, 46, 0.045)";
             const thBg = isDark ? "rgba(226, 178, 86, 0.14)" : "rgba(154, 114, 46, 0.13)";
             const tableBorder = isDark ? "rgba(226, 178, 86, 0.25)" : "rgba(154, 114, 46, 0.30)";
