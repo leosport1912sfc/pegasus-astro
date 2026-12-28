@@ -1036,7 +1036,6 @@ app.all("/relatorio/:id", (req, res) => {
   <script>
     window.PagedConfig = { auto: false };
   </script>
-  <script src="https://unpkg.com/pagedjs/dist/paged.polyfill.js"></script>
   <style data-pagedjs-ignore>
     body {
       background-color: ${bgViewport} !important;
@@ -1888,21 +1887,39 @@ app.all("/relatorio/:id", (req, res) => {
 
       montarBarraImpressao(false, 0);
 
-      window.addEventListener("load", async () => {
-        let total = 0;
-        try {
-          if (window.PagedPolyfill && typeof window.PagedPolyfill.preview === "function") {
-            await window.PagedPolyfill.preview();
-            preencherSumarioPorPagedJS();
-            total = document.querySelectorAll(".pagedjs_page").length;
-          } else {
+      window.addEventListener("load", () => {
+        async function iniciarPaginacao() {
+          let total = 0;
+          try {
+            if (window.PagedPolyfill && typeof window.PagedPolyfill.preview === "function") {
+              await window.PagedPolyfill.preview();
+              preencherSumarioPorPagedJS();
+              total = document.querySelectorAll(".pagedjs_page").length;
+            } else {
+              preencherSumarioFallback();
+            }
+          } catch (err) {
+            console.error("Erro ao paginar:", err);
             preencherSumarioFallback();
           }
-        } catch (err) {
-          console.error("Erro ao paginar:", err);
-          preencherSumarioFallback();
+          montarBarraImpressao(true, total);
         }
-        montarBarraImpressao(true, total);
+        const script = document.createElement("script");
+        script.src = "/js/paged.polyfill.js";
+        script.async = true;
+        script.onload = iniciarPaginacao;
+        script.onerror = () => {
+          const fallbackScript = document.createElement("script");
+          fallbackScript.src = "https://unpkg.com/pagedjs/dist/paged.polyfill.js";
+          fallbackScript.async = true;
+          fallbackScript.onload = iniciarPaginacao;
+          fallbackScript.onerror = () => {
+            preencherSumarioFallback();
+            montarBarraImpressao(true, 0);
+          };
+          document.head.appendChild(fallbackScript);
+        };
+        document.head.appendChild(script);
       });
     })();
   </script>

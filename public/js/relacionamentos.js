@@ -2025,7 +2025,6 @@ window.RelacionamentosUI = (() => {
     }
   </style>
   <script>window.PagedConfig = { auto: false };</script>
-  <script src="https://unpkg.com/pagedjs/dist/paged.polyfill.js"></script>
   <style data-pagedjs-ignore>
     html, body { width: 100% !important; overflow-x: hidden !important; }
     body { background-color: ${bgViewport} !important; padding: 62px 0 48px !important; }
@@ -2126,20 +2125,39 @@ window.RelacionamentosUI = (() => {
           : '<span>Paginando dossiê...</span>';
       }
       montarBarra(false, 0);
-      window.addEventListener("load", async function () {
+      window.addEventListener("load", function () {
         const fallbackTimer = setTimeout(function () {
           montarBarra(true, document.querySelectorAll(".pagedjs_page").length || 0);
         }, 25000);
-        if (window.PagedPolyfill && typeof window.PagedPolyfill.preview === "function") {
-          try {
-            const flow = await window.PagedPolyfill.preview();
-            clearTimeout(fallbackTimer);
-            montarBarra(true, flow && flow.total ? flow.total : document.querySelectorAll(".pagedjs_page").length);
-            return;
-          } catch (_) {}
+        async function iniciarPaginacao() {
+          if (window.PagedPolyfill && typeof window.PagedPolyfill.preview === "function") {
+            try {
+              const flow = await window.PagedPolyfill.preview();
+              clearTimeout(fallbackTimer);
+              montarBarra(true, flow && flow.total ? flow.total : document.querySelectorAll(".pagedjs_page").length);
+              return;
+            } catch (_) {}
+          }
+          clearTimeout(fallbackTimer);
+          montarBarra(true, 0);
         }
-        clearTimeout(fallbackTimer);
-        montarBarra(true, 0);
+        const localSrc = "${window.location.origin}/js/paged.polyfill.js";
+        const script = document.createElement("script");
+        script.src = localSrc;
+        script.async = true;
+        script.onload = iniciarPaginacao;
+        script.onerror = function () {
+          const fallbackScript = document.createElement("script");
+          fallbackScript.src = "https://unpkg.com/pagedjs/dist/paged.polyfill.js";
+          fallbackScript.async = true;
+          fallbackScript.onload = iniciarPaginacao;
+          fallbackScript.onerror = function () {
+            clearTimeout(fallbackTimer);
+            montarBarra(true, 0);
+          };
+          document.head.appendChild(fallbackScript);
+        };
+        document.head.appendChild(script);
       });
     })();
   </script>

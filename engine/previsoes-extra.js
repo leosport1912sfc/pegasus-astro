@@ -834,7 +834,6 @@ function buildPredictiveBulletinHTML(mapa, calculo, extra, options = {}) {
     .pdf-month-list li { margin-bottom: 2.5px; font-size: 7.6pt; line-height: 1.3; }
   </style>
   <script>window.PagedConfig = { auto: false };</script>
-  <script src="https://unpkg.com/pagedjs/dist/paged.polyfill.js"></script>
   <style data-pagedjs-ignore>
     body { background-color: ${bgViewport} !important; padding: 62px 0 48px !important; }
     .pagedjs_pages { display: flex !important; flex-direction: column !important; align-items: center !important; width: 100% !important; }
@@ -997,15 +996,38 @@ function buildPredictiveBulletinHTML(mapa, calculo, extra, options = {}) {
           : '<span>Paginando boletim...</span>';
       }
       montarBarra(false, 0);
-      window.addEventListener("load", async function () {
-        if (window.PagedPolyfill && typeof window.PagedPolyfill.preview === "function") {
-          try {
-            const flow = await window.PagedPolyfill.preview();
-            montarBarra(true, flow && flow.total ? flow.total : document.querySelectorAll(".pagedjs_page").length);
-            return;
-          } catch (_) {}
+      window.addEventListener("load", function () {
+        const fallbackTimer = setTimeout(function () {
+          montarBarra(true, document.querySelectorAll(".pagedjs_page").length || 0);
+        }, 25000);
+        async function iniciarPaginacao() {
+          if (window.PagedPolyfill && typeof window.PagedPolyfill.preview === "function") {
+            try {
+              const flow = await window.PagedPolyfill.preview();
+              clearTimeout(fallbackTimer);
+              montarBarra(true, flow && flow.total ? flow.total : document.querySelectorAll(".pagedjs_page").length);
+              return;
+            } catch (_) {}
+          }
+          clearTimeout(fallbackTimer);
+          montarBarra(true, 0);
         }
-        montarBarra(true, 0);
+        const script = document.createElement("script");
+        script.src = "/js/paged.polyfill.js";
+        script.async = true;
+        script.onload = iniciarPaginacao;
+        script.onerror = function () {
+          const fallbackScript = document.createElement("script");
+          fallbackScript.src = "https://unpkg.com/pagedjs/dist/paged.polyfill.js";
+          fallbackScript.async = true;
+          fallbackScript.onload = iniciarPaginacao;
+          fallbackScript.onerror = function () {
+            clearTimeout(fallbackTimer);
+            montarBarra(true, 0);
+          };
+          document.head.appendChild(fallbackScript);
+        };
+        document.head.appendChild(script);
       });
     })();
   </script>
