@@ -56,6 +56,202 @@ const ACTION_DOMAINS = {
     }
 };
 
+
+const HOUSE_CAREER_MEANING = {
+    1: "iniciativa própria, autonomia, imagem pessoal e protagonismo direto",
+    2: "finanças próprias, renda pelo trabalho, precificação e acúmulo de recursos",
+    3: "comunicação, escrita, ensino prático, contratos curtos e redes locais",
+    4: "bases familiares, patrimônio imóvel, trabalho reservado e estabilidade estrutural",
+    5: "projetos autorais, criatividade, ensino criativo e empreendimentos pessoais",
+    6: "rotina técnica, especialização, serviço qualificado e gestão operacional",
+    7: "parcerias comerciais, contratos abertos, clientes, consultoria e alianças",
+    8: "recursos de terceiros, finanças compartilhadas, auditoria, impostos e gestão de crises",
+    9: "ensino superior, concursos públicos, direito, pesquisa, viagens e expansão de horizonte",
+    10: "carreira pública, autoridade, chefia, reputação e grandes entregas visíveis",
+    11: "redes de apoio, grupos profissionais, amigos influentes e frutos financeiros da carreira",
+    12: "bastidores, pesquisa profunda, instituições fechadas, planejamento silencioso e revisão estratégica"
+};
+
+function describeCareerTransitMeaning(pNome, aspNome, pt, isDispProprioLote, isSenhorAno) {
+    const aspLow = aspNome.toLowerCase();
+    const modoAsp = aspNome === "Conjunção"
+        ? "une diretamente sua força ao ponto ativado, concentrando foco e gerando acontecimentos concretos e visíveis"
+        : aspNome === "Trígono"
+            ? "abre um fluxo natural de facilidade, apoio e fluidez sem atritos excessivos"
+            : "oferece uma janela prática de oportunidade que recompensa a iniciativa ativa e o diálogo objetivo";
+
+    const perfilPlaneta = {
+        Júpiter: "Júpiter (o Grande Benéfico) traz expansão, boa vontade de superiores ou avaliadores, abertura de portas, aprovações e crescimento sustentável",
+        Vênus: "Vênus favorece diplomacia, alianças harmoniosas, boa receptividade do público e acordos vantajosos sem desgaste",
+        Sol: "o Sol ilumina o tema com clareza de propósito, visibilidade pública, reconhecimento por lideranças e definição de autoridade",
+        Mercúrio: "Mercúrio agiliza entrevistas, provas, contratos, análises técnicas, negociações e organização de entregas",
+        Marte: "Marte injeta coragem executiva, ritmo acelerado e poder de decisão para destravar pendências e enfrentar concorrência",
+        Saturno: "Saturno consolida estruturas, formaliza compromissos de longo prazo e premia a disciplina, o método e a constância"
+    }[pNome] || `${pNome} movimenta diretamente este ponto do mapa`;
+
+    const alvoLow = String(pt.nome || "").toLowerCase();
+    let sentidoAlvo = pt.cat === "carreira"
+        ? "a trajetória profissional, o cargo e a reputação pública"
+        : "o fluxo de ganhos, a gestão financeira e o patrimônio";
+    if (alvoLow.includes("meio do céu")) sentidoAlvo = "o Meio do Céu (ápice da carreira, autoridade, chefias e reputação visível)";
+    else if (alvoLow.includes("regente c10")) sentidoAlvo = "o Regente da Casa 10 (motor prático da profissão, promoções e direção de carreira)";
+    else if (alvoLow.includes("senhor da ação")) sentidoAlvo = "o Senhor da Ação (talento vocacional central e modo como o nativo produz resultados)";
+    else if (alvoLow.includes("lote do espírito")) sentidoAlvo = "o Lote do Espírito (Sahm al-Ghayb — vocação consciente, iniciativa e escolhas de destino)";
+    else if (alvoLow.includes("lote da vitória")) sentidoAlvo = "o Lote da Vitória (Sahm al-Ghalaba — aprovações, concursos, superação de disputas e mérito)";
+    else if (alvoLow.includes("lote da fortuna")) sentidoAlvo = "o Lote da Fortuna (Sahm al-Saʿāda — sustento material, saúde prática e abertura circunstancial)";
+    else if (alvoLow.includes("lote da aquisição")) sentidoAlvo = "o Lote da Aquisição (Sahm al-Māl — renda própria, ganhos diretos pelo trabalho e acúmulo de bens)";
+    else if (alvoLow.includes("regente c2")) sentidoAlvo = "o Regente da Casa 2 (gestão de recursos próprios, remuneração e estabilidade financeira)";
+    else if (alvoLow.includes("júpiter")) sentidoAlvo = "Júpiter natal (fonte natural de expansão, crédito, apoio institucional e prosperidade)";
+
+    const seloExtra = [];
+    if (isDispProprioLote) {
+        seloExtra.push("Por ser o próprio Dispositor do Lote em conjunção, o planeta 'destrava' a promessa natal desse lote com máxima objetividade");
+    }
+    if (isSenhorAno) {
+        seloExtra.push("Como atua também como Senhor do Ano da Profecção, este trânsito ganha peso prioritário e alta probabilidade de gerar fatos concretos no período");
+    }
+    const extraTxt = seloExtra.length ? ` ${seloExtra.join(". ")}.` : "";
+
+    return `${pNome} em ${aspLow} a ${pt.nome}: ${modoAsp}. ${perfilPlaneta}, incidindo diretamente sobre ${sentidoAlvo}.${extraTxt}`;
+}
+
+function buildLifetimeCareerTimeline(calculo, mapa, zrEspirito, lordOfAction, lotes, tripCarreira, tripRiqueza) {
+    const [bY = 1995, bM = 1, bD = 1] = String(mapa.dataNascimento || "1995-01-01").split("-").map(Number);
+    const ascSignIdx = calculo.angulos.asc.signIndex;
+    const reg10Nome = SIGNS[(ascSignIdx + 9) % 12].regente;
+    const reg2Nome = SIGNS[(ascSignIdx + 1) % 12].regente;
+    const reg11Nome = SIGNS[(ascSignIdx + 10) % 12].regente;
+    const lordAct = lordOfAction.principal.planeta;
+    const dispSet = new Set((lotes || []).map((l) => l.dispositor));
+    const curYear = new Date().getUTCFullYear();
+
+    // Constrói mapa de capítulos ZR L1 e L2 para consulta por ano
+    const l1List = zrEspirito?.l1Capitulos || [];
+    const findZrAtYear = (year) => {
+        const midMs = Date.UTC(year, 6, 1, 12, 0, 0);
+        const l1 = l1List.find((c) => midMs >= c.inicioMs && midMs < c.fimMs) || l1List[l1List.length - 1] || null;
+        if (!l1) return { l1Signo: "—", l2Signo: "—", isPico: false, isPicoMaximo: false, isLB: false };
+        // Reconstrói L2 dentro de L1 para o ano consultado
+        const fortSignIdx = Math.floor(getFortunaLon(calculo) / 30);
+        const DAY_MS = 86400000;
+        const ANOS_PARA_DIAS = 360;
+        let cur2 = l1.inicioMs;
+        let idx2 = l1.signIndex;
+        let l2Hit = null;
+        for (let step = 0; step < 24; step++) {
+            const isLB = step === 12;
+            if (isLB) idx2 = (idx2 + 6) % 12;
+            const dMs = (ZR_SIGN_YEARS[idx2] * 30) * DAY_MS;
+            const end2 = Math.min(l1.fimMs, cur2 + dMs);
+            if (midMs >= cur2 && midMs < end2) {
+                const distFort = (idx2 - fortSignIdx + 12) % 12;
+                l2Hit = {
+                    signo: SIGNS[idx2].nome,
+                    isPico: [0, 3, 6, 9].includes(distFort),
+                    isPicoMaximo: distFort === 9 || distFort === 0,
+                    isLB
+                };
+                break;
+            }
+            cur2 = end2;
+            if (cur2 >= l1.fimMs) break;
+            idx2 = (idx2 + 1) % 12;
+        }
+        return {
+            l1Signo: l1.signo,
+            l1IsPico: l1.isPico,
+            l2Signo: l2Hit?.signo || l1.signo,
+            isPico: Boolean(l2Hit?.isPico || l1.isPico),
+            isPicoMaximo: Boolean(l2Hit?.isPicoMaximo),
+            isLB: Boolean(l2Hit?.isLB)
+        };
+    };
+
+    const timeline = [];
+    for (let age = 18; age <= 75; age++) {
+        const ano = bY + age;
+        const profCasa = (age % 12) + 1;
+        const profSigno = SIGNS[(ascSignIdx + profCasa - 1) % 12].nome;
+        const senhorAno = SIGNS[(ascSignIdx + profCasa - 1) % 12].regente;
+        const zr = findZrAtYear(ano);
+
+        let scoreCarreira = 32;
+        let scoreRiqueza = 32;
+        const marcos = [];
+
+        if (profCasa === 10) { scoreCarreira += 30; marcos.push("Profecção na Casa 10 (Ápice de Carreira e Honra)"); }
+        else if (profCasa === 1) { scoreCarreira += 20; marcos.push("Profecção na Casa 1 (Recomeço e Protagonismo)"); }
+        else if (profCasa === 9) { scoreCarreira += 18; marcos.push("Profecção na Casa 9 (Concursos, Ensino Superior e Expansão)"); }
+        else if (profCasa === 6) { scoreCarreira += 14; marcos.push("Profecção na Casa 6 (Especialização e Rotina Técnica)"); }
+
+        if (profCasa === 2) { scoreRiqueza += 30; marcos.push("Profecção na Casa 2 (Foco em Renda e Patrimônio)"); }
+        else if (profCasa === 11) { scoreRiqueza += 24; marcos.push("Profecção na Casa 11 (Frutos da Carreira e Ganhos)"); }
+        else if (profCasa === 8) { scoreRiqueza += 14; marcos.push("Profecção na Casa 8 (Recursos Compartilhados / Finanças)"); }
+
+        if (senhorAno === lordAct) { scoreCarreira += 14; marcos.push(`Senhor do Ano é o Senhor da Ação (${lordAct})`); }
+        if (senhorAno === reg10Nome) { scoreCarreira += 12; marcos.push(`Senhor do Ano rege a Casa 10 (${reg10Nome})`); }
+        if (senhorAno === reg2Nome || senhorAno === reg11Nome) { scoreRiqueza += 12; marcos.push(`Senhor do Ano ativa Finanças (${senhorAno})`); }
+        if (dispSet.has(senhorAno)) { scoreCarreira += 6; scoreRiqueza += 6; }
+
+        if (zr.isPicoMaximo) { scoreCarreira += 20; scoreRiqueza += 12; marcos.push(`★ Pico Máximo na Liberação do Espírito (${zr.l1Signo}/${zr.l2Signo})`); }
+        else if (zr.isPico) { scoreCarreira += 12; scoreRiqueza += 8; marcos.push(`★ Período de Pico ZR (${zr.l1Signo}/${zr.l2Signo})`); }
+        if (zr.isLB) { scoreCarreira += 10; marcos.push("⚡ Afrouxamento do Vínculo (Virada de Direção Profissional)"); }
+
+        // Retornos clássicos de Júpiter (~12, 24, 36, 48, 60, 72) e Saturno (~29-30, ~58-59)
+        if ([24, 36, 48, 60, 72].includes(age)) {
+            scoreCarreira += 10;
+            scoreRiqueza += 12;
+            marcos.push(`Retorno de Júpiter (${age} anos — expansão e renovação de oportunidades)`);
+        }
+        if ([29, 30, 58, 59].includes(age)) {
+            scoreCarreira += 10;
+            marcos.push(`Retorno de Saturno (${age} anos — consolidação madura e reestruturação de carreira)`);
+        }
+
+        const faseIdx = age < 28 ? 0 : (age < 56 ? 1 : 2);
+        const faseLabel = faseIdx === 0 ? "1ª Fase (Juventude)" : (faseIdx === 1 ? "2ª Fase (Maturidade)" : "3ª Fase (Consolidação)");
+        const regFaseCar = tripCarreira?.fases?.[faseIdx]?.planeta || "—";
+        const regFaseRiq = tripRiqueza?.fases?.[faseIdx]?.planeta || "—";
+
+        scoreCarreira = Math.min(100, scoreCarreira);
+        scoreRiqueza = Math.min(100, scoreRiqueza);
+        const indiceGeral = Math.round((scoreCarreira + scoreRiqueza) / 2);
+
+        const temaCasa = HOUSE_CAREER_MEANING[profCasa] || "movimentos gerais do ciclo";
+        const leituraAno = `Aos ${age} anos (${ano}), a Profecção Anual ativa a Casa ${profCasa} em ${profSigno} (Senhor do Ano: ${senhorAno}), voltando o foco prático para ${temaCasa}. Na Liberação Zodiacal do Espírito, corre o capítulo ${zr.l1Signo}/${zr.l2Signo}${zr.isPicoMaximo ? " em Pico Máximo de visibilidade e realizações" : zr.isPico ? " em Período de Pico profissional" : ""}${zr.isLB ? " com Afrouxamento do Vínculo (mudança de rumo)" : ""}. Na ${faseLabel}, os regentes de triplicidade de Doroteu são ${regFaseCar} (Carreira) e ${regFaseRiq} (Riqueza).`;
+
+        timeline.push({
+            ano,
+            idade: age,
+            isAtual: ano === curYear,
+            profCasa,
+            profSigno,
+            senhorAno,
+            zrL1: zr.l1Signo,
+            zrL2: zr.l2Signo,
+            isPico: zr.isPico,
+            isPicoMaximo: zr.isPicoMaximo,
+            isLB: zr.isLB,
+            faseLabel,
+            regFaseCar,
+            regFaseRiq,
+            scoreCarreira,
+            scoreRiqueza,
+            indiceGeral,
+            marcos,
+            leituraAno
+        });
+    }
+
+    const topAnosVida = [...timeline].sort((a, b) => b.indiceGeral - a.indiceGeral).slice(0, 6).sort((a, b) => a.ano - b.ano);
+    return {
+        anoNascimento: bY,
+        anoAtual: curYear,
+        anos: timeline,
+        topAnosVida
+    };
+}
+
 function fmtDateBR(msOrDate) {
     const dt = msOrDate instanceof Date ? msOrDate : new Date(msOrDate);
     if (Number.isNaN(dt.getTime())) return "—";
@@ -301,14 +497,26 @@ function calcSpiritZodiacalReleasing(calculo, mapa, refDate) {
 
     const l2Ativo = l2List.find((x) => x.ativo) || l2List[0] || null;
     const clean = (arr) => arr.map(({ startMs, endMs, ...rest }) => rest);
+    const l1Capitulos = l1List.map((item) => ({
+        ...item,
+        inicioMs: item.startMs,
+        fimMs: item.endMs
+    }));
+
+    const resumo = l1Ativo
+        ? `A Liberação Zodiacal a partir do Lote do Espírito (${decomposeLon(espLon).formatado}) encontra-se no grande capítulo L1 de ${l1Ativo.signo} (${l1Ativo.inicioBR} a ${l1Ativo.fimBR}, regido por ${l1Ativo.regente})${l2Ativo ? ` e no subcapítulo L2 de ${l2Ativo.signo} (${l2Ativo.inicioBR} a ${l2Ativo.fimBR}, regido por ${l2Ativo.regente})` : ""}.${l2Ativo?.isPicoMaximo ? " ★ Este é um Período de Pico Máximo (10º signo a partir do Lote da Fortuna), fase de maior visibilidade pública, reconhecimento e realizações concretas." : l2Ativo?.isPico ? " ★ Este é um Período de Pico (signo angular a partir do Lote da Fortuna), favorecendo ações decisivas e protagonismo." : " Fase de fluxo regular, ideal para preparação, consolidação técnica e planejamento para o próximo pico."}`
+        : "Liberação Zodiacal do Espírito calculada a partir do Lote do Espírito e medida em picos a partir do Lote da Fortuna.";
 
     return {
         espiritoPos: decomposeLon(espLon).formatado,
         fortunaPos: decomposeLon(fortLon).formatado,
+        resumo,
         l1Ativo: l1Ativo ? clean([l1Ativo])[0] : null,
         l2Ativo,
         l1Timeline: clean(l1List.slice(0, 8)),
-        l2Proximos: l2List.slice(0, 10)
+        l1Capitulos,
+        l2Proximos: l2List,
+        l2Lista: l2List
     };
 }
 
@@ -348,6 +556,10 @@ function calculateCareerAndWealth(calculo, mapa, refDate = new Date()) {
         const house = ((pos.signIndex - ascSignIdx + 12) % 12) + 1;
         const disp = SIGNS[pos.signIndex].regente;
         const dispP = calculo.planetas[disp];
+        const temaCasaLote = HOUSE_CAREER_MEANING[house] || "assuntos desta casa";
+        const temaCasaDisp = HOUSE_CAREER_MEANING[dispP?.house || 1] || "esta área";
+        const digDisp = (dispP?.dignidades || []).join(", ") || "Peregrino";
+        const leituraPersonalizada = `Posicionado na Casa ${house} (${pos.formatado}), este lote canaliza sua força através de ${temaCasaLote}. Seu dispositor é ${disp} (Casa ${dispP?.house || 1}, ${digDisp}), o que indica que os resultados concretos deste lote se realizam por meio de ${temaCasaDisp}.`;
         return {
             nome,
             arabe,
@@ -357,9 +569,10 @@ function calculateCareerAndWealth(calculo, mapa, refDate = new Date()) {
             house,
             dispositor: disp,
             dispositorCasa: dispP?.house || 1,
-            dispositorDignidade: (dispP?.dignidades || []).join(", "),
+            dispositorDignidade: digDisp,
             formula,
-            uso
+            uso,
+            leituraPersonalizada
         };
     };
 
@@ -439,7 +652,7 @@ function calculateCareerAndWealth(calculo, mapa, refDate = new Date()) {
         const hitsMap = new Map();
         const transitNames = [...new Set(["Júpiter", "Sol", "Vênus", "Mercúrio", senhorAno, ...todosDispositoresLotes])];
         const bodies = transitNames.filter((n) => bodyMapCW[n]).map((n) => [n, bodyMapCW[n]]);
-        for (let day = 1; day <= daysInMonth; day += 2) {
+        for (let day = 1; day <= daysInMonth; day += 1) {
             const tm = Astronomy.MakeTime(new Date(Date.UTC(y, m, day, 12, 0, 0)));
             for (const [pNome, body] of bodies) {
                 const tLon = getPlanetLon(body, tm);
@@ -455,20 +668,9 @@ function calculateCareerAndWealth(calculo, mapa, refDate = new Date()) {
                             const k = `${pNome}_${aspNome}_${pt.nome}`;
                             const prev = hitsMap.get(k);
                             if (!prev || err < prev.orb) {
-                                const acaoCW = pNome === "Júpiter"
-                                    ? "abre portas, favorece aprovações, crédito e expansão concreta"
-                                    : pNome === "Vênus"
-                                        ? "facilita acordos diplomáticos, boa receptividade e ganhos por alianças"
-                                        : pNome === "Sol"
-                                            ? "traz visibilidade pública, clareza de metas e reconhecimento por superiores"
-                                            : pNome === "Mercúrio"
-                                                ? "agiliza contratos, entrevistas, propostas e organização técnica"
-                                                : pNome === "Marte"
-                                                    ? "impulsiona execução rápida e coragem competitiva"
-                                                    : "consolida estruturas, prazos e responsabilidades de longo prazo";
-                                const focoCW = pt.cat === "carreira"
-                                    ? "cargo, autoridade, reputação e entregas profissionais"
-                                    : "ganhos financeiros, patrimônio e negociação de valores";
+                                const isSenhor = pNome === senhorAno;
+                                const isForte = deg === 0 || isSenhor || isDispProprioLote || (pNome === "Júpiter" && err <= 0.6) || err <= 0.35;
+                                const pesoGatilho = (deg === 0 ? 4 : deg === 120 ? 2 : 1) + (isSenhor ? 3 : 0) + (isDispProprioLote ? 3 : 0) + (pNome === "Júpiter" ? 2 : 0) + (err <= 0.4 ? 2 : 0);
                                 hitsMap.set(k, {
                                     dia: day,
                                     dataBR: `${String(day).padStart(2, "0")}/${String(m + 1).padStart(2, "0")}/${y}`,
@@ -477,11 +679,11 @@ function calculateCareerAndWealth(calculo, mapa, refDate = new Date()) {
                                     alvo: pt.nome,
                                     cat: pt.cat,
                                     orb: Number(err.toFixed(2)),
-                                    isSenhorAno: pNome === senhorAno,
+                                    isSenhorAno: isSenhor,
                                     isDispositorLote: isDispProprioLote,
-                                    interpretacao: isDispProprioLote
-                                        ? `${pNome} (Dispositor do ${pt.nome}) em conjunção ao próprio lote: ${acaoCW}, ativando diretamente ${focoCW}.`
-                                        : `${pNome} em ${aspNome.toLowerCase()} ao ${pt.nome}: ${acaoCW}, beneficiando ${focoCW}.`
+                                    isForte,
+                                    pesoGatilho,
+                                    interpretacao: describeCareerTransitMeaning(pNome, aspNome, pt, isDispProprioLote, isSenhor)
                                 });
                             }
                         }
@@ -513,13 +715,15 @@ function calculateCareerAndWealth(calculo, mapa, refDate = new Date()) {
             scoreRiqueza,
             indiceGeral,
             destaques: [...new Set(destaques)],
-            gatilhos: gatilhos.slice(0, 8)
+            gatilhos
         });
     }
 
     const doriforia = calculo.doriforia || calcDoryphory(calculo.planetas, (calculo.seita || "Diurna") === "Diurna");
     const topMeses = [...radar12Meses].sort((a, b) => b.indiceGeral - a.indiceGeral).slice(0, 3);
     const sinteseExecutiva = `Na vocação de ${mapa.nome}, o Senhor da Ação é ${lordOfAction.principal.planeta} (${lordOfAction.principal.posicao}, Casa ${lordOfAction.principal.casa}), apoiado pelo Meio do Céu em ${SIGNS[c10SignIdx].nome} (regido por ${reg10Nome} na Casa ${reg10P.house}) e pela Casa 2 em ${SIGNS[c2SignIdx].nome} (regida por ${reg2Nome} na Casa ${reg2P.house}). Na Liberação Zodiacal do Espírito, o capítulo atual corre em ${zrEspirito.l1Ativo?.signo}/${zrEspirito.l2Ativo?.signo}${zrEspirito.l2Ativo?.isPicoMaximo ? " (★ Pico Máximo / Culminação profissional)" : zrEspirito.l2Ativo?.isPico ? " (★ Período de Pico)" : ""}. Os meses mais favoráveis para entregas, negócios e ganhos nos próximos 12 meses são ${topMeses.map((m) => `${m.rotuloCompleto} (${m.indiceGeral}%)`).join(", ")}.`;
+
+    const linhaTempoAnual = buildLifetimeCareerTimeline(calculo, mapa, zrEspirito, lordOfAction, lotes, tripCarreira, tripRiqueza);
 
     return {
         mapa: { id: mapa.id, nome: mapa.nome, seita: calculo.seita },
@@ -530,7 +734,8 @@ function calculateCareerAndWealth(calculo, mapa, refDate = new Date()) {
         triplicidadeRiqueza: tripRiqueza,
         lotes,
         zrEspirito,
-        radar12Meses
+        radar12Meses,
+        linhaTempoAnual
     };
 }
 
