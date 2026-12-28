@@ -9,6 +9,9 @@ window.RelacionamentosUI = (() => {
         dataRef: new Date().toISOString().slice(0, 10),
         indDados: null,
         sinDados: null,
+        rlA: null,
+        rlB: null,
+        rlCacheKey: "",
         selectedMonthIdx: 0,
         loading: false,
         container: null,
@@ -1398,6 +1401,7 @@ window.RelacionamentosUI = (() => {
             <strong>O que significa a Revolução Lunar (al-Taḥwīl al-Shahrī) nos trânsitos?</strong>
             A Revolução Lunar ocorre a cada ~27,3 dias, no instante exato em que a Lua em trânsito retorna ao mesmo grau e minuto da sua Lua natal. Ela funciona como o <em>relógio emocional e prático do mês</em>: o signo do <strong>Ascendente (ASC)</strong> da Revolução Lunar mostra qual área da vida ganha foco imediato naquelas 4 semanas — quando o ASC lunar de um cai na Casa 1, Casa 7 ou sobre pontos afetivos do outro, abre-se uma janela concreta para encontros, mensagens ou definições.
           </div>
+          <div id="rel-secao-5-lunar-mensal" style="margin-bottom:14px;"></div>
           <div class="qe-grid-3">
             ${d.calendarioConvergencia.map((m) => {
                     const topDatas = (m.datasExatas || []).slice(0, 3);
@@ -2129,6 +2133,97 @@ window.RelacionamentosUI = (() => {
         }
     }
 
+
+    function buildLunarReturnSideCard(rl, nomeNativo, secLabel, theme) {
+        if (!rl) {
+            return `<div class="guide-note" style="margin:0; padding:12px;"><span class="kicker">${secLabel} · AL-TAḤWĪL AL-SHAHRĪ (~27,3 DIAS)</span><p class="muted" style="margin:6px 0 0; font-size:0.8rem;">Revolução Lunar de ${nomeNativo} indisponível para a data selecionada.</p></div>`;
+        }
+        const svgRl = rl.chartRL && window.ChartWheel
+            ? window.ChartWheel.buildWholeSignDiagramSVG({ ...rl.chartRL, nomeMapa: `RL ${nomeNativo} (${rl.dataInicioBR})` }, { theme })
+            : "";
+        const planetas = Array.isArray(rl.planetasRL) ? rl.planetasRL : [];
+        const sobreposicoes = Array.isArray(rl.sobreposicoes) ? rl.sobreposicoes : [];
+        return `
+          <div class="guide-note" style="margin:0; padding:14px; background:var(--bg-elevated); border-radius:12px; color:var(--text-primary); border:1px solid var(--border);">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+              <div>
+                <span class="kicker">${secLabel} · AL-TAḤWĪL AL-SHAHRĪ (~27,3 DIAS)</span>
+                <h4 style="margin:2px 0 0; color:var(--accent-strong);">Revolução Lunar Mensal — ${nomeNativo} (${rl.dataInicioBR || ""} a ${rl.dataFimBR || ""})</h4>
+              </div>
+              <span class="pill">${rl.seitaRL ? `Seita ${rl.seitaRL}` : "Ciclo Lunar"}</span>
+            </div>
+            ${rl.sinteseMensal ? `<p style="font-size:0.8rem; line-height:1.48; margin:0 0 10px;">${rl.sinteseMensal}</p>` : ""}
+            <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:6px; margin-bottom:10px; font-size:0.76rem;">
+              <div style="padding:7px 9px; border-radius:8px; background:var(--bg-card); border:1px solid var(--border);">
+                <div class="muted" style="font-size:0.68rem;">ASC DA REVOLUÇÃO LUNAR</div>
+                <strong>${rl.ascRL || "—"}</strong> <span class="muted">(C.${rl.ascRLNaCasaNatal || "?"} natal)</span>
+              </div>
+              <div style="padding:7px 9px; border-radius:8px; background:var(--bg-card); border:1px solid var(--border);">
+                <div class="muted" style="font-size:0.68rem;">REGENTE DO MÊS LUNAR</div>
+                <strong>${rl.regenteAscRL || "—"}</strong> <span class="muted">(C.${rl.regenteAscRLCasa || "?"} RL)</span>
+              </div>
+              <div style="padding:7px 9px; border-radius:8px; background:var(--bg-card); border:1px solid var(--border);">
+                <div class="muted" style="font-size:0.68rem;">SENHOR DO ANO NA RL</div>
+                <strong>${rl.senhorAno || "—"}</strong> <span class="muted">· ${rl.senhorAnoPosRL || ""} (C.${rl.senhorAnoCasaRL || "?"})</span>
+              </div>
+              <div style="padding:7px 9px; border-radius:8px; background:var(--bg-card); border:1px solid var(--border);">
+                <div class="muted" style="font-size:0.68rem;">LUA NO RETORNO</div>
+                <strong>${rl.luaRLPos || "—"}</strong> <span class="muted">(C.${rl.luaRLCasa || "?"} RL)</span>
+              </div>
+            </div>
+            ${svgRl ? `<div style="overflow-x:auto; margin:8px 0 10px; text-align:center;"><div style="max-width:320px; margin:0 auto;">${svgRl}</div></div>` : ""}
+            ${planetas.length ? `
+              <div class="table-wrap" style="margin:6px 0 8px; max-height:220px; overflow:auto;">
+                <table class="data-table" style="font-size:0.75rem;">
+                  <thead><tr><th>Planeta</th><th>Posição RL</th><th>C. RL/Nat</th><th>Dignidades</th></tr></thead>
+                  <tbody>
+                    ${planetas.map((p) => `
+                      <tr>
+                        <td><strong>${p.nome}</strong>${p.angularRL ? " ★" : ""}</td>
+                        <td style="white-space:nowrap;">${p.formatado || ""}${p.retrograde ? " ℞" : ""}</td>
+                        <td>C.${p.casaRL || "?"}/C.${p.casaNoNatal || "?"}</td>
+                        <td>${p.dignidades || "—"}</td>
+                      </tr>`).join("")}
+                  </tbody>
+                </table>
+              </div>` : ""}
+            ${sobreposicoes.length ? `
+              <div style="margin-top:6px; padding-top:6px; border-top:1px dashed var(--border); font-size:0.76rem;">
+                <strong style="color:var(--accent-strong);">Sobreposições Exatas (RL × Natal):</strong>
+                ${sobreposicoes.map((s) => `<div style="margin-top:2px;">★ ${s}</div>`).join("")}
+              </div>` : ""}
+          </div>`;
+    }
+
+    async function carregarSecao5LunarMensal() {
+        const host = document.getElementById("rel-secao-5-lunar-mensal");
+        if (!host || !local.mapaId) return;
+        const nomeA = local.sinDados?.mapaA?.nome || local.mapa?.nome || "Nativo A";
+        const nomeB = local.sinDados?.mapaB?.nome || (local.mapas || []).find((m) => m.id === local.otherId)?.nome || "Nativo B";
+        const temPar = Boolean(local.otherId && local.otherId !== local.mapaId);
+        const cacheKey = `${local.mapaId}|${temPar ? local.otherId : ""}|${local.dataRef}`;
+        const theme = window.State?.theme === "dark" ? "dark" : "light";
+
+        if (local.rlCacheKey !== cacheKey) {
+            host.innerHTML = `<div class="guide-note" style="padding:10px 12px; font-size:0.8rem;"><span class="kicker">SEÇÃO 5 · AL-TAḤWĪL AL-SHAHRĪ (~27,3 DIAS)</span><span class="muted">Carregando Revolução Lunar Mensal de ${nomeA}${temPar ? ` e ${nomeB}` : ""}...</span></div>`;
+            const [resA, resB] = await Promise.all([
+                fetch(`/api/mapas/${encodeURIComponent(local.mapaId)}/revolucao-lunar?data=${encodeURIComponent(local.dataRef)}`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+                temPar
+                    ? fetch(`/api/mapas/${encodeURIComponent(local.otherId)}/revolucao-lunar?data=${encodeURIComponent(local.dataRef)}`).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+                    : Promise.resolve(null)
+            ]);
+            local.rlA = resA && resA.ok ? resA : null;
+            local.rlB = resB && resB.ok ? resB : null;
+            local.rlCacheKey = cacheKey;
+        }
+
+        const cardA = buildLunarReturnSideCard(local.rlA, nomeA, "SEÇÃO 5", theme);
+        const cardB = temPar ? buildLunarReturnSideCard(local.rlB, nomeB, "SEÇÃO 5B", theme) : "";
+        host.innerHTML = temPar
+            ? `<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(340px, 1fr)); gap:14px; align-items:start;">${cardA}${cardB}</div>`
+            : cardA;
+    }
+
     function draw() {
         if (!local.container) return;
         local.container.innerHTML = `
@@ -2158,6 +2253,7 @@ window.RelacionamentosUI = (() => {
                         ? renderRadarIndividualHTML()
                         : renderSinastriaHTML())}
       </div>`;
+        carregarSecao5LunarMensal();
     }
 
     function bindOnce() {
