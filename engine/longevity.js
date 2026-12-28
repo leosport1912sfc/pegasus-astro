@@ -768,7 +768,259 @@ function calcAnaretaAndFinalLots(calculo, hylegRes, alcocoden, direcoesPre, mapa
 /* ==========================================================================
    BLOCO 5: HISTÓRICO BIOGRÁFICO DA SAÚDE (0 A 90 ANOS) + ANOS CLIMATÉRICOS
    ========================================================================== */
-function generateHealthBiography(calculo, mapa, hylegRes, alcocoden, anareta, direcoes, idadeAtual, lotesFinais = []) {
+
+const VALENS_ZR_YEARS = [15, 8, 20, 25, 19, 20, 8, 15, 12, 27, 30, 12];
+// Livro III, cap. 15K/12P: ciclo de anos críticos pelo signo do Lote da Fortuna (Áries..Peixes)
+const VALENS_FORTUNA_CRITICAL_CYCLE = [9, 22, 20, 25, 12, 8, 30, 15, 12, 8, 30, 15];
+// Livro II, cap. 36K: anatomia a partir do Lote da Fortuna (1º ao 12º signo)
+const VALENS_FORTUNA_ANATOMY = [
+    "Peito e tronco superior",
+    "Flancos e costelas",
+    "Abdômen e digestão",
+    "Virilha e região pélvica",
+    "Órgãos reprodutores",
+    "Coxas e musculatura superior das pernas",
+    "Joelhos e articulações de sustentação",
+    "Panturrilhas e circulação periférica",
+    "Pés e extremidades",
+    "Cabeça e sistema nervoso central",
+    "Rosto, pescoço e garganta",
+    "Braços, ombros e sistema respiratório"
+];
+
+function fmtValensDateBR(ms) {
+    const dt = new Date(ms);
+    if (Number.isNaN(dt.getTime())) return "—";
+    return `${String(dt.getUTCDate()).padStart(2, "0")}/${String(dt.getUTCMonth() + 1).padStart(2, "0")}/${dt.getUTCFullYear()}`;
+}
+
+function getFortunaLonForValens(calculo) {
+    const fort = (calculo.partes || []).find((p) => String(p.nome || "").toLowerCase().includes("fortuna"));
+    if (fort && typeof fort.lon === "number") return norm360(fort.lon);
+    const ascLon = norm360(calculo.angulos.asc.lon);
+    const isDiurnal = (calculo.seita || "Diurna") === "Diurna";
+    return isDiurnal
+        ? norm360(ascLon + calculo.planetas.Lua.lon - calculo.planetas.Sol.lon)
+        : norm360(ascLon + calculo.planetas.Sol.lon - calculo.planetas.Lua.lon);
+}
+
+/**
+ * Confirmação Helenística (Vettius Valens — Antologia, Livros II, III e IV):
+ * 1) Diagnóstico de Seita & Fortuna Corporal (Lote da Fortuna como Ascendente do Corpo + 8º signo da Fortuna)
+ * 2) Liberação Zodiacal da Fortuna (L1/L2) para constituição corporal, vigor e períodos de cuidado
+ * 3) Anos Críticos de Valens (ciclo do signo da Fortuna + aspectos de maléficos à Fortuna)
+ */
+function calcValensVitalityConfirmation(calculo, mapa, refDate = new Date()) {
+    const isDiurnal = (calculo.seita || "Diurna") === "Diurna";
+    const ascSignIdx = calculo.angulos.asc.signIndex;
+    const fortLon = getFortunaLonForValens(calculo);
+    const fortPos = decomposeLon(fortLon);
+    const fortSignIdx = fortPos.signIndex;
+    const fortHouse = ((fortSignIdx - ascSignIdx + 12) % 12) + 1;
+    const dispFortNome = SIGNS[fortSignIdx].regente;
+    const dispFortP = calculo.planetas[dispFortNome];
+
+    const oitavoFortIdx = (fortSignIdx + 7) % 12;
+    const oitavoFortSigno = SIGNS[oitavoFortIdx].nome;
+    const oitavoFortReg = SIGNS[oitavoFortIdx].regente;
+
+    const luminarSeitaNome = isDiurnal ? "Sol" : "Lua";
+    const luminarSeitaP = calculo.planetas[luminarSeitaNome];
+    const maleficoEmSeita = isDiurnal ? "Saturno" : "Marte";
+    const maleficoForaSeita = isDiurnal ? "Marte" : "Saturno";
+    const malForaP = calculo.planetas[maleficoForaSeita];
+    const malEmP = calculo.planetas[maleficoEmSeita];
+
+    const distMalForaFort = (malForaP.signIndex - fortSignIdx + 12) % 12;
+    const anatomiaMalFora = VALENS_FORTUNA_ANATOMY[distMalForaFort] || "eixo orgânico sensível";
+
+    const diagnosticoSeitaFortuna = {
+        seita: calculo.seita,
+        luminarSeita: {
+            planeta: luminarSeitaNome,
+            posicao: luminarSeitaP.formatado,
+            casa: luminarSeitaP.house,
+            dignidades: (luminarSeitaP.dignidades || []).join(", ") || "Peregrino"
+        },
+        fortunaCorporal: {
+            posicao: fortPos.formatado,
+            signo: fortPos.signo,
+            casa: fortHouse,
+            dispositor: dispFortNome,
+            dispositorPos: dispFortP?.formatado || "—",
+            dispositorCasa: dispFortP?.house || 1,
+            dispositorDignidade: (dispFortP?.dignidades || []).join(", ") || "Peregrino"
+        },
+        oitavoDaFortuna: {
+            signo: oitavoFortSigno,
+            regente: oitavoFortReg
+        },
+        maleficoEmSeita: {
+            planeta: maleficoEmSeita,
+            posicao: malEmP.formatado,
+            casa: malEmP.house
+        },
+        maleficoForaSeita: {
+            planeta: maleficoForaSeita,
+            posicao: malForaP.formatado,
+            casa: malForaP.house,
+            distanciaFortuna: distMalForaFort + 1,
+            anatomiaValens: anatomiaMalFora
+        },
+        resumo: `Na leitura helenística de Vettius Valens (Seita ${calculo.seita}), o lastro vital parte do luminar de seita (${luminarSeitaNome} na Casa ${luminarSeitaP.house}) e do Lote da Fortuna em ${fortPos.formatado} (Casa ${fortHouse}, dispositor ${dispFortNome} na Casa ${dispFortP?.house || 1}). O maléfico em seita (${maleficoEmSeita}, C.${malEmP.house}) atua de forma mais contida, enquanto o maléfico fora de seita (${maleficoForaSeita}, C.${malForaP.house} — ${distMalForaFort + 1}º signo a partir da Fortuna) aponta atenção preventiva prioritária para ${anatomiaMalFora.toLowerCase()}. O 8º signo a partir da Fortuna cai em ${oitavoFortSigno} (regido por ${oitavoFortReg}), reforçando o eixo de renovação e vigilância orgânica.`
+    };
+
+    // 2) Liberação Zodiacal da Fortuna (Livro IV, cap. 4 e 8)
+    const [bY = 1995, bM = 1, bD = 1] = String(mapa.dataNascimento || "1995-01-01").split("-").map(Number);
+    const birthMs = Date.UTC(bY, bM - 1, bD, 12, 0, 0);
+    const refMs = refDate.getTime();
+    const DAY_MS = 86400000;
+
+    const benSignSet = new Set([calculo.planetas.Júpiter.signIndex, calculo.planetas.Vênus.signIndex]);
+    const malForaIdx = malForaP.signIndex;
+
+    const l1List = [];
+    let curMs = birthMs;
+    let sIdx = fortSignIdx;
+    for (let i = 0; i < 12; i++) {
+        const yrs = VALENS_ZR_YEARS[sIdx];
+        const durMs = yrs * 360 * DAY_MS;
+        const endMs = curMs + durMs;
+        const distFort = (sIdx - fortSignIdx + 12) % 12;
+        const isPico = [0, 3, 6, 9].includes(distFort);
+        const isVigilancia = sIdx === malForaIdx || sIdx === oitavoFortIdx;
+        const isSuporte = benSignSet.has(sIdx);
+        l1List.push({
+            signIndex: sIdx,
+            signo: SIGNS[sIdx].nome,
+            regente: SIGNS[sIdx].regente,
+            anos: yrs,
+            startMs: curMs,
+            endMs,
+            inicioBR: fmtValensDateBR(curMs),
+            fimBR: fmtValensDateBR(endMs),
+            isPico,
+            isVigilancia,
+            isSuporte,
+            ativo: refMs >= curMs && refMs < endMs
+        });
+        curMs = endMs;
+        sIdx = (sIdx + 1) % 12;
+        if ((endMs - birthMs) / (365.25 * DAY_MS) > 95) break;
+    }
+
+    const l1Ativo = l1List.find((x) => x.ativo) || l1List[0];
+    const l2Lista = [];
+    if (l1Ativo) {
+        let cur2 = l1Ativo.startMs;
+        let s2 = l1Ativo.signIndex;
+        for (let step = 0; step < 24; step++) {
+            const isLB = step === 12;
+            if (isLB) s2 = (s2 + 6) % 12;
+            const yrs2 = VALENS_ZR_YEARS[s2];
+            const dur2 = yrs2 * 30 * DAY_MS;
+            const end2 = Math.min(l1Ativo.endMs, cur2 + dur2);
+            const distFort = (s2 - fortSignIdx + 12) % 12;
+            const isPico = [0, 3, 6, 9].includes(distFort);
+            const isVigilancia = s2 === malForaIdx || s2 === oitavoFortIdx;
+            const isSuporte = benSignSet.has(s2);
+            const status = isVigilancia
+                ? "⚠ Vigilância Corporal"
+                : isSuporte
+                    ? "🛡 Suporte / Recuperação"
+                    : isPico
+                        ? "★ Alta Atividade Vital"
+                        : "Fluxo Regular";
+            l2Lista.push({
+                signo: SIGNS[s2].nome,
+                regente: SIGNS[s2].regente,
+                inicioBR: fmtValensDateBR(cur2),
+                fimBR: fmtValensDateBR(end2),
+                isPico,
+                isVigilancia,
+                isSuporte,
+                isLB,
+                status,
+                ativo: refMs >= cur2 && refMs < end2
+            });
+            cur2 = end2;
+            if (cur2 >= l1Ativo.endMs) break;
+            s2 = (s2 + 1) % 12;
+        }
+    }
+
+    const l2Ativo = l2Lista.find((x) => x.ativo) || l2Lista[0] || null;
+    const zrFortuna = {
+        fortunaPos: fortPos.formatado,
+        l1Ativo: l1Ativo ? { signo: l1Ativo.signo, regente: l1Ativo.regente, inicioBR: l1Ativo.inicioBR, fimBR: l1Ativo.fimBR, isPico: l1Ativo.isPico, isVigilancia: l1Ativo.isVigilancia } : null,
+        l2Ativo,
+        l2Lista,
+        resumo: l1Ativo
+            ? `Pela Liberação Zodiacal da Fortuna (Valens, Livro IV.4 — dedicada à constituição corporal), o capítulo L1 vigente corre em ${l1Ativo.signo} (${l1Ativo.inicioBR} a ${l1Ativo.fimBR}, regente ${l1Ativo.regente})${l2Ativo ? ` e o subcapítulo L2 em ${l2Ativo.signo} (${l2Ativo.inicioBR} a ${l2Ativo.fimBR} · ${l2Ativo.status})` : ""}.`
+            : "Liberação Zodiacal da Fortuna calculada a partir do Lote da Fortuna."
+    };
+
+    // 3) Anos Críticos de Valens (Livro III, cap. 15K/12P)
+    const cicloFortuna = VALENS_FORTUNA_CRITICAL_CYCLE[fortSignIdx] || 12;
+    const criticalAgesMap = new Map();
+    const addCrit = (age, motivo) => {
+        if (age < 1 || age > 90) return;
+        if (!criticalAgesMap.has(age)) criticalAgesMap.set(age, []);
+        const arr = criticalAgesMap.get(age);
+        if (!arr.includes(motivo)) arr.push(motivo);
+    };
+
+    for (let a = cicloFortuna; a <= 90; a += cicloFortuna) {
+        addCrit(a, `Ciclo da Fortuna em ${fortPos.signo} (a cada ${cicloFortuna} anos · Valens III.15K)`);
+    }
+
+    // Ciclo por posição dos maléficos (Saturno e Marte) em relação ao Lote da Fortuna
+    const malCyclesInfo = [];
+    const distToCycle = {
+        0: { ciclo: 2, rel: "Conjunção à Fortuna" },
+        11: { ciclo: 12, rel: "12º signo da Fortuna" },
+        6: { ciclo: 7, rel: "Oposição à Fortuna" },
+        8: { ciclo: 9, rel: "Trígono à direita da Fortuna" },
+        4: { ciclo: 5, rel: "Trígono à esquerda da Fortuna" },
+        9: { ciclo: 10, rel: "Quadratura à direita da Fortuna" },
+        3: { ciclo: 4, rel: "Quadratura à esquerda da Fortuna" },
+        10: { ciclo: 11, rel: "Sextil à direita da Fortuna" },
+        2: { ciclo: 3, rel: "Sextil à esquerda da Fortuna" }
+    };
+
+    for (const mNome of ["Saturno", "Marte"]) {
+        const mP = calculo.planetas[mNome];
+        const dist = (mP.signIndex - fortSignIdx + 12) % 12;
+        const info = distToCycle[dist];
+        if (info) {
+            malCyclesInfo.push({ planeta: mNome, relacao: info.rel, ciclo: info.ciclo });
+            // Para evitar excesso de ruído em ciclos curtos (2, 3, 4), destacamos na linha do tempo os múltiplos relevantes (>= 5) ou múltiplos de 7/9 coincidentes
+            if (info.ciclo >= 5) {
+                for (let a = info.ciclo; a <= 90; a += info.ciclo) {
+                    addCrit(a, `Ciclo de ${mNome} (${info.rel} — a cada ${info.ciclo} anos · Valens III.15K)`);
+                }
+            }
+        }
+    }
+
+    const anosCriticosLista = [...criticalAgesMap.entries()]
+        .sort((a, b) => a[0] - b[0])
+        .map(([idade, motivos]) => ({ idade, anoAprox: bY + idade, motivos }));
+
+    return {
+        diagnosticoSeitaFortuna,
+        zrFortuna,
+        anosCriticos: {
+            cicloSignoFortuna: cicloFortuna,
+            signoFortuna: fortPos.signo,
+            ciclosMaleficos: malCyclesInfo,
+            lista: anosCriticosLista
+        },
+        criticalAgesMap
+    };
+}
+
+function generateHealthBiography(calculo, mapa, hylegRes, alcocoden, anareta, direcoes, idadeAtual, lotesFinais = [], valensCriticalMap = null) {
     const anoNasc = Number(String(mapa.dataNascimento).slice(0, 4)) || 2000;
     const ascSignIdx = calculo.angulos.asc.signIndex;
     const hylegSignIdx = hylegRes?.encontrado ? hylegRes.eleito.signIndex : ascSignIdx;
@@ -889,6 +1141,17 @@ function generateHealthBiography(calculo, mapa, hylegRes, alcocoden, anareta, di
             }
         }
 
+        // Anos Críticos de Vettius Valens (Livro III, cap. 15K — Fortuna & Maléficos)
+        let isCriticoValens = false;
+        const valensMotivos = valensCriticalMap ? (valensCriticalMap.get(idade) || []) : [];
+        if (valensMotivos.length) {
+            isCriticoValens = true;
+            nivelAtencao += isClimaterico ? 10 : 8;
+            for (const vm of valensMotivos) {
+                alertas.push(`Valens: ${vm}`);
+            }
+        }
+
         // Direções Primárias na janela de ±1 ano (com teto de +36 maléfico e desconto global de proteção limitado a −14)
         let ptsDirMal = 0;
         for (const dp of direcoes) {
@@ -932,6 +1195,8 @@ function generateHealthBiography(calculo, mapa, hylegRes, alcocoden, anareta, di
             hylegDirFmt,
             trocouDivisor,
             isClimaterico,
+            isCriticoValens,
+            valensMotivos,
             temEscudoBenefico,
             lotesBloco3Ativados,
             statusVitalidade,
@@ -946,6 +1211,87 @@ function generateHealthBiography(calculo, mapa, hylegRes, alcocoden, anareta, di
 /* ==========================================================================
    BLOCO 6: MAPEAMENTO ANATÓMICO (5 EIXOS) & RADAR MENSAL (12 MESES)
    ========================================================================== */
+
+const HUMORAL_REGIMEN = {
+    Sanguíneo: {
+        qualidades: "Quente e Úmido (Ar)",
+        tendencia: "Boa vitalidade geral e recuperação rápida, mas suscetível a excessos alimentares, sobrecarga circulatória e dispersão de energia.",
+        prevencao: "Priorize hidratação equilibrada, atividades aeróbicas regulares, moderação em açúcares/álcool e rotina consistente de sono."
+    },
+    Colérico: {
+        qualidades: "Quente e Seco (Fogo)",
+        tendencia: "Energia intensa e metabolismo acelerado, porém mais propenso a processos inflamatórios, estresse agudo, tensão muscular e impaciência.",
+        prevencao: "Favoreça alimentos frescos e hidratantes, pausas estratégicas de resfriamento mental, alongamento e controle de sobrecargas físicas."
+    },
+    Melancólico: {
+        qualidades: "Frio e Seco (Terra)",
+        tendencia: "Resistência estrutural e constância, mas vulnerável à fadiga acumulada, rigidez articular, ressecamento e tensão nervosa prolongada.",
+        prevencao: "Mantenha refeições quentes e nutritivas, exposição regular ao sol matinal, aquecimento antes de exercícios e sono reparador."
+    },
+    Fleumático: {
+        qualidades: "Frio e Úmido (Água)",
+        tendencia: "Boa capacidade de adaptação e calma orgânica, porém sujeito à lentidão metabólica, retenção de líquidos e oscilações de disposição.",
+        prevencao: "Estimule o metabolismo com exercícios constantes, alimentação leve e morna, boa ventilação e organização ativa do ritmo diário."
+    }
+};
+
+function describeHealthTransitMeaning(pNome, aspN, ptNome, tipoP, day, orb) {
+    const aspLow = aspN.toLowerCase();
+    const modo = aspN === "Conjunção"
+        ? "atua por contato direto, concentrando o foco orgânico e tornando o efeito mais imediato"
+        : aspN === "Oposição"
+            ? "gera polarização e desgaste por excesso de demandas externas, pedindo equilíbrio de ritmo"
+            : aspN === "Quadratura"
+                ? "cria tensão aguda que testa os limites físicos e cobra ajustes práticos imediatos"
+                : aspN === "Trígono"
+                    ? "abre um fluxo harmônico de regeneração, alívio de sintomas e estabilidade"
+                    : "oferece janela favorável para cuidados preventivos, exames e melhoria gradual";
+
+    const alvoLow = String(ptNome || "").toLowerCase();
+    const sentidoAlvo = alvoLow.includes("hyleg")
+        ? "o Hyleg (ponto central da vitalidade e da energia física do organismo)"
+        : alvoLow.includes("alcocoden")
+            ? "o Alcocoden (reserva vital e capacidade de sustentação orgânica)"
+            : alvoLow.includes("casa 6")
+                ? "o Regente da Casa 6 (rotina de saúde, imunidade cotidiana e recuperação de desgastes)"
+                : "o Regente da Casa 8 (processos profundos de regeneração e prevenção de crises)";
+
+    const acaoPlaneta = tipoP === "mal"
+        ? (pNome === "Saturno"
+            ? "Saturno (frio e seco) tende a reduzir o vigor, provocar fadiga acumulada ou rigidez; priorize sono reparador, aquecimento, hidratação e exames de rotina"
+            : "Marte (quente e seco) acelera o ritmo orgânico e eleva o risco de inflamações, estresse agudo ou pequenos acidentes por pressa; evite sobrecarga e excessos")
+        : (pNome === "Júpiter"
+            ? "Júpiter (quente e úmido — o Grande Benéfico) favorece regeneração vital, boa resposta a tratamentos, alívio de tensões e fortalecimento geral"
+            : "Vênus (fria e úmida — o Pequeno Benéfico) traz equilíbrio humoral, bem-estar físico, relaxamento e recuperação suave da energia");
+
+    return `${pNome} em ${aspLow} ao ${ptNome} (~dia ${day}, orbe ${orb.toFixed(1)}°): ${modo} sobre ${sentidoAlvo}. ${acaoPlaneta}.`;
+}
+
+function describePrimaryDirectionHealth(ev) {
+    const prom = String(ev.promissor || "");
+    const asp = String(ev.aspecto || "").toLowerCase();
+    const baseSentido = ev.sentido === "Direta"
+        ? "Na direção direta (movimento natural do zodíaco), o tema amadurece de forma progressiva e externa."
+        : "Na direção conversa (movimento retrógrado do arco), o gatilho atua de maneira mais súbita ou por circunstâncias inesperadas.";
+
+    let leitura = "";
+    if (ev.natureza === "benefico") {
+        leitura = `O Hyleg alcança ${prom} por ${asp} (${ev.arco}°), trazendo suporte vital, proteção orgânica e janela favorável para recuperação ou fortalecimento da saúde.`;
+    } else if (/Pars Mortis|Pars Anaretae/i.test(prom)) {
+        leitura = `O Hyleg atinge ${prom} por ${asp} (${ev.arco}°), um ponto sensível de vigilância clássica na tradição árabe-medieval que recomenda check-ups completos, prudência redobrada e redução de fatores de estresse.`;
+    } else if (ev.critico) {
+        leitura = `Arco de alta vigilância na faixa do Alcocoden: o Hyleg encontra ${prom} por ${asp} (${ev.arco}°), exigindo acompanhamento preventivo rigoroso, descanso adequado e atenção aos eixos orgânicos sensíveis.`;
+    } else {
+        leitura = `O Hyleg forma ${asp} com ${prom} (${ev.arco}°), sinalizando um período de teste físico ou ajuste de rotina que pede moderação e cuidados preventivos.`;
+    }
+
+    const mit = ev.mitigadoPor
+        ? ` 🛡 Intercepção Benéfica ativa: a proximidade de ${ev.mitigadoPor} atua como escudo protetor, amortecendo o desgaste e favorecendo a recuperação.`
+        : "";
+
+    return `${leitura} ${baseSentido}${mit}`;
+}
+
 function buildAnatomicalMap(calculo, hylegRes, anareta) {
     const ascSignIdx = calculo.angulos.asc.signIndex;
     const sigAsc = SIGNS[ascSignIdx].nome;
@@ -990,37 +1336,51 @@ function buildMonthlyHealthRadar(calculo, mapa, hylegRes, alcocoden, anareta, re
         const eventos = [];
         const seen = new Set();
 
-        for (let day = 1; day <= daysInMonth; day += 2) {
+        const hitsMap = new Map();
+        for (let day = 1; day <= daysInMonth; day += 1) {
             const tm = Astronomy.MakeTime(new Date(Date.UTC(y, m, day, 12, 0, 0)));
             for (const [pNome, body, tipoP] of [["Saturno", "Saturn", "mal"], ["Marte", "Mars", "mal"], ["Júpiter", "Jupiter", "ben"], ["Vênus", "Venus", "ben"]]) {
                 const tLon = getPlanetLon(body, tm);
                 const tCasa = ((Math.floor(tLon / 30) - ascSignIdx + 12) % 12) + 1;
                 if (day === 15 && tipoP === "mal" && [6, 8, 12].includes(tCasa)) {
                     scoreVig += 18;
-                    eventos.push({ tipo: "vigilancia", texto: `${pNome} transita pela Casa ${tCasa} natal: ${pNome === "Saturno" ? "tende a gerar fadiga acumulada ou rigidez; priorize sono, aquecimento e exames de rotina" : "eleva o ritmo físico e o risco de desgaste por pressa; evite sobrecarga e excessos"}.` });
+                    eventos.push({
+                        dia: 15,
+                        tipo: "vigilancia",
+                        isForte: true,
+                        texto: `${pNome} transita pela Casa ${tCasa} natal ao longo do mês: ${pNome === "Saturno" ? "tende a gerar fadiga acumulada ou rigidez estrutural; priorize sono reparador, aquecimento e exames de rotina" : "eleva o ritmo físico e o risco de desgaste por pressa; evite sobrecarga, estresse agudo e excessos"}.`
+                    });
                 }
                 for (const pt of pontosVig) {
                     const diff = angularDiff(tLon, pt.lon);
                     const allowed = tipoP === "mal" ? [0, 90, 180] : [0, 60, 120];
                     for (const deg of allowed) {
-                        if (Math.abs(diff - deg) <= 1.8) {
+                        const orb = Math.abs(diff - deg);
+                        if (orb <= 1.8) {
                             const aspN = deg === 0 ? "Conjunção" : deg === 60 ? "Sextil" : deg === 90 ? "Quadratura" : deg === 120 ? "Trígono" : "Oposição";
                             const k = `${pNome}_${aspN}_${pt.nome}`;
-                            if (!seen.has(k)) {
-                                seen.add(k);
-                                if (tipoP === "mal") {
-                                    scoreVig += 24;
-                                    eventos.push({ tipo: "vigilancia", texto: `${pNome} em ${aspN} ao ${pt.nome} (~dia ${day}): ${pNome === "Saturno" ? "cobra moderação, descanso reparador e cuidado preventivo contra cansaço crônico" : "pede calma para evitar inflamações, estresse agudo ou imprudência física"}.` });
-                                } else {
-                                    scoreRec += 24;
-                                    eventos.push({ tipo: "recuperacao", texto: `${pNome} em ${aspN} ao ${pt.nome} (~dia ${day} — suporte vital): ${pNome === "Júpiter" ? "favorece regeneração orgânica, boa resposta a tratamentos e alívio de tensões" : "traz equilíbrio, bem-estar físico e recuperação gradual da vitalidade"}.` });
-                                }
+                            const prev = hitsMap.get(k);
+                            if (!prev || orb < prev.orb) {
+                                const isForte = deg === 0 || orb <= 0.5 || pt.nome.includes("Hyleg") || pt.nome.includes("Alcocoden");
+                                hitsMap.set(k, {
+                                    dia: day,
+                                    orb,
+                                    tipo: tipoP === "mal" ? "vigilancia" : "recuperacao",
+                                    isForte,
+                                    texto: describeHealthTransitMeaning(pNome, aspN, pt.nome, tipoP, day, orb)
+                                });
                             }
                         }
                     }
                 }
             }
         }
+        for (const hItem of hitsMap.values()) {
+            if (hItem.tipo === "vigilancia") scoreVig += hItem.isForte ? 26 : 18;
+            else scoreRec += hItem.isForte ? 26 : 18;
+            eventos.push(hItem);
+        }
+        eventos.sort((a, b) => (a.dia || 15) - (b.dia || 15));
 
         const estado = scoreVig >= 40 && scoreVig > scoreRec
             ? "Vigilância Preventiva"
@@ -1034,10 +1394,432 @@ function buildMonthlyHealthRadar(calculo, mapa, hylegRes, alcocoden, anareta, re
             scoreVigilancia: Math.min(100, scoreVig),
             scoreRecuperacao: Math.min(100, scoreRec),
             estado,
-            eventos: eventos.slice(0, 5)
+            eventos
         });
     }
     return meses;
+}
+
+
+/* ==========================================================================
+   BLOCO REORGANIZADO: APHESIS DE VALENS, RADAR 7º/9º E MEDICINA HUMORAL
+   Fontes: Vettius Valens (Antologia, Livros II-IV), Doroteu, Galeno, Ibn Ezra, Ibn Sīnā
+   ========================================================================== */
+
+const TERMOS_EGIPCIOS_VALENS = {
+    0: [{ r: "Júpiter", i: 0, f: 6 }, { r: "Vênus", i: 6, f: 12 }, { r: "Mercúrio", i: 12, f: 20 }, { r: "Marte", i: 20, f: 25 }, { r: "Saturno", i: 25, f: 30 }],
+    1: [{ r: "Vênus", i: 0, f: 8 }, { r: "Mercúrio", i: 8, f: 14 }, { r: "Júpiter", i: 14, f: 22 }, { r: "Saturno", i: 22, f: 27 }, { r: "Marte", i: 27, f: 30 }],
+    2: [{ r: "Mercúrio", i: 0, f: 6 }, { r: "Júpiter", i: 6, f: 12 }, { r: "Vênus", i: 12, f: 17 }, { r: "Marte", i: 17, f: 24 }, { r: "Saturno", i: 24, f: 30 }],
+    3: [{ r: "Marte", i: 0, f: 7 }, { r: "Vênus", i: 7, f: 13 }, { r: "Mercúrio", i: 13, f: 19 }, { r: "Júpiter", i: 19, f: 26 }, { r: "Saturno", i: 26, f: 30 }],
+    4: [{ r: "Júpiter", i: 0, f: 6 }, { r: "Vênus", i: 6, f: 11 }, { r: "Saturno", i: 11, f: 18 }, { r: "Mercúrio", i: 18, f: 24 }, { r: "Marte", i: 24, f: 30 }],
+    5: [{ r: "Mercúrio", i: 0, f: 7 }, { r: "Vênus", i: 7, f: 17 }, { r: "Júpiter", i: 17, f: 21 }, { r: "Marte", i: 21, f: 28 }, { r: "Saturno", i: 28, f: 30 }],
+    6: [{ r: "Saturno", i: 0, f: 6 }, { r: "Mercúrio", i: 6, f: 14 }, { r: "Júpiter", i: 14, f: 21 }, { r: "Vênus", i: 21, f: 28 }, { r: "Marte", i: 28, f: 30 }],
+    7: [{ r: "Marte", i: 0, f: 7 }, { r: "Vênus", i: 7, f: 11 }, { r: "Mercúrio", i: 11, f: 19 }, { r: "Júpiter", i: 19, f: 24 }, { r: "Saturno", i: 24, f: 30 }],
+    8: [{ r: "Júpiter", i: 0, f: 12 }, { r: "Vênus", i: 12, f: 17 }, { r: "Mercúrio", i: 17, f: 21 }, { r: "Saturno", i: 21, f: 26 }, { r: "Marte", i: 26, f: 30 }],
+    9: [{ r: "Mercúrio", i: 0, f: 7 }, { r: "Júpiter", i: 7, f: 14 }, { r: "Vênus", i: 14, f: 22 }, { r: "Saturno", i: 22, f: 26 }, { r: "Marte", i: 26, f: 30 }],
+    10: [{ r: "Mercúrio", i: 0, f: 7 }, { r: "Vênus", i: 7, f: 13 }, { r: "Júpiter", i: 13, f: 20 }, { r: "Marte", i: 20, f: 25 }, { r: "Saturno", i: 25, f: 30 }],
+    11: [{ r: "Vênus", i: 0, f: 12 }, { r: "Júpiter", i: 12, f: 16 }, { r: "Mercúrio", i: 16, f: 19 }, { r: "Marte", i: 19, f: 28 }, { r: "Saturno", i: 28, f: 30 }]
+};
+
+const ANATOMIA_SIGNOS_HUMORAL = {
+    0: "Cabeça, rosto, olhos, cérebro e regulação térmica aguda",
+    1: "Pescoço, garganta, tireoide, cordas vocais e região cervical",
+    2: "Pulmões, brônquios, ombros, braços, mãos e sistema nervoso periférico",
+    3: "Estômago, mucosa gástrica, tórax e retenção de fluidos",
+    4: "Coração, sistema cardiovascular, coluna dorsal e vitalidade central",
+    5: "Intestinos, absorção digestiva, pâncreas e sistema nervoso entérico",
+    6: "Rins, região lombar, equilíbrio hídrico, pele e eixo endócrino",
+    7: "Sistema reprodutor, bexiga, cólon e processos de eliminação profunda",
+    8: "Fígado, metabolismo lipídico, quadris, coxas e nervo ciático",
+    9: "Ossos, joelhos, articulações, dentes e estrutura esquelética",
+    10: "Circulação periférica, tornozelos, panturrilhas e sistema nervoso",
+    11: "Pés, sistema linfático, imunidade basal e sensibilidade humoral"
+};
+
+function calcAOLocal(lonDeg, latDeg, obliquidade = 23.4392911) {
+    const D2R = Math.PI / 180;
+    const R2D = 180 / Math.PI;
+    const lam = norm360(lonDeg) * D2R;
+    const phi = (Number(latDeg) || 0) * D2R;
+    const eps = obliquidade * D2R;
+    const ar = norm360(Math.atan2(Math.sin(lam) * Math.cos(eps), Math.cos(lam)) * R2D);
+    const dec = Math.asin(Math.sin(lam) * Math.sin(eps));
+    const tp = Math.max(-1, Math.min(1, Math.tan(dec) * Math.tan(phi)));
+    const da = Math.asin(tp) * R2D;
+    return norm360(ar - da);
+}
+
+function fmtGrauMinSimple(gDec) {
+    const g = Math.floor(gDec);
+    const m = Math.round((gDec - g) * 60);
+    const ga = m === 60 ? g + 1 : g;
+    const ma = m === 60 ? 0 : m;
+    return `${String(ga).padStart(2, "0")}°${String(ma).padStart(2, "0")}'`;
+}
+
+function gerarAphesisTermosValens(lonInicial, latLocal, idadeAtual = 0, idadeMaxima = 85, chave = "PTOLOMEU_VALENS") {
+    const longNorm = norm360(lonInicial);
+    const aoIni = calcAOLocal(longNorm, latLocal);
+    const fator = chave === "NAIBOD" ? 0.98564733 : 1.0;
+
+    let signoAtual = Math.floor(longNorm / 30);
+    let grauNoSigno = longNorm % 30;
+    let idadeAcum = 0;
+    const res = [];
+
+    while (idadeAcum < idadeMaxima) {
+        const termos = TERMOS_EGIPCIOS_VALENS[signoAtual] || [];
+        for (const t of termos) {
+            if (t.f <= grauNoSigno) continue;
+            const iniReal = Math.max(t.i, grauNoSigno);
+            const fimReal = t.f;
+            const aoI = calcAOLocal(signoAtual * 30 + iniReal, latLocal);
+            const aoF = calcAOLocal(signoAtual * 30 + fimReal, latLocal);
+            const arcoI = norm360(aoI - aoIni);
+            const arcoF = norm360(aoF - aoIni);
+            const idI = arcoI / fator;
+            const idF = (arcoF < arcoI ? arcoF + 360 : arcoF) / fator;
+            if (idI >= idadeMaxima) {
+                idadeAcum = idadeMaxima;
+                break;
+            }
+            const nat = (t.r === "Júpiter" || t.r === "Vênus") ? "BENEFICO" : (t.r === "Marte" || t.r === "Saturno") ? "MALEFICO" : "MUTAVEL";
+            res.push({
+                signoIndex: signoAtual,
+                signoNome: SIGNS[signoAtual].nome,
+                regenteTermo: t.r,
+                naturezaRegente: nat,
+                grauInicioFormatado: fmtGrauMinSimple(iniReal),
+                grauFimFormatado: fmtGrauMinSimple(fimReal),
+                idadeInicio: Number(idI.toFixed(2)),
+                idadeFim: Number(idF.toFixed(2)),
+                duracaoAnos: Number((idF - idI).toFixed(2)),
+                ativoNaIdadeAtual: idadeAtual >= idI && idadeAtual < idF
+            });
+            idadeAcum = idF;
+            if (idadeAcum >= idadeMaxima) break;
+        }
+        signoAtual = (signoAtual + 1) % 12;
+        grauNoSigno = 0;
+    }
+    return res;
+}
+
+function gerarRadarCrisesValens(calculo, hylegRes, idadeMaxima = 85) {
+    const isDiurnal = (calculo.seita || "Diurna") === "Diurna";
+    const ascIdx = calculo.angulos.asc.signIndex;
+    const epiLon = hylegRes?.encontrado ? hylegRes.eleito.lon : (isDiurnal ? calculo.planetas.Sol.lon : calculo.planetas.Lua.lon);
+    const epiIdx = Math.floor(norm360(epiLon) / 30);
+
+    const avancar = (b, p) => (((b + p) % 12) + 12) % 12;
+    const crise7Asc = avancar(ascIdx, 6);
+    const crise9Asc = avancar(ascIdx, 8);
+    const crise7Epi = avancar(epiIdx, 6);
+    const crise9Epi = avancar(epiIdx, 8);
+
+    const avalSigno = (sigIdx) => {
+        let delta = 0;
+        const notas = [];
+        for (const m of ["Marte", "Saturno"]) {
+            if (calculo.planetas[m]?.signIndex === sigIdx) {
+                const deSeita = (isDiurnal && m === "Saturno") || (!isDiurnal && m === "Marte");
+                delta += deSeita ? 15 : 25;
+                notas.push(`${m} natal em ${SIGNS[sigIdx].nome} (${deSeita ? "atenuado por seita" : "contrário à seita"})`);
+            }
+        }
+        for (const b of ["Júpiter", "Vênus"]) {
+            if (calculo.planetas[b]?.signIndex === sigIdx) {
+                delta -= 15;
+                notas.push(`Proteção de ${b} natal em ${SIGNS[sigIdx].nome}`);
+            }
+        }
+        return { delta, notas };
+    };
+
+    const timeline = [];
+    for (let idade = 0; idade <= idadeMaxima; idade++) {
+        const profAsc = avancar(ascIdx, idade);
+        const profEpi = avancar(epiIdx, idade);
+        const regAsc = SIGNS[profAsc].regente;
+        const gatilhos = [];
+        let score = 0;
+
+        if (profEpi === crise7Epi) { score += 30; gatilhos.push(`Crise do 7º do Epikratetor (${SIGNS[profEpi].nome})`); }
+        if (profEpi === crise9Epi) { score += 25; gatilhos.push(`Crise do 9º do Epikratetor (${SIGNS[profEpi].nome})`); }
+        if (profAsc === crise7Asc) { score += 25; gatilhos.push(`Crise do 7º do Ascendente (${SIGNS[profAsc].nome})`); }
+        if (profAsc === crise9Asc) { score += 20; gatilhos.push(`Crise do 9º do Ascendente (${SIGNS[profAsc].nome})`); }
+
+        if (idade > 0) {
+            const m7 = idade % 7 === 0;
+            const m9 = idade % 9 === 0;
+            if (m7 && m9) { score += 35; gatilhos.push(`Grande Climatérico (${idade} anos = 7×9)`); }
+            else if (idade === 49) { score += 25; gatilhos.push("Climatérico Quadrado (49 anos = 7×7)"); }
+            else if (m7 || m9) { score += 15; gatilhos.push(`Climatérico de ${m7 ? "7" : "9"} (${idade} anos)`); }
+        }
+
+        const cAsc = avalSigno(profAsc);
+        const cEpi = profEpi !== profAsc ? avalSigno(profEpi) : { delta: 0, notas: [] };
+        score = Math.max(0, score + cAsc.delta + cEpi.delta);
+        gatilhos.push(...cAsc.notas, ...cEpi.notas);
+
+        let nivel = "NORMAL";
+        if (score >= 55) nivel = "CRITICO_ALTO";
+        else if (score >= 30) nivel = "ATENCAO_MODERADA";
+        else if (idade > 0 && (idade % 7 === 0 || idade % 9 === 0)) nivel = "CLIMATERICO_PROTEGIDO";
+
+        timeline.push({
+            idade,
+            profecaoAscSigno: SIGNS[profAsc].nome,
+            profecaoEpikratetorSigno: SIGNS[profEpi].nome,
+            regenteAnualAsc: regAsc,
+            gatilhos,
+            scoreRisco: score,
+            nivel,
+            sintese: gatilhos.length ? gatilhos.join(" · ") : `Ano sem convergência crítica (Profecção Asc em ${SIGNS[profAsc].nome}, regido por ${regAsc}).`
+        });
+    }
+    return timeline;
+}
+
+function calcTriplicidadeFasesValens(calculo) {
+    const isDiurnal = (calculo.seita || "Diurna") === "Diurna";
+    const lum = isDiurnal ? calculo.planetas.Sol : calculo.planetas.Lua;
+    const elem = SIGNS[lum.signIndex].elemento;
+    const tripMap = {
+        Fogo: isDiurnal ? ["Sol", "Júpiter", "Saturno"] : ["Júpiter", "Sol", "Saturno"],
+        Terra: isDiurnal ? ["Vênus", "Lua", "Marte"] : ["Lua", "Vênus", "Marte"],
+        Ar: isDiurnal ? ["Saturno", "Mercúrio", "Júpiter"] : ["Mercúrio", "Saturno", "Júpiter"],
+        Água: isDiurnal ? ["Vênus", "Marte", "Lua"] : ["Marte", "Vênus", "Lua"]
+    };
+    const regs = tripMap[elem] || ["Sol", "Júpiter", "Saturno"];
+    const fasesNomes = ["1ª Fase (Juventude)", "2ª Fase (Maturidade)", "3ª Fase (Velhice / Legado)"];
+    return regs.map((rNome, idx) => {
+        const p = calculo.planetas[rNome];
+        const status = p.totalScore >= 4 && !p.retrograde
+            ? "Forte"
+            : (p.retrograde || p.totalScore < 0)
+                ? "Atenção"
+                : "Moderado";
+        return {
+            fase: fasesNomes[idx],
+            regente: rNome,
+            posicao: p.formatado,
+            casa: p.house,
+            retrograde: Boolean(p.retrograde),
+            dignidades: (p.dignidades || []).join(", ") || "Peregrino",
+            condicao: `${status} (Casa ${p.house}${p.retrograde ? ", Retrógrado" : ""})`
+        };
+    });
+}
+
+function calcularMedicinaHumoralCompleta(calculo, mapa) {
+    const ascIdx = calculo.angulos.asc.signIndex;
+    const c6Idx = (ascIdx + 5) % 12;
+    const regAscNome = SIGNS[ascIdx].regente;
+    const regAscP = calculo.planetas[regAscNome];
+    const luaP = calculo.planetas.Lua;
+    const solP = calculo.planetas.Sol;
+    const lat = Number(mapa.latitude ?? -19.9167);
+    const hemisferio = lat < 0 ? "Sul" : "Norte";
+    const elong = norm360(luaP.lon - solP.lon);
+    const almuten = calculo.almutenFiguris?.vencedor || regAscNome;
+
+    const qSigno = (s, p = 1) => {
+        const r = s % 4;
+        if (r === 0) return { quente: p, frio: 0, umido: 0, seco: p };
+        if (r === 1) return { quente: 0, frio: p, umido: 0, seco: p };
+        if (r === 2) return { quente: p, frio: 0, umido: p, seco: 0 };
+        return { quente: 0, frio: p, umido: p, seco: 0 };
+    };
+    const qPlaneta = (pl, p = 1) => {
+        if (pl === "Sol" || pl === "Marte") return { quente: p, frio: 0, umido: 0, seco: p };
+        if (pl === "Lua" || pl === "Vênus") return { quente: 0, frio: p, umido: p, seco: 0 };
+        if (pl === "Júpiter") return { quente: p, frio: 0, umido: p, seco: 0 };
+        if (pl === "Saturno") return { quente: 0, frio: p, umido: 0, seco: p };
+        return { quente: 0, frio: 0, umido: 0, seco: p };
+    };
+    const qFase = (e) => {
+        if (e < 90) return { desc: "1º Quarto (Lua Nova → Crescente)", q: { quente: 1, frio: 0, umido: 1, seco: 0 } };
+        if (e < 180) return { desc: "2º Quarto (Crescente → Cheia)", q: { quente: 1, frio: 0, umido: 0, seco: 1 } };
+        if (e < 270) return { desc: "3º Quarto (Cheia → Minguante)", q: { quente: 0, frio: 1, umido: 0, seco: 1 } };
+        return { desc: "4º Quarto (Minguante → Balsâmica)", q: { quente: 0, frio: 1, umido: 1, seco: 0 } };
+    };
+    const qEstacao = (sIdx, hem) => {
+        const sa = hem === "Norte" ? sIdx : (sIdx + 6) % 12;
+        if (sa <= 2) return { desc: `Primavera (${hem})`, q: { quente: 1, frio: 0, umido: 1, seco: 0 } };
+        if (sa <= 5) return { desc: `Verão (${hem})`, q: { quente: 1, frio: 0, umido: 0, seco: 1 } };
+        if (sa <= 8) return { desc: `Outono (${hem})`, q: { quente: 0, frio: 1, umido: 0, seco: 1 } };
+        return { desc: `Inverno (${hem})`, q: { quente: 0, frio: 1, umido: 1, seco: 0 } };
+    };
+
+    const auditoria = [];
+    auditoria.push({ fator: "Signo do Ascendente", descricao: `${SIGNS[ascIdx].nome} (Peso duplo constitucional)`, qualidades: qSigno(ascIdx, 2) });
+
+    for (const p of Object.values(calculo.planetas)) {
+        if (p.house === 1) {
+            auditoria.push({ fator: "Planeta na Casa 1", descricao: `${p.nome} presente no horizonte`, qualidades: qPlaneta(p.nome, 1) });
+        }
+    }
+
+    const qRegP = qPlaneta(regAscNome, 1);
+    const qRegS = qSigno(regAscP.signIndex, 1);
+    auditoria.push({
+        fator: "Regente do Ascendente",
+        descricao: `${regAscNome} em ${SIGNS[regAscP.signIndex].nome}`,
+        qualidades: { quente: qRegP.quente + qRegS.quente, frio: qRegP.frio + qRegS.frio, umido: qRegP.umido + qRegS.umido, seco: qRegP.seco + qRegS.seco }
+    });
+
+    const fl = qFase(elong);
+    const sl = qSigno(luaP.signIndex, 1);
+    auditoria.push({
+        fator: "Lua (Signo e Fase)",
+        descricao: `Lua em ${SIGNS[luaP.signIndex].nome} · ${fl.desc}`,
+        qualidades: { quente: sl.quente + fl.q.quente, frio: sl.frio + fl.q.frio, umido: sl.umido + fl.q.umido, seco: sl.seco + fl.q.seco }
+    });
+
+    const est = qEstacao(solP.signIndex, hemisferio);
+    auditoria.push({ fator: "Estação Solar", descricao: `Sol em ${SIGNS[solP.signIndex].nome} · ${est.desc}`, qualidades: est.q });
+    auditoria.push({ fator: "Almuten Figuris", descricao: `${almuten} (Tônica dominante do mapa)`, qualidades: qPlaneta(almuten, 1) });
+
+    const totais = auditoria.reduce((acc, it) => ({
+        quente: acc.quente + it.qualidades.quente,
+        frio: acc.frio + it.qualidades.frio,
+        umido: acc.umido + it.qualidades.umido,
+        seco: acc.seco + it.qualidades.seco
+    }), { quente: 0, frio: 0, umido: 0, seco: 0 });
+
+    const rank = [
+        { tipo: "Sanguíneo", val: totais.quente + totais.umido },
+        { tipo: "Colérico", val: totais.quente + totais.seco },
+        { tipo: "Melancólico", val: totais.frio + totais.seco },
+        { tipo: "Fleumático", val: totais.frio + totais.umido }
+    ].sort((a, b) => b.val - a.val);
+
+    const primario = rank[0].tipo;
+    const secundario = rank[1].tipo;
+
+    // Gatilhos agudos: Marte ou Saturno em conjunção/quadratura/oposição ao Ascendente
+    const gatilhosAgudos = [];
+    for (const mNome of ["Marte", "Saturno"]) {
+        const mP = calculo.planetas[mNome];
+        const diff = angularDiff(mP.lon, calculo.angulos.asc.lon);
+        const asp = [0, 90, 180].find((d) => Math.abs(diff - d) <= 7.0);
+        if (asp !== undefined) {
+            const aspLabel = asp === 0 ? "Conjunção" : asp === 90 ? "Quadratura" : "Oposição";
+            gatilhosAgudos.push(mNome === "Marte"
+                ? `${aspLabel} de Marte (${mP.formatado}) ao Ascendente: tendência a inflamações agudas, tensão muscular e sobrecarga por excesso de esforço.`
+                : `${aspLabel} de Saturno (${mP.formatado}) ao Ascendente: tendência a rigidez articular, resfriamento periférico e fadiga por acúmulo de rotina.`);
+        }
+    }
+
+    const protocolos = {
+        Sanguíneo: {
+            alimentacaoHidratacao: "Evitar excesso calórico, açúcares refinados e gorduras pesadas para não sobrecarregar o fígado e o sangue. Priorizar alimentos frescos, amargos digestivos naturais e hidratação constante.",
+            exercicioMovimento: "Atividade física regular e vigorosa (como corrida e musculação) é essencial para dissipar o excesso de calor e umidade, mantendo intervalos adequados de recuperação muscular.",
+            sonoVigilia: "Manter horários regulares de sono (7h a 8h), evitando dormir em excesso (que aumenta a umidade) ou virar noites sob estímulo mental intenso.",
+            arClimaAmbiente: "Beneficia-se de ambientes bem ventilados, ar puro e temperaturas amenas ou levemente frescas; evitar locais abafados e calor úmido prolongado.",
+            excrecaoMetabolismo: "Manter boa filtração renal e sudorese equilibrada por meio de exercícios aeróbicos e ingestão hídrica fracionada ao longo do dia.",
+            paixoesAlmaMente: "Canalizar a alta vitalidade mental e social em projetos estruturados, evitando dispersão, hiperestimulação noturna e sobrecarga de compromissos."
+        },
+        Colérico: {
+            alimentacaoHidratacao: "Priorizar alimentos refrescantes e umidificantes (frutas aquosas, vegetais verdes, grãos integrais) e reduzir picantes, cafeína em excesso e frituras que inflamam o calor seco.",
+            exercicioMovimento: "Preferir treinos moderados, natação, caminhadas e alongamento profundo, evitando exaustão extrema sob sol forte ou competitividade excessiva sem pausa.",
+            sonoVigilia: "Desacelerar o ritmo 1 hora antes de deitar para resfriar o sistema nervoso e prevenir insônia por hiperatividade mental.",
+            arClimaAmbiente: "Buscar ambientes frescos, arborizados e com boa umidade relativa; proteger-se de exposição prolongada ao calor seco.",
+            excrecaoMetabolismo: "Apoiar a função hepatobiliar e evitar desidratação rápida durante atividades físicas.",
+            paixoesAlmaMente: "Praticar pausas deliberadas e regulação emocional para evitar irritabilidade, impaciência e desgaste adrenal."
+        },
+        Melancólico: {
+            alimentacaoHidratacao: "Preferir refeições mornas, nutritivas, cozidas e levemente condimentadas (gengibre, canela, azeite), evitando alimentos muito frios, crus em excesso ou ultraprocessados secos.",
+            exercicioMovimento: "Exercícios aeróbicos leves a moderados com regularidade diária para estimular a circulação periférica e aquecer articulações e músculos.",
+            sonoVigilia: "Respeitar rotina fixa de sono restaurador, evitando privação de descanso que acentua o ressecamento nervoso.",
+            arClimaAmbiente: "Ambientes ensolarados, aquecidos e bem iluminados favorecem o vigor físico; evitar frio intenso e correntes de vento gelado.",
+            excrecaoMetabolismo: "Atenção à motilidade intestinal e hidratação morna (chás digestivos) para combater a tendência natural à secura.",
+            paixoesAlmaMente: "Cultivar convívio social, lazer criativo e contato com a natureza para neutralizar a ruminação mental e o isolamento."
+        },
+        Fleumático: {
+            alimentacaoHidratacao: "Adotar dieta leve, morna e secante (proteínas magras, especiarias aromáticas, vegetais assados), reduzindo laticínios pesados, doces e alimentos gelados.",
+            exercicioMovimento: "Treinos dinâmicos e estimulantes (musculação progressiva, corrida, esportes aeróbicos) são indispensáveis para ativar o metabolismo basal.",
+            sonoVigilia: "Evitar cochilos longos durante o dia e excesso de horas na cama, que intensificam a lentidão metabólica.",
+            arClimaAmbiente: "Locais secos, ensolarados e arejados são ideais; evitar ambientes úmidos, frios ou pouco ventilados.",
+            excrecaoMetabolismo: "Estimular a drenagem linfática e o metabolismo através de movimento diário e infusões termogênicas suaves.",
+            paixoesAlmaMente: "Manter metas ativas e desafios estimulantes para evitar estagnação de rotina e letargia."
+        }
+    };
+
+    return {
+        qualidadesTotais: totais,
+        temperamentoPrimario: primario,
+        temperamentoSecundario: secundario,
+        resumoCompacto: `${primario} (Q${totais.quente} · U${totais.umido} · F${totais.frio} · S${totais.seco})`,
+        auditoriaFatores: auditoria,
+        anatomiaVulnerabilidades: {
+            signoCasa1: SIGNS[ascIdx].nome,
+            sistemasCasa1: ANATOMIA_SIGNOS_HUMORAL[ascIdx],
+            signoCasa6: SIGNS[c6Idx].nome,
+            sistemasCasa6: ANATOMIA_SIGNOS_HUMORAL[c6Idx],
+            gatilhosAgudos
+        },
+        seisCoisasNaoNaturais: protocolos[primario]
+    };
+}
+
+
+const PRECESSAO_ANUAL_GRAUS = 50.29 / 3600;
+const CATALOGO_ESTRELAS_VITAIS = [
+    { nome: "Algenib", constelacao: "Pégaso", lonJ2000: 9.15, natureza: "Marte / Mercúrio", categoriaVital: "MODERADA_ATENCAO", efeitoVitalidade: "Aumento de calor agudo, febres passageiras ou desgaste por excesso de atividade mental." },
+    { nome: "Sheratan", constelacao: "Áries", lonJ2000: 33.97, natureza: "Marte / Saturno", categoriaVital: "MODERADA_ATENCAO", efeitoVitalidade: "Impulso físico intenso; exige cautela com traumas físicos, quedas ou tensão na cabeça/pescoço." },
+    { nome: "Hamal", constelacao: "Áries", lonJ2000: 37.65, natureza: "Marte / Saturno", categoriaVital: "CRISE_ANARETA", efeitoVitalidade: "Forte tensão marcial-saturnina; risco de acidentes, inflamações agudas ou rupturas físicas." },
+    { nome: "Algol (Caput Algol)", constelacao: "Perseu", lonJ2000: 56.17, natureza: "Saturno / Júpiter", categoriaVital: "CRISE_ANARETA", efeitoVitalidade: "Marcador clássico de alerta vital severo na tradição; exige proteção rigorosa na região cervical/garganta." },
+    { nome: "Alcyone (Plêiades)", constelacao: "Touro", lonJ2000: 60.00, natureza: "Lua / Marte", categoriaVital: "MODERADA_ATENCAO", efeitoVitalidade: "Sensibilidade ocular, respiratória ou febril; oscilações humorais." },
+    { nome: "Aldebaran (Estrela Real)", constelacao: "Touro", lonJ2000: 69.78, natureza: "Marte", categoriaVital: "ESTABILIDADE_REAL", efeitoVitalidade: "Vigor, regeneração e força de comando, desde que evitados excessos inflamatórios." },
+    { nome: "Rigel", constelacao: "Órion", lonJ2000: 76.83, natureza: "Júpiter / Saturno", categoriaVital: "ESTABILIDADE_REAL", efeitoVitalidade: "Sustentação estrutural, resistência física e recuperação após períodos de esforço." },
+    { nome: "Betelgeuse", constelacao: "Órion", lonJ2000: 88.75, natureza: "Marte / Mercúrio", categoriaVital: "ESTABILIDADE_REAL", efeitoVitalidade: "Vitalidade ativa e proteção benéfica, pedindo apenas controle de ritmo." },
+    { nome: "Sirius", constelacao: "Cão Maior", lonJ2000: 104.08, natureza: "Júpiter / Marte", categoriaVital: "ESTABILIDADE_REAL", efeitoVitalidade: "Alto calor vital e proteção constitucional; atenção apenas a picos de calor/febre." },
+    { nome: "Regulus (Estrela Real)", constelacao: "Leão", lonJ2000: 149.83, natureza: "Marte / Júpiter", categoriaVital: "ESTABILIDADE_REAL", efeitoVitalidade: "Forte respaldo vital e resiliência cardíaca/central." },
+    { nome: "Spica", constelacao: "Virgem", lonJ2000: 203.83, natureza: "Vênus / Marte", categoriaVital: "ESTABILIDADE_REAL", efeitoVitalidade: "Um dos maiores amortecedores benéficos da tradição; favorece cura e equilíbrio orgânico." },
+    { nome: "Antares (Estrela Real)", constelacao: "Escorpião", lonJ2000: 249.77, natureza: "Marte / Júpiter", categoriaVital: "CRISE_ANARETA", efeitoVitalidade: "Intensidade extrema; combina vigor com risco de crises agudas, febres ou cirurgias se sem apoio benéfico." },
+    { nome: "Deneb Algedi", constelacao: "Capricórnio", lonJ2000: 323.55, natureza: "Saturno / Júpiter", categoriaVital: "MODERADA_ATENCAO", efeitoVitalidade: "Exigência de disciplina corporal, estabilidade metabólica e atenção articular." },
+    { nome: "Fomalhaut (Estrela Real)", constelacao: "Peixes Austrais", lonJ2000: 333.87, natureza: "Vênus / Mercúrio", categoriaVital: "ESTABILIDADE_REAL", efeitoVitalidade: "Proteção humoral e recuperação através de hábitos equilibrados e repouso." },
+    { nome: "Scheat", constelacao: "Pégaso", lonJ2000: 359.37, natureza: "Marte / Mercúrio", categoriaVital: "CRISE_ANARETA", efeitoVitalidade: "Alerta tradicional para acidentes, crises súbitas ou desgaste nervoso intenso." }
+];
+
+function verificarEstrelasFixasDirigidas({ longHyleg, longAscendente, anoNascimento, latitudeLocal, idadeMaxima = 85, chave = "PTOLOMEU" }) {
+    const ajustePrecessao = (anoNascimento - 2000) * PRECESSAO_ANUAL_GRAUS;
+    const fatorChave = chave === "NAIBOD" ? 0.98564733 : 1.0;
+    const pontos = [
+        { nome: "Hyleg", ao: calcAOLocal(longHyleg, latitudeLocal) },
+        { nome: "Ascendente", ao: calcAOLocal(longAscendente, latitudeLocal) }
+    ];
+    const contatos = [];
+    for (const est of CATALOGO_ESTRELAS_VITAIS) {
+        const lonNatal = norm360(est.lonJ2000 + ajustePrecessao);
+        const aoEst = calcAOLocal(lonNatal, latitudeLocal);
+        const posEst = decomposeLon(lonNatal);
+        for (const pt of pontos) {
+            const arco = norm360(aoEst - pt.ao);
+            const idade = arco / fatorChave;
+            if (idade > 0 && idade <= idadeMaxima) {
+                contatos.push({
+                    pontoDirigido: pt.nome,
+                    estrela: est.nome,
+                    constelacao: est.constelacao,
+                    natureza: est.natureza,
+                    categoriaVital: est.categoriaVital,
+                    longitudeNatalAjustada: posEst.formatado,
+                    arcoGraus: Number(arco.toFixed(2)),
+                    idadeExata: Number(idade.toFixed(2)),
+                    anoAprox: Math.round(anoNascimento + idade),
+                    janelaAtuacao: {
+                        inicio: Number(Math.max(0, idade - 1).toFixed(2)),
+                        fim: Number((idade + 1).toFixed(2))
+                    },
+                    efeitoVitalidade: est.efeitoVitalidade
+                });
+            }
+        }
+    }
+    return contatos.sort((a, b) => a.idadeExata - b.idadeExata);
 }
 
 function calculateLongevityAnalysis(calculo, mapa, refDate = new Date()) {
@@ -1052,7 +1834,28 @@ function calculateLongevityAnalysis(calculo, mapa, refDate = new Date()) {
     const bloco3 = calcAnaretaAndFinalLots(calculo, hyleg, alcocoden, direcoesPre, mapa);
     const direcoes = calcHylegPrimaryDirections(calculo, mapa, hyleg, alcocoden, bloco3.anareta, bloco3.lotesFinais);
 
-    const historicoVitalidade = generateHealthBiography(calculo, mapa, hyleg, alcocoden, bloco3.anareta, direcoes, idadeAtual, bloco3.lotesFinais);
+    const direcoesEnriquecidas = (direcoes || []).map((ev) => ({
+        ...ev,
+        significadoDetalhado: describePrimaryDirectionHealth(ev)
+    }));
+    const tempPrincipal = calculo.temperamento?.principal || "Equilibrado";
+    const regimeHumoral = HUMORAL_REGIMEN[tempPrincipal] || {
+        qualidades: "Equilíbrio Humoral Misto",
+        tendencia: "Constituição balanceada, com boa margem de adaptação quando mantém regularidade de sono, alimentação e exercício.",
+        prevencao: "Preserve constância de horários, hidratação e check-ups periódicos nos anos climatéricos e de maior vigilância."
+    };
+    const valensRaw = calcValensVitalityConfirmation(calculo, mapa, refDate);
+    const latLocal = Number(mapa.latitude ?? -19.9167);
+    const idadeDecimal = Number(((refDate.getTime() - Date.UTC(bYear, bMonth - 1, bDay, 12, 0, 0)) / (365.2425 * 86400000)).toFixed(2));
+    const epiLon = hyleg?.encontrado ? hyleg.eleito.lon : (calculo.seita === "Diurna" ? calculo.planetas.Sol.lon : calculo.planetas.Lua.lon);
+    const aphesisAscendente = gerarAphesisTermosValens(calculo.angulos.asc.lon, latLocal, Math.max(0, idadeDecimal), 85);
+    const aphesisEpikratetor = gerarAphesisTermosValens(epiLon, latLocal, Math.max(0, idadeDecimal), 85);
+    const radarCrises7e9 = gerarRadarCrisesValens(calculo, hyleg, 85);
+    const triplicidadeFasesValens = calcTriplicidadeFasesValens(calculo);
+    const medicinaHumoral = calcularMedicinaHumoralCompleta(calculo, mapa);
+    const estrelasFixasDirigidas = verificarEstrelasFixasDirigidas({ longHyleg: epiLon, longAscendente: calculo.angulos.asc.lon, anoNascimento: bYear, latitudeLocal: latLocal, idadeMaxima: 85 });
+    const { criticalAgesMap: _valensMap, ...confirmacaoValens } = valensRaw;
+    const historicoVitalidade = generateHealthBiography(calculo, mapa, hyleg, alcocoden, bloco3.anareta, direcoesEnriquecidas, idadeAtual, bloco3.lotesFinais, _valensMap);
     const mapaAnatomico = buildAnatomicalMap(calculo, hyleg, bloco3.anareta);
     const radarSaude12Meses = buildMonthlyHealthRadar(calculo, mapa, hyleg, alcocoden, bloco3.anareta, refDate);
 
@@ -1091,7 +1894,12 @@ function calculateLongevityAnalysis(calculo, mapa, refDate = new Date()) {
         mapaAnatomico,
         historicoVitalidade,
         radarSaude12Meses,
-        direcoesHyleg: direcoes,
+        regimeHumoral,
+        confirmacaoValens,
+        aphesisValens: { idadeDecimal: Math.max(0, idadeDecimal), latLocal, triplicidadeFases: triplicidadeFasesValens, aphesisAscendente, aphesisEpikratetor, radarCrises7e9 },
+        medicinaHumoral,
+        estrelasFixasDirigidas,
+        direcoesHyleg: direcoesEnriquecidas,
         tabelaAnosClassica: ALCOCODEN_YEARS
     };
 }
