@@ -2130,13 +2130,29 @@ window.RelacionamentosUI = (() => {
           montarBarra(true, document.querySelectorAll(".pagedjs_page").length || 0);
         }, 25000);
         async function iniciarPaginacao() {
-          if (window.PagedPolyfill && typeof window.PagedPolyfill.preview === "function") {
+          const oldBar = document.getElementById("pdf-floating-bar");
+          if (oldBar) oldBar.remove();
+          let tentativas = 0;
+          while (
+            !(window.PagedPolyfill && typeof window.PagedPolyfill.preview === "function") &&
+            !(window.Paged && typeof window.Paged.Previewer === "function") &&
+            tentativas < 30
+          ) {
+            await new Promise((r) => setTimeout(r, 100));
+            tentativas++;
+          }
+          const previewer = (window.PagedPolyfill && typeof window.PagedPolyfill.preview === "function")
+            ? window.PagedPolyfill
+            : (window.Paged && typeof window.Paged.Previewer === "function" ? new window.Paged.Previewer() : null);
+          if (previewer) {
             try {
-              const flow = await window.PagedPolyfill.preview();
+              const flow = await previewer.preview();
               clearTimeout(fallbackTimer);
               montarBarra(true, flow && flow.total ? flow.total : document.querySelectorAll(".pagedjs_page").length);
               return;
-            } catch (_) {}
+            } catch (err) {
+              console.error("[PagedJS Relacionamentos]", err);
+            }
           }
           clearTimeout(fallbackTimer);
           montarBarra(true, 0);
