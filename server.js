@@ -963,7 +963,7 @@ app.all("/relatorio/:id", (req, res) => {
     .tbl-rl-crono th:nth-child(2), .tbl-rl-crono td:nth-child(2) { width: 25% !important; }
     .tbl-rl-crono th:nth-child(3), .tbl-rl-crono td:nth-child(3) { width: 61% !important; }
 
-    .chart-box-pdf { width: 100%; max-width: 100%; margin: 8px auto 0; text-align: center; }
+    .chart-box-pdf { width: 100%; max-width: 100%; margin: 8px auto 0; text-align: center; break-inside: avoid; page-break-inside: avoid; }
     .chart-box-pdf svg { max-width: 430px !important; width: 100% !important; height: auto !important; }
     .chart-box-pdf p { max-width: 96%; margin: 6px auto 0 !important; white-space: normal !important; line-height: 1.4; font-size: 0.72rem !important; }
     .page-break { break-before: page; page-break-before: always; }

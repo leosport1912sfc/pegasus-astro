@@ -3590,9 +3590,11 @@
 				// overflow doesn't do strange things - they may be affecting
 				// widths on this page.
 				Array.from(check.parentElement.children).forEach((childNode) => {
-					if (childNode.tagName !== "IMG") {
-						let style = getComputedStyle(childNode);
-						childNode.width = style.width;
+					if (childNode.tagName !== "IMG" && !(childNode instanceof SVGElement)) {
+						try {
+							let style = getComputedStyle(childNode);
+							childNode.width = style.width;
+						} catch (_) {}
 					}
 				});
 
