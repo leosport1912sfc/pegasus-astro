@@ -50,7 +50,7 @@ const {
   calculatePrimaryDirections,
   buildIntegratedPredictiveSynthesis
 } = require("./engine/predictive");
-const { enrichChartWithTexts } = require("./engine/texts");
+const { enrichChartWithTexts, sanitizeAstroText } = require("./engine/texts");
 const { buildWholeSignDiagramSVG } = require("./public/js/chart-wheel");
 const { buildFullPrecessedStarsCatalog, computeFilteredAspects } = require("./engine/filters-engine");
 const fixedStarsModule = require("./engine/fixed-stars");
@@ -927,10 +927,10 @@ app.all("/relatorio/:id", (req, res) => {
     .tbl-estrelas th:nth-child(5), .tbl-estrelas td:nth-child(5) { width: 8% !important; }
     .tbl-estrelas th:nth-child(6), .tbl-estrelas td:nth-child(6) { width: 46% !important; }
 
-    .tbl-partes th:nth-child(1), .tbl-partes td:nth-child(1) { width: 16% !important; }
-    .tbl-partes th:nth-child(2), .tbl-partes td:nth-child(2) { width: 15% !important; }
-    .tbl-partes th:nth-child(3), .tbl-partes td:nth-child(3) { width: 11% !important; }
-    .tbl-partes th:nth-child(4), .tbl-partes td:nth-child(4) { width: 58% !important; }
+    .tbl-partes th:nth-child(1), .tbl-partes td:nth-child(1) { width: 23% !important; }
+    .tbl-partes th:nth-child(2), .tbl-partes td:nth-child(2) { width: 18% !important; font-variant-numeric: tabular-nums; }
+    .tbl-partes th:nth-child(3), .tbl-partes td:nth-child(3) { width: 12% !important; }
+    .tbl-partes th:nth-child(4), .tbl-partes td:nth-child(4) { width: 47% !important; }
 
     .tbl-fisionomia th:nth-child(1), .tbl-fisionomia td:nth-child(1) { width: 17% !important; }
     .tbl-fisionomia th:nth-child(2), .tbl-fisionomia td:nth-child(2) { width: 22% !important; }
@@ -1177,6 +1177,7 @@ app.all("/relatorio/:id", (req, res) => {
         <div class="triad-item"><h4>${c.triadePessoal.asc.titulo}</h4><p>${c.triadePessoal.asc.texto}</p></div>
         <div class="triad-item"><h4>${c.triadePessoal.sol.titulo}</h4><p>${c.triadePessoal.sol.texto}</p></div>
         <div class="triad-item"><h4>${c.triadePessoal.lua.titulo}</h4><p>${c.triadePessoal.lua.texto}</p></div>
+        ${c.triadePessoal.sintese ? `<div class="triad-item" style="border-top:1px dashed var(--border); padding-top:8px; margin-top:6px;"><p style="font-style:italic; margin:0;">${c.triadePessoal.sintese}</p></div>` : ""}
       </div>
     </section>
 
@@ -1994,7 +1995,28 @@ app.all("/relatorio/:id", (req, res) => {
 </body>
 </html>`;
 
-  res.send(html);
+  // Pós-processamento editorial seguro: aplica sanitizeAstroText e envolve glifos em .astro-glyph
+  // preservando integralmente tags HTML, <svg>, <style> e <script>
+  const finalizePdfHtml = (rawHtml) => {
+    const protectedBlocks = [];
+    let work = String(rawHtml).replace(/<(svg|style|script)[^>]*>[\s\S]*?<\/\1>/gi, (m) => {
+      const idx = protectedBlocks.push(m) - 1;
+      return `<!--__PEGASUS_BLOCK_${idx}__-->`;
+    });
+    work = work.replace(/>([^<]+)</g, (full, txt) => {
+      if (!txt || !txt.trim()) return full;
+      let clean = sanitizeAstroText(txt);
+      // Preserva espaços nas bordas do nó de texto
+      const lead = /^\s+/.test(txt) ? " " : "";
+      const trail = /\s+$/.test(txt) ? " " : "";
+      clean = clean.replace(/([☉☽☿♀♂♃♄☊☋☌⚹∗□△☍♈♉♊♋♌♍♎♏♐♑♒♓])︎?/g, '<span class="astro-glyph" aria-hidden="true">$1&#xFE0E;</span>');
+      return `>${lead}${clean}${trail}<`;
+    });
+    work = work.replace(/<!--__PEGASUS_BLOCK_(\d+)__-->/g, (_, idx) => protectedBlocks[Number(idx)] || "");
+    return work;
+  };
+
+  res.send(finalizePdfHtml(html));
 });
 
 if (!process.env.VERCEL) {

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <title>Relatório Editorial — Pégasus</title>
+  <style>
+    :root {
+      --bg-paper: #f6efe0;
+      --bg-card: #efe6d3;
+      --border: #d5c7ad;
+      --accent: #9c7a44;
+      --text: #2b231a;
+      --muted: #6d5c46;
+      --font-serif: 'Cormorant Garamond', Georgia, serif;
+      --font-sans: 'Inter', 'DejaVu Sans', sans-serif;
+      --font-glyph: 'Noto Sans Symbols 2', 'DejaVu Sans', 'Segoe UI Symbol', 'Apple Symbols', sans-serif;
+    }
+    @page {
+      size: A4 portrait;
+      margin: 18mm 16mm 20mm 16mm;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg-paper);
+      color: var(--text);
+      font-family: var(--font-serif);
+      font-variant-emoji: text;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .astro-glyph {
+      font-family: var(--font-glyph);
+      font-style: normal;
+      font-weight: 400;
+      font-size: 0.95em;
+      line-height: 1;
+      display: inline-block;
+      vertical-align: baseline;
+      margin: 0 0.12em;
+    }
+    .astro-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      font-family: var(--font-sans);
+      font-size: 9pt;
+      line-height: 1.45;
+    }
+    .astro-table thead { display: table-header-group; }
+    .astro-table tbody tr {
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .astro-table td, .astro-table th {
+      padding: 8px 10px;
+      vertical-align: top;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      border-bottom: 1px solid var(--border);
+    }
+    .astro-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-left: 3.5px solid var(--accent);
+      border-radius: 6px;
+      padding: 14px 18px;
+      margin-bottom: 14px;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+  </style>
+</head>
+<body>
+  <main id="pdf-root"></main>
+  <script>
+    const ASPECT_TEXT_MAP = {
+      "☌": "em Conjunção com",
+      "△": "em Trígono com",
+      "□": "em Quadratura com",
+      "⚹": "em Sextil com",
+      "☍": "em Oposição a"
+    };
+    function normalizeAspectGlyphsForPrint(html) {
+      return String(html || "").replace(/([☌△□⚹☍])︎?/g, (_, sym) => ASPECT_TEXT_MAP[sym] || sym);
+    }
+    window.normalizeAspectGlyphsForPrint = normalizeAspectGlyphsForPrint;
+  </script>
+</body>
+</html>

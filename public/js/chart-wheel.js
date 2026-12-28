@@ -485,7 +485,7 @@
     ];
 
     function buildLunarMansionsWheelSVG(data, options = {}) {
-        const isDark = (options.theme || "dark") === "dark";
+        const isDark = (options.theme || "dark") !== "light";
         const size = options.size || 560;
         const cx = size / 2;
         const cy = size / 2;

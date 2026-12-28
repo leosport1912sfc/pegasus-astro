@@ -192,8 +192,28 @@ function calculateChartPositions(mapa) {
     };
 }
 
+
+function formatArcDistance(diffDegrees) {
+    const totalSeconds = Math.round(Math.abs(Number(diffDegrees) || 0) * 3600);
+    const deg = Math.floor(totalSeconds / 3600);
+    const min = Math.floor((totalSeconds % 3600) / 60);
+    const sec = totalSeconds % 60;
+    if (deg > 0) return `${deg}°${String(min).padStart(2, "0")}'`;
+    if (min > 0) return `${min}'${String(sec).padStart(2, "0")}″`;
+    return `0'${String(sec).padStart(2, "0")}″`;
+}
+
+function formatDegMin(degVal) {
+    const totalMinutes = Math.round(Math.abs(Number(degVal) || 0) * 60);
+    const deg = Math.floor(totalMinutes / 60);
+    const min = totalMinutes % 60;
+    return `${String(deg).padStart(2, "0")}°${String(min).padStart(2, "0")}'`;
+}
+
 module.exports = {
     calculateChartPositions,
+    formatArcDistance,
+    formatDegMin,
     norm360,
     signedDiff,
     toUtcDate,

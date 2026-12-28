@@ -416,6 +416,11 @@ function formatMansionPurpose(rawPurpose) {
             break;
         }
     }
+    clean = clean
+        .replace(/^muito favorável para\s+/i, "")
+        .replace(/^favorável para\s+/i, "")
+        .replace(/^excelente para\s+/i, "")
+        .replace(/^propícia para\s+/i, "");
     return clean.charAt(0).toLowerCase() + clean.slice(1);
 }
 

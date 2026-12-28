@@ -46,7 +46,16 @@
                                     <button type="button" class="btn btn-ghost btn-sm" id="btn-toggle-editor" role="menuitem">✎ Modo Editor</button>
                                 </div>
                             </details>
-                            <button type="button" class="btn btn-ghost btn-sm" id="btn-toggle-theme">Tema Claro</button>
+                            <details class="tools-dropdown theme-dropdown" id="pegasus-theme-dropdown">
+                                <summary class="btn btn-ghost btn-sm tools-dropdown-trigger" id="btn-toggle-theme" aria-label="Selecionar tema">🎨 Temas ▾</summary>
+                                <div class="tools-dropdown-menu theme-dropdown-menu" id="pegasus-theme-menu" role="menu">
+                                    <button type="button" class="theme-option" data-set-theme="dark" role="menuitem"><span class="theme-option-left"><span class="theme-swatch" style="background:linear-gradient(135deg,#0a1931 50%,#e5a93c 50%);"></span>Noite Clássica</span><span class="theme-check"></span></button>
+                                    <button type="button" class="theme-option" data-set-theme="light" role="menuitem"><span class="theme-option-left"><span class="theme-swatch" style="background:linear-gradient(135deg,#dfd2b6 50%,#b88228 50%);"></span>Pergaminho Celeste</span><span class="theme-check"></span></button>
+                                    <button type="button" class="theme-option" data-set-theme="obsidian" role="menuitem"><span class="theme-option-left"><span class="theme-swatch" style="background:linear-gradient(135deg,#07090d 50%,#e0a82e 50%);"></span>Obsidiana &amp; Ouro</span><span class="theme-check"></span></button>
+                                    <button type="button" class="theme-option" data-set-theme="emerald" role="menuitem"><span class="theme-option-left"><span class="theme-swatch" style="background:linear-gradient(135deg,#061513 50%,#d8b46a 50%);"></span>Esmeralda de Bagdá</span><span class="theme-check"></span></button>
+                                    <button type="button" class="theme-option" data-set-theme="twilight" role="menuitem"><span class="theme-option-left"><span class="theme-swatch" style="background:linear-gradient(135deg,#100c1e 50%,#c4b5fd 50%);"></span>Crepúsculo Astral</span><span class="theme-check"></span></button>
+                                </div>
+                            </details>
                             <button type="button" class="btn btn-primary btn-sm" id="btn-abrir-pdf"
                                 data-cms-global="btn_pdf">Exportar PDF</button>
                         </div>

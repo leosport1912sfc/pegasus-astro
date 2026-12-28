@@ -306,10 +306,22 @@ window.MobileCanopyUI = (() => {
             <span>📄 Exportar Relatório em PDF</span>
             <span class="mcs-row-arrow">›</span>
           </button>
-          <button type="button" class="mcs-list-row" data-mcs-click="#btn-toggle-theme">
-            <span>${isDark ? "☀ Alternar para Tema Claro" : "☾ Alternar para Tema Escuro"}</span>
-            <span class="mcs-row-arrow">›</span>
-          </button>
+        </div>
+        <div class="mcs-divider"></div>
+        <div class="mcs-section-lbl">TEMAS CELESTES (FUNDO ESTRELADO)</div>
+        <div class="mcs-theme-grid">
+          ${[
+            ["dark", "Noite Clássica", "linear-gradient(135deg,#0a1931 50%,#e5a93c 50%)"],
+            ["light", "Pergaminho", "linear-gradient(135deg,#dfd2b6 50%,#b88228 50%)"],
+            ["obsidian", "Obsidiana", "linear-gradient(135deg,#07090d 50%,#e0a82e 50%)"],
+            ["emerald", "Esmeralda", "linear-gradient(135deg,#061513 50%,#d8b46a 50%)"],
+            ["twilight", "Crepúsculo", "linear-gradient(135deg,#100c1e 50%,#c4b5fd 50%)"]
+          ].map(([k, lbl, grad]) => {
+            const cur = document.documentElement.getAttribute("data-theme") || "dark";
+            return `<button type="button" class="mcs-theme-chip ${cur === k ? "is-active" : ""}" data-mcs-theme="${k}"><span class="theme-swatch" style="background:${grad};"></span><span>${lbl}</span></button>`;
+          }).join("")}
+        </div>
+        <div class="mcs-list-stack">
           <button type="button" class="mcs-list-row" data-mcs-click="#btn-toggle-editor">
             <span>✎ Modo Editor (Textos &amp; Fontes)</span>
             <span class="mcs-row-arrow">›</span>
@@ -394,6 +406,12 @@ window.MobileCanopyUI = (() => {
         return;
       }
 
+      const mcsThemeBtn = e.target.closest("[data-mcs-theme]");
+      if (mcsThemeBtn) {
+        window.PegasusApplyTheme?.(mcsThemeBtn.dataset.mcsTheme);
+        closeSheet();
+        return;
+      }
       const tabBtn = e.target.closest("[data-mcs-tab]");
       if (tabBtn) {
         switchTab(tabBtn.dataset.mcsTab);

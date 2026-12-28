@@ -372,6 +372,28 @@ function buildLunarInternalChronology(rlDate, nextRlDate, chartRL, regAscRL, sen
   }
 
   eventos.sort((a, b) => a.timestamp - b.timestamp);
+
+  // Deduplicação editorial: mantém o parágrafo completo na 1ª ocorrência de cada planeta no mês
+  // e usa variações curtas e objetivas nos pontos de inflexão seguintes ao mesmo planeta
+  const seenPlanetCount = new Map();
+  for (const ev of eventos) {
+    if (ev.tipo !== "planeta") continue;
+    const prevCount = seenPlanetCount.get(ev.alvo) || 0;
+    seenPlanetCount.set(ev.alvo, prevCount + 1);
+    if (prevCount >= 1) {
+      const ord = prevCount + 1;
+      const isConj = ev.aspecto === "Conjunção";
+      const isCaut = ev.prioridade === "cautela";
+      if (isConj) {
+        ev.descricao = `Culminação direta (${ord}º contato do ciclo) com ${ev.alvo}: a Lua em ${ev.luaPos} forma Conjunção (${ev.simbolo}), disparando de modo objetivo os temas deste planeta (${ev.papel}).`;
+      } else if (isCaut) {
+        ev.descricao = `${ord}º ponto de inflexão com ${ev.alvo}: a Lua em ${ev.luaPos} (${ev.aspecto} ${ev.simbolo}) reforça o filtro de cautela — evite pressa, cobranças ou pressão direta.`;
+      } else {
+        ev.descricao = `${ord}º ponto de inflexão com ${ev.alvo}: a Lua em ${ev.luaPos} forma ${ev.aspecto} (${ev.simbolo}), pedindo ajuste prático e equilíbrio nos temas de ${ev.papel}.`;
+      }
+    }
+  }
+
   return eventos;
 }
 

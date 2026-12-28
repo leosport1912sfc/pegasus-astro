@@ -255,7 +255,7 @@ window.GuiasAbasUI = (() => {
         const mapaMeta = document.getElementById("active-map-meta")?.textContent || "";
         const selOpt = document.getElementById("select-mapa-ativo")?.selectedOptions?.[0]?.textContent || "Mapa Ativo";
         const theme = document.documentElement.getAttribute("data-theme") || "light";
-        const isDark = theme === "dark";
+        const isDark = theme !== "light";
 
         const bgSolid = isDark ? "#1b2538" : "#efe5cc";
         const cardBg = isDark ? "rgba(33, 46, 70, 0.92)" : "rgba(252, 249, 242, 0.94)";

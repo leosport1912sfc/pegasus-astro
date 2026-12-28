@@ -978,7 +978,7 @@ function buildRelationshipTimingAnalysis(calculo, mapa, refDate = new Date(), ta
     const resumoDispositores = dispositoresUnicos.map((dNome) => {
         const dp = calculo.planetas[dNome];
         const quais = lotes.filter((l) => l.regente === dNome).map((l) => l.nome).slice(0, 2).join(", ");
-        return `${dNome} (${quais}) em ${dp?.signo || ""} C.${dp?.house || "—"}`;
+        return `${dNome} em ${dp?.signo || ""} C.${dp?.house || "—"} (dispositor de ${quais})`;
     }).join("; ");
 
     const temSincronizacaoAnual = profAtualInfo.ativacoes.length > 0 || srAtivacoes.length > 0;
@@ -1079,7 +1079,8 @@ function enrichIntroTriadAndCap1(calculo, mapa) {
         lua: {
             titulo: `LUA EM ${lua.signo.toUpperCase()} (${fmtDegMin(lua.lon)})`,
             texto: `A Lua em ${lua.signo} na Casa ${lua.house} governa o seu ritmo cotidiano, a memória emocional e o que traz segurança no dia a dia através de ${lLua.expressao_verbo}, conectando a sua rotina prática aos assuntos de ${HOUSE_THEMES[lua.house].curto}.`
-        }
+        },
+        sintese: `Em conjunto, a postura de ${ascSign} no Ascendente (${lAsc.estilo_acao}), o senso de propósito do Sol em ${sol.signo} na Casa ${sol.house} e o ritmo cotidiano da Lua em ${lua.signo} na Casa ${lua.house} compõem uma assinatura voltada a integrar vocação, discernimento e realizações duradouras.`
     };
 
     // Aberturas didáticas dos capítulos
@@ -1494,9 +1495,10 @@ function buildTwelveHousesProse(calculo, ledger = createProseLedger("houses")) {
 
         let ocupHtml = "";
         if (ocupantes.length) {
-            const detalhesOcup = ocupantes.map((op) => {
+            const detalhesOcup = ocupantes.map((op, idx) => {
                 const lOp = getLayer(op.signo);
-                return `<strong>${op.nome}</strong> (${op.formatado}, ${op.dignidades.join(", ")}), trazendo ${PLANET_SHORT_ROLE[op.nome]} sob o estilo de ${lOp.habilidade_pratica}`;
+                const estiloSufixo = idx === 0 ? ` sob o estilo de ${lOp.habilidade_pratica}` : "";
+                return `<strong>${op.nome}</strong> (${op.formatado}, ${op.dignidades.join(", ")}), trazendo ${PLANET_SHORT_ROLE[op.nome]}${estiloSufixo}`;
             }).join("; e ");
             const fechoOcup = ledger.pick("casa_ocup", [
                 `A presença direta ${ocupantes.length > 1 ? "desses astros" : "desse astro"} torna ${ht.curto} um tema central e recorrente ao longo da vida.`,
@@ -2161,9 +2163,11 @@ function buildChapter9MansionsAndTalismans(calculo, mapa) {
         let notaTransicao = "";
         if (emTransicao) {
             const totalSec = Math.round(Math.abs(distToNext) * 3600);
-            const dMin = Math.floor(totalSec / 60);
+            const dDeg = Math.floor(totalSec / 3600);
+            const dMin = Math.floor((totalSec % 3600) / 60);
             const dSec = totalSec % 60;
-            notaTransicao = ` A apenas ${dMin}'${String(dSec).padStart(2, "0")}'' da cúspide da ${activeM.numero}ª Mansão (${activeM.nome}), em movimento direto: carrega o método da ${exactM.numero}ª Mansão (${exactM.nome}) e projeta seus resultados externos na ${activeM.numero}ª Mansão (${activeM.nome}).`;
+            const distFmt = dDeg > 0 ? `${dDeg}°${String(dMin).padStart(2, "0")}'` : `${dMin}'${String(dSec).padStart(2, "0")}″`;
+            notaTransicao = ` A apenas ${distFmt} da cúspide da ${activeM.numero}ª Mansão (${activeM.nome}), em movimento direto: carrega o método da ${exactM.numero}ª Mansão (${exactM.nome}) e projeta seus resultados externos na ${activeM.numero}ª Mansão (${activeM.nome}).`;
         }
 
         const estrelaTxt = estrelasNoPonto.length
@@ -2875,7 +2879,7 @@ function buildNext12MonthsTransitsAndProfections(calculo, mapa, refDate = new Da
             if (ev.isRelationshipLot) {
                 if (pDay.profAnualCasa === 7) syncMotivos.push("Profecção na Casa 7");
                 if (ev.lotSignIndex !== undefined && pDay.profAnualSignIdx === ev.lotSignIndex) syncMotivos.push("Profecção no signo do Lote");
-                if (ev.regenteLote && pDay.senhorAno === ev.regenteLote) syncMotivos.push(`Senhor do Ano (${pDay.senhorAno}) rege o ponto`);
+                if (ev.regenteLote && pDay.senhorAno === ev.regenteLote) syncMotivos.push(`Senhor do Ano (${pDay.senhorAno} · ciclo de ${pDay.age}a) rege o ponto`);
                 if (ev.transito === pDay.senhorAno) syncMotivos.push("ativado pelo Senhor do Ano");
                 if (ev.lotSignIndex !== undefined && !ev.isNodeTransit && ev.lotCategory !== "dodecatemoria") {
                     const profLotIdx = (ev.lotSignIndex + pDay.age) % 12;

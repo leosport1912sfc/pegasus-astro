@@ -1,3 +1,4 @@
+const { buildAngleAspectText } = require("./traditional");
 const { norm360 } = require("./ephemeris");
 const { findFixedStarConjunctions } = require("./fixed-stars");
 const { getLunarMansionByNumber } = require("./lunar-mansions");
@@ -7,12 +8,9 @@ const {
     getFortuneSignDelineation,
     getPlanetHouseDelineation
 } = require("./delineations");
-const {
-    calculateFirdaria,
-    calculateProfections,
-    calculateSolarReturn,
-    calculatePlanetaryReturns
-} = require("./predictive");
+function getPredictiveLazy() {
+    return require("./predictive");
+}
 const {
     CLASSICAL_CONSTELLATIONS,
     getDecanByLon
@@ -60,6 +58,27 @@ function getEgyptianTermRuler(lon) {
         if (deg < limit) return ruler;
     }
     return table[table.length - 1][1];
+}
+
+
+const HOUSE_THEME_VARIANTS = {
+    1: ["identidade e iniciativa pessoal", "postura espontânea e vitalidade", "autonomia e presença no mundo"],
+    2: ["sustento material e finanças próprias", "recursos pessoais e ganhos do trabalho", "segurança financeira e gestão de bens"],
+    3: ["estudos práticos, comunicação e rotina próxima", "trocas cotidianas e aprendizado aplicado", "escrita, deslocamentos e ambiente imediato"],
+    4: ["lar, família de origem e patrimônio imóvel", "raízes familiares e base doméstica", "estabilidade privada e bens de raiz"],
+    5: ["criatividade, romances e filhos", "expressão autoral e afetos", "projetos criativos, lazer e descendência"],
+    6: ["rotina técnica e cuidados com a saúde", "deveres diários e organização do trabalho", "hábitos preventivos e serviço cotidiano"],
+    7: ["casamento, sociedades e contratos", "parcerias duradouras e acordos formais", "vida a dois e alianças estratégicas"],
+    8: ["recursos compartilhados e transições", "finanças conjuntas e bens de terceiros", "heranças, partilhas e viradas de ciclo"],
+    9: ["estudos superiores, fé e horizontes amplos", "conhecimento avançado e princípios éticos", "filosofia de vida, leis e viagens longas"],
+    10: ["carreira, ofício e reputação pública", "vocação, autoridade e legado profissional", "vida pública, chefias e reconhecimento"],
+    11: ["amizades fiéis, redes e frutos da carreira", "grupos de confiança e alianças coletivas", "projetos futuros, protetores e suporte social"],
+    12: ["privacidade, bastidores e vida interior", "recolhimento restaurador e processos ocultos", "descanso, introspecção e vigilância discreta"]
+};
+
+function getHouseThemeVariant(houseNum, idx = 0) {
+    const arr = HOUSE_THEME_VARIANTS[houseNum] || HOUSE_THEME_VARIANTS[1];
+    return arr[Math.abs(Number(idx) || 0) % arr.length];
 }
 
 const HOUSE_META = {
@@ -204,7 +223,7 @@ function isAspectApplying(lon1, speed1, lon2, speed2, aspectAngle) {
         if (d > 180) d = 360 - d;
         return Math.abs(d - aspectAngle);
     })();
-    const step = 0.05;
+    const step = 1 / 24; // 1 hora com velocidade diária real (speed / 24)
     const diffNext = (() => {
         let d = Math.abs(norm360(lon1 + speed1 * step) - norm360(lon2 + speed2 * step));
         if (d > 180) d = 360 - d;
@@ -315,7 +334,7 @@ function buildAspectsAndReceptions(calculo) {
                         orb: Number(orb.toFixed(2)), mediedade: mediedadePlaneta,
                         applying, partil, recepcao: "", isAngle: true, direcao,
                         tituloLinha1, tituloLinha2,
-                        texto: `${asp.desc} Projetando seus raios sobre o ${ang.nome} (ponto angular sem luz própria, avaliado pela mediedade de ${p.nome}), ${p.nome} imprime diretamente os temas da Casa ${p.house} sobre ${ang.sig === "ASC" ? "o corpo, a postura pessoal e o rumo de vida" : "a carreira, a imagem pública e a vocação"}.${dirTxt}${regra5}`.trim()
+                        texto: `${buildAngleAspectText({ planetName: p.nome, planetHouse: p.house, planetTheme: getHouseThemeVariant(p.house, 0), aspectName: asp.nome, angleName: ang.nome, angleTheme: ang.sig === "ASC" ? "a identidade, o corpo físico e a iniciativa pessoal" : "a carreira, a autoridade e a reputação pública (Meio do Céu)", actualOrb: orb, maxAllowedOrb: mediedadePlaneta })}${dirTxt}${regra5}`.trim()
                     });
                     break;
                 }
@@ -695,6 +714,12 @@ function enrichChartWithTexts(calculo, mapa, refDate = new Date(), options = {})
     };
 
     // 9. Técnicas Preditivas + Guia dos 4 Temas
+    const {
+        calculateFirdaria,
+        calculateProfections,
+        calculateSolarReturn,
+        calculatePlanetaryReturns
+    } = getPredictiveLazy();
     const firdaria = calculateFirdaria(calculo, mapa, refDate, options);
     const profeccoes = calculateProfections(calculo, mapa, refDate);
     const revolucaoSolar = calculateSolarReturn(calculo, mapa, profeccoes.atual, refDate);
@@ -812,6 +837,11 @@ function enrichChartWithTexts(calculo, mapa, refDate = new Date(), options = {})
 function sanitizeAstroText(text) {
     if (!text) return "";
     return String(text)
+        // 1. Preposições e artigos definidos obrigatórios antes de Sol, Lua e Ascendente
+        .replace(/\ba o Sol\b/g, "ao Sol")
+        .replace(/\bcabe a o Sol\b/gi, "cabe ao Sol")
+        .replace(/\bpor o Sol\b/gi, "pelo Sol")
+        .replace(/\bpor a Lua\b/gi, "pela Lua")
         .replace(/\bde Sol\b/g, "do Sol")
         .replace(/\bem Sol\b/g, "no Sol")
         .replace(/\ba Sol\b/g, "ao Sol")
@@ -819,14 +849,54 @@ function sanitizeAstroText(text) {
         .replace(/\bem Lua\b/g, "na Lua")
         .replace(/\bseu regente à Lua\b/g, "seu regente, a Lua")
         .replace(/\bEm complemento, à Lua\b/g, "Em complemento, a Lua")
-        .replace(/talismās/g, "talismãs")
+        .replace(/\b(cabe|vincula-se|liga-se|opõe-se|aplica|chega|atenta) a Lua\b/gi, "$1 à Lua")
         .replace(/\bde Ascendente\b/g, "do Ascendente")
         .replace(/\bem Ascendente\b/g, "no Ascendente")
-        .replace(/\breforça ao propósito\b/g, "reforça o propósito")
+        .replace(/\b(Na prática, )Sol\b/g, "$1o Sol")
+        .replace(/\b(Na prática, )Lua\b/g, "$1a Lua")
+        .replace(/\b(O regente d(?:este tema|esta casa) é )Sol\b/g, "$1o Sol")
+        .replace(/\b(O regente d(?:este tema|esta casa) é )Lua\b/g, "$1a Lua")
+        .replace(/\bAtivar Lua\b/g, "Ativar a Lua")
+        .replace(/\b(Em [A-ZÁÉÍÓÚÂÊÔÃÕÇ][a-záéíóúâêôãõç]+ \([^)]+\), )Sol\b/g, "$1o Sol")
+        .replace(/\b(Em [A-ZÁÉÍÓÚÂÊÔÃÕÇ][a-záéíóúâêôãõç]+ \([^)]+\), )Lua\b/g, "$1a Lua")
+        .replace(/\b(Neste mapa, )Lua\b/g, "$1a Lua")
+        .replace(/\b(Neste mapa, )Sol\b/g, "$1o Sol")
+        .replace(/\b(Como )Lua\b/g, "$1a Lua")
+        .replace(/\b(Como )Sol\b/g, "$1o Sol")
+        .replace(/\b(pois )Lua\b/g, "$1a Lua")
+        .replace(/\b(pois )Sol\b/g, "$1o Sol")
+        .replace(/\b(enquanto )Sol\b/g, "$1o Sol")
+        .replace(/\b(enquanto )Lua\b/g, "$1a Lua")
+        .replace(/\b(com )Lua\b/g, "$1a Lua")
+        .replace(/\b(para )Sol\b/g, "$1o Sol")
+        .replace(/\b(para )Lua\b/g, "$1a Lua")
+        .replace(/\b(Firdaria de )Lua\b/g, "$1da Lua")
+        .replace(/\bFirdaria de da Lua\b/g, "Firdaria da Lua")
+        .replace(/\bPeríodo Maior de Lua\b/g, "Período Maior da Lua")
+        .replace(/\bregência maior de Lua\b/g, "regência maior da Lua")
+        .replace(/\bcomando exclusivo de Lua\b/g, "comando exclusivo da Lua")
+        // 2. Próclises, crases, concordância e ortografia
+        .replace(/\bonde desenvolve-se\b/gi, "onde se desenvolve")
+        .replace(/\bfase que desenvolve-se\b/gi, "fase que se desenvolve")
+        .replace(/\brespondendo coerência\b/gi, "respondendo à coerência")
+        .replace(/\breforça ao propósito\b/gi, "reforça o propósito")
+        .replace(/(:\s*)ciclo maior de Mercúrio/g, "$1O ciclo maior de Mercúrio")
+        .replace(/\bse unem\b/g, "se unam")
+        .replace(/\bse fundem\b/g, "se fundam")
+        .replace(/acordos\. este\b/g, "acordos. Este")
+        .replace(/talismās/g, "talismãs")
+        // 3. Deduplicação interna e fluidez doutrinária
+        .replace(/\bfrente a contrariedades diante de pressões\b/gi, "diante de contrariedades e pressões")
         .replace(/\bdiante de contrariedades diante de pressões\b/gi, "diante de contrariedades e pressões")
+        .replace(/\bhesitação prolongada para evitar desconfortos para evitar desgastes\b/gi, "hesitação prolongada e desgastes")
+        .replace(/\bevitar desconfortos para evitar desgastes\b/gi, "evitar hesitação prolongada e desgastes")
+        .replace(/\bunindo (\w+) e \1\b/gi, "unindo $1")
+        .replace(/atua em condição neutra, moldada pelas alianças e pelo contexto da casa\s*·?\s*favorecido pela seita\s*·?\s*combusto/gi, "atua em seita diurna, porém peregrino e combusto (atuando com discrição nos bastidores)")
+        .replace(/favorecido pela seita\s*·\s*combusto/gi, "em seita diurna, porém peregrino e combusto (atuando com discrição nos bastidores)")
+        // 4. Limpeza final de pontuação e espaços
         .replace(/\s{2,}/g, " ")
         .replace(/\.\./g, ".")
         .trim();
 }
 
-module.exports = { enrichChartWithTexts, sanitizeAstroText };
+module.exports = { enrichChartWithTexts, sanitizeAstroText, HOUSE_THEME_VARIANTS, getHouseThemeVariant };

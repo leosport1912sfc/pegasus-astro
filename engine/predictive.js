@@ -57,6 +57,13 @@ const PROFECTION_HOUSE_TEXTS = {
 
 const MS_PER_YEAR = 365.2425 * 86400000;
 
+function sanitizeTextSafe(text) {
+    if (!text) return "";
+    const { sanitizeAstroText } = require("./texts");
+    return typeof sanitizeAstroText === "function" ? sanitizeAstroText(text) : String(text);
+}
+
+
 function addYearsExact(dateObj, years) {
     return new Date(dateObj.getTime() + years * MS_PER_YEAR);
 }

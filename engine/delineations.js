@@ -235,8 +235,65 @@ function getPlanetHouseDelineation(planetName, houseNum) {
     return PLANET_IN_HOUSES[planetName]?.[houseNum] || "";
 }
 
+
+const SIGN_ALERT_CLEAN = {
+    Áries: "a impaciência e as decisões precipitadas",
+    Touro: "a teimosia e a resistência a mudanças necessárias",
+    Gêmeos: "a dispersão de foco em frentes simultâneas",
+    Câncer: "o apego excessivo ao passado e a defensividade",
+    Leão: "o orgulho rígido diante de contrariedades",
+    Virgem: "a autocrítica severa e a preocupação com detalhes secundários",
+    Libra: "a hesitação prolongada para evitar desconfortos",
+    Escorpião: "a desconfiança prolongada e o excesso de controle",
+    Sagitário: "as promessas amplas sem checar limites práticos",
+    Capricórnio: "a rigidez excessiva e a sobrecarga de deveres",
+    Aquário: "o distanciamento emocional e o apego às próprias teses",
+    Peixes: "a dispersão de limites e a idealização excessiva"
+};
+
+function formatCadentAlert(signName) {
+    const alerta = SIGN_ALERT_CLEAN[signName] || "excessos de desgaste na rotina";
+    return `Convém monitorar ${alerta} para evitar desgastes desnecessários.`;
+}
+
+function formatPlanetaryConditionTags(planetObj, isDiurnal = true) {
+    if (!planetObj) return "";
+    const digs = planetObj.dignidades || [];
+    const hasMajor = digs.some((d) => /Domicílio|Exaltação|Triplicidade/i.test(d));
+    const minorDig = !hasMajor ? digs.find((d) => /Termo|Face/i.test(d)) : null;
+    const isDebil = digs.some((d) => /Exílio|Queda/i.test(d));
+    const isCombust = planetObj.solarCondition === "Combusto";
+    const isChariot = Boolean(planetObj.inChariot) || String(planetObj.solarCondition || "").includes("em sua carruagem");
+
+    const tags = [];
+    if (hasMajor) tags.push(digs.filter((d) => /Domicílio|Exaltação|Triplicidade/i.test(d)).join(", "));
+    else if (minorDig) tags.push(`atua com dignidade menor de ${minorDig}, contando com recursos discretos e apoio contextual`);
+    else if (isDebil) tags.push(digs.filter((d) => /Exílio|Queda/i.test(d)).join(", "));
+    else if (!isCombust) tags.push("condição peregrina");
+
+    const diurnos = ["Sol", "Júpiter", "Saturno"];
+    const inSect = planetObj.nome === "Mercúrio"
+        ? (planetObj.faseVisibilidade?.includes("Oriental") === isDiurnal)
+        : (diurnos.includes(planetObj.nome) === isDiurnal);
+
+    if (inSect && isCombust && !hasMajor) {
+        tags.push(`em seita ${isDiurnal ? "diurna" : "noturna"}, porém peregrino e combusto (atuando com discrição nos bastidores)`);
+    } else {
+        if (inSect) tags.push("em seita");
+        else tags.push("fora de seita, pedindo medida");
+        if (isChariot) tags.push("em sua carruagem (protegido)");
+        else if (isCombust) tags.push("combusto, atuando nos bastidores");
+    }
+
+    if (planetObj.retrograde) tags.push("retrógrado, exigindo revisão antes de concluir");
+    return `(${tags.join(" · ")})`;
+}
+
 module.exports = {
     FORTUNE_IN_SIGNS,
+    SIGN_ALERT_CLEAN,
+    formatCadentAlert,
+    formatPlanetaryConditionTags,
     EROS_IN_SIGNS,
     MARRIAGE_IN_SIGNS,
     PLANET_IN_HOUSES,

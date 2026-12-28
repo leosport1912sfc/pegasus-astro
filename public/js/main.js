@@ -1,3 +1,52 @@
+
+/* Utilitário Global de Sanitização Gramatical & Doutrinária (Pégasus) */
+window.sanitizeAstroText = function sanitizeAstroText(text) {
+    if (!text) return "";
+    return String(text)
+        .replace(/\ba o Sol\b/g, "ao Sol")
+        .replace(/\bcabe a o Sol\b/gi, "cabe ao Sol")
+        .replace(/\bpor o Sol\b/gi, "pelo Sol")
+        .replace(/\bpor a Lua\b/gi, "pela Lua")
+        .replace(/\bde Sol\b/g, "do Sol")
+        .replace(/\bem Sol\b/g, "no Sol")
+        .replace(/\ba Sol\b/g, "ao Sol")
+        .replace(/\bde Lua\b/g, "da Lua")
+        .replace(/\bem Lua\b/g, "na Lua")
+        .replace(/\bseu regente à Lua\b/g, "seu regente, a Lua")
+        .replace(/\bEm complemento, à Lua\b/g, "Em complemento, a Lua")
+        .replace(/\b(cabe|vincula-se|liga-se|opõe-se|aplica|chega|atenta) a Lua\b/gi, "$1 à Lua")
+        .replace(/\bde Ascendente\b/g, "do Ascendente")
+        .replace(/\bem Ascendente\b/g, "no Ascendente")
+        .replace(/\b(Na prática, )Sol\b/g, "$1o Sol")
+        .replace(/\b(Na prática, )Lua\b/g, "$1a Lua")
+        .replace(/\b(O regente d(?:este tema|esta casa) é )Sol\b/g, "$1o Sol")
+        .replace(/\b(O regente d(?:este tema|esta casa) é )Lua\b/g, "$1a Lua")
+        .replace(/\bAtivar Lua\b/g, "Ativar a Lua")
+        .replace(/\b(Firdaria de )Lua\b/g, "$1da Lua")
+        .replace(/\bFirdaria de da Lua\b/g, "Firdaria da Lua")
+        .replace(/\bPeríodo Maior de Lua\b/g, "Período Maior da Lua")
+        .replace(/\bregência maior de Lua\b/g, "regência maior da Lua")
+        .replace(/\bcomando exclusivo de Lua\b/g, "comando exclusivo da Lua")
+        .replace(/\bonde desenvolve-se\b/gi, "onde se desenvolve")
+        .replace(/\bfase que desenvolve-se\b/gi, "fase que se desenvolve")
+        .replace(/\brespondendo coerência\b/gi, "respondendo à coerência")
+        .replace(/\breforça ao propósito\b/gi, "reforça o propósito")
+        .replace(/(:\s*)ciclo maior de Mercúrio/g, "$1O ciclo maior de Mercúrio")
+        .replace(/\bse unem\b/g, "se unam")
+        .replace(/\bse fundem\b/g, "se fundam")
+        .replace(/acordos\. este\b/g, "acordos. Este")
+        .replace(/talismās/g, "talismãs")
+        .replace(/\bfrente a contrariedades diante de pressões\b/gi, "diante de contrariedades e pressões")
+        .replace(/\bdiante de contrariedades diante de pressões\b/gi, "diante de contrariedades e pressões")
+        .replace(/\bhesitação prolongada para evitar desconfortos para evitar desgastes\b/gi, "hesitação prolongada e desgastes")
+        .replace(/\bevitar desconfortos para evitar desgastes\b/gi, "evitar hesitação prolongada e desgastes")
+        .replace(/\bunindo (\w+) e \1\b/gi, "unindo $1")
+        .replace(/favorecido pela seita\s*·\s*combusto/gi, "em seita diurna, porém peregrino e combusto (atuando com discrição nos bastidores)")
+        .replace(/\s{2,}/g, " ")
+        .replace(/\.\./g, ".")
+        .trim();
+};
+
 const DEFAULT_FILTROS = {
   estrelas: null, // null = somente as estrelas em conjunção partil (orbe <= 1°)
   partes: null,
@@ -446,7 +495,7 @@ function getActiveMap() {
    GRÁFICOS VISUAIS (ALMUTEN FIGURIS & ESCALA DE DIGNIDADES)
    ========================================================================== */
 function buildAlmutenChartSVG(ranking, theme = "dark") {
-  const isDark = theme === "dark";
+  const isDark = theme !== "light";
   const order = ["Vênus", "Júpiter", "Lua", "Mercúrio", "Saturno", "Marte", "Sol"];
   const mapPts = Object.fromEntries((ranking || []).map((r) => [r.planeta, r.pontos]));
   const sortedTop = [...(ranking || [])].sort((a, b) => b.pontos - a.pontos);
@@ -648,15 +697,55 @@ function applyCmsEdits(mapId) {
 /* ==========================================================================
    TEMA CLARO / ESCURO & VOLTAR AO TOPO
    ========================================================================== */
+const PEGASUS_THEMES = {
+  dark: { label: "Noite Clássica", short: "Noite", bg: "#0a1931", isDark: true },
+  light: { label: "Pergaminho Celeste", short: "Pergaminho", bg: "#dfd2b6", isDark: false },
+  obsidian: { label: "Obsidiana & Ouro", short: "Obsidiana", bg: "#07090d", isDark: true },
+  emerald: { label: "Esmeralda de Bagdá", short: "Esmeralda", bg: "#061513", isDark: true },
+  twilight: { label: "Crepúsculo Astral", short: "Crepúsculo", bg: "#100c1e", isDark: true }
+};
+
 function applyTheme(theme) {
-  State.theme = theme;
-  document.documentElement.setAttribute("data-theme", theme);
-  localStorage.setItem("pegasus_theme", theme);
-  elBtnTheme.textContent = theme === "dark" ? "Tema Claro" : "Tema Escuro";
+  const validTheme = PEGASUS_THEMES[theme] ? theme : "dark";
+  const meta = PEGASUS_THEMES[validTheme];
+  State.theme = validTheme;
+  document.documentElement.setAttribute("data-theme", validTheme);
+  localStorage.setItem("pegasus_theme", validTheme);
+  if (elBtnTheme) {
+    elBtnTheme.textContent = `🎨 ${meta.short} ▾`;
+  }
+  document.querySelectorAll(".theme-option[data-set-theme]").forEach((btn) => {
+    const active = btn.dataset.setTheme === validTheme;
+    btn.classList.toggle("is-active", active);
+    const chk = btn.querySelector(".theme-check");
+    if (chk) chk.textContent = active ? "✓" : "";
+  });
+  try {
+    const sb = window.Capacitor?.Plugins?.StatusBar;
+    if (sb) {
+      sb.setBackgroundColor?.({ color: meta.bg }).catch(() => {});
+      sb.setStyle?.({ style: meta.isDark ? "DARK" : "LIGHT" }).catch(() => {});
+    }
+  } catch (_) {}
   if (State.calculoAtivo || State.hojeAtivo) render();
 }
 
-elBtnTheme.addEventListener("click", () => applyTheme(State.theme === "dark" ? "light" : "dark"));
+window.PEGASUS_THEMES = PEGASUS_THEMES;
+window.PegasusApplyTheme = applyTheme;
+
+document.addEventListener("click", (e) => {
+  const themeBtn = e.target.closest("[data-set-theme]");
+  if (themeBtn) {
+    applyTheme(themeBtn.dataset.setTheme);
+    const dd = document.getElementById("pegasus-theme-dropdown");
+    if (dd) dd.removeAttribute("open");
+    return;
+  }
+  const dd = document.getElementById("pegasus-theme-dropdown");
+  if (dd && dd.hasAttribute("open") && !e.target.closest("#pegasus-theme-dropdown")) {
+    dd.removeAttribute("open");
+  }
+});
 document.getElementById("btn-scroll-top").addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
 
 /* ==========================================================================
@@ -1576,6 +1665,7 @@ function render() {
                     <div class="triad-item"><h4>${c.triadePessoal.asc.titulo}</h4><p>${c.triadePessoal.asc.texto}</p></div>
                     <div class="triad-item"><h4>${c.triadePessoal.sol.titulo}</h4><p>${c.triadePessoal.sol.texto}</p></div>
                     <div class="triad-item"><h4>${c.triadePessoal.lua.titulo}</h4><p>${c.triadePessoal.lua.texto}</p></div>
+                    ${c.triadePessoal.sintese ? `<div class="triad-item" style="border-top:1px dashed var(--border); padding-top:8px; margin-top:6px;"><p style="font-style:italic; margin:0;">${c.triadePessoal.sintese}</p></div>` : ""}
                 </div>
             </section>
 
@@ -3185,7 +3275,7 @@ document.getElementById("form-mapa").addEventListener("submit", async (e) => {
 
 document.getElementById("btn-abrir-pdf").addEventListener("click", () => {
   if (!getActiveMap()) return;
-  document.getElementById("pdf-theme").value = State.theme;
+  document.getElementById("pdf-theme").value = State.theme === "light" ? "light" : "dark";
   document.getElementById("modal-pdf").classList.remove("hidden");
 });
 
@@ -3602,7 +3692,7 @@ function buildNatalLunarReturnCard(rl, subLabel, nomeMapa, theme) {
 async function carregarRevolucaoLunarNatalCap11(mapa) {
   const host = document.getElementById("natal-cap11-revolucao-lunar");
   if (!host || !mapa || !mapa.id) return;
-  const theme = State.theme === "dark" ? "dark" : "light";
+  const theme = State.theme === "light" ? "light" : "dark";
   const hojeIso = new Date().toISOString().slice(0, 10);
   host.innerHTML = `<div class="guide-note" style="padding:10px 12px; font-size:0.8rem;"><span class="kicker">AL-TAḤWĪL AL-SHAHRĪ (~27,3 DIAS)</span><span class="muted">Carregando Revolução Lunar Atual e Próxima...</span></div>`;
   try {

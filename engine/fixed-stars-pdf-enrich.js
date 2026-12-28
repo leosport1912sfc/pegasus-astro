@@ -306,7 +306,8 @@ function enrichStarContacts(contacts = []) {
         const isPartile = Boolean(c.partil) || (c.orb !== null && c.orb !== undefined && Number(c.orb) <= 1.0);
 
         const textoLimpo = baseTexto
-            .replace(/Sua natureza de [^.]*atua na cúspide do [^.]+\./gi, "")
+            .replace(/Sua natureza de [^.]*atua (?:na cúspide d[oa]|sobre) [^.]+\./gi, "")
+            .replace(/Na tradição clássica \(Ptolomeu e al-Ṣūfī\), sua natureza de [^.]+\./gi, "")
             .replace(/\s{2,}/g, " ")
             .trim();
 

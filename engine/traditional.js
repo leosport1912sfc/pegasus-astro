@@ -237,17 +237,19 @@ function isAboveHorizon(planetLon, ascLon) {
 
 function decomposeLon(lon) {
     const n = norm360(lon);
-    const signIndex = Math.floor(n / 30);
+    const totalMin = Math.round(n * 60) % (360 * 60);
+    const signIndex = Math.floor(totalMin / (30 * 60)) % 12;
+    const remMin = totalMin % (30 * 60);
+    const deg = Math.floor(remMin / 60);
+    const min = remMin % 60;
     const degInSign = n % 30;
-    const deg = Math.floor(degInSign);
-    const min = Math.floor((degInSign - deg) * 60);
     return {
         lon: n,
         signIndex,
         signo: SIGNS[signIndex].nome,
         arabe: SIGNS[signIndex].arabe,
         degInSign,
-        ordinalDeg: deg + 1,
+        ordinalDeg: Math.min(30, Math.floor(degInSign) + 1),
         formatado: `${SIGNS[signIndex].nome} ${String(deg).padStart(2, "0")}°${String(min).padStart(2, "0")}'`
     };
 }
@@ -499,6 +501,8 @@ function evaluatePlanet(planet, sunLon, ascSignIndex, isDiurnal, alcabitiusCusps
     /* Condições Solares padronizadas (Al-Bīrūnī / Abū Maʿshar / Guido Bonatti):
        Cazimi ≤ 17' · Combusto ≤ 8°30' (Lua ≤ 12°) · Sob os Raios ≤ 15° (17° para Lua) */
     let solarCondition = "Livre";
+    let solarStatus = "livre";
+    let inChariotFlag = false;
     if (planet.nome !== "Sol") {
         let dist = Math.abs(planet.lon - sunLon);
         if (dist > 180) dist = 360 - dist;
@@ -506,10 +510,21 @@ function evaluatePlanet(planet, sunLon, ascSignIndex, isDiurnal, alcabitiusCusps
         const raysLimit = planet.nome === "Lua" ? 17.0 : 15.0;
         const inChariot = rulers.domicilio === planet.nome || rulers.exaltacao === planet.nome;
 
-        if (dist <= 17 / 60) solarCondition = "Cazimi";
-        else if (dist <= combustLimit) solarCondition = inChariot ? "Combusto (em sua carruagem)" : "Combusto";
-        else if (dist <= raysLimit) solarCondition = inChariot ? "Sob os raios (em sua carruagem)" : "Sob os raios";
+        if (dist <= 17 / 60) {
+            solarCondition = "Cazimi";
+            solarStatus = "cazimi";
+        } else if (dist <= combustLimit) {
+            solarCondition = inChariot ? "Combusto (em sua carruagem)" : "Combusto";
+            solarStatus = inChariot ? "chariot" : "combust";
+            inChariotFlag = inChariot;
+        } else if (dist <= raysLimit) {
+            solarCondition = inChariot ? "Sob os raios (em sua carruagem)" : "Sob os raios";
+            solarStatus = inChariot ? "chariot" : "under_beams";
+            inChariotFlag = inChariot;
+        }
     }
+    const hasMajorDig = dignidades.some((d) => /Domicílio|Exaltação|Triplicidade/i.test(d));
+    const hasMinorDig = !hasMajorDig && dignidades.some((d) => /Termo|Face/i.test(d));
 
     const pitted = PITTED_DEGREES[pos.signIndex].includes(pos.ordinalDeg);
     const motion = classifyPlanetMotion(planet.nome, planet.speed, planet.lon, sunLon);
@@ -527,6 +542,10 @@ function evaluatePlanet(planet, sunLon, ascSignIndex, isDiurnal, alcabitiusCusps
         dignidades,
         essentialScore,
         totalScore: essentialScore + houseScore,
+        forcaTotalDetalhe: `Ess. ${essentialScore >= 0 ? `+${essentialScore}` : essentialScore} · Acid. ${houseScore >= 0 ? `+${houseScore}` : houseScore}`,
+        dignidadeMenor: hasMinorDig,
+        inChariot: inChariotFlag,
+        solarStatus,
         solarCondition,
         pitted,
         velocidadeStatus: motion.velocidadeStatus,
@@ -1096,8 +1115,78 @@ function validatePlanetToPointOrb(planetName, actualOrb, isTransit = false) {
     };
 }
 
+
+function evaluateSolarCondition(planetName, distToSun, hasDomicileOrExaltation, houseNumber) {
+    if (planetName === "Sol" || distToSun > 15) return null;
+    const isFem = planetName === "Lua" || planetName === "Vênus";
+    const sujeito = planetName === "Lua" ? "a Lua" : planetName;
+    const sujeitoCap = sujeito.charAt(0).toUpperCase() + sujeito.slice(1);
+    const protegido = isFem ? "protegida" : "protegido";
+    const ofuscado = isFem ? "ofuscada" : "ofuscado";
+    const reservado = isFem ? "reservada" : "reservado";
+    if (distToSun <= 17 / 60) {
+        return {
+            status: "cazimi",
+            isPositive: true,
+            badge: "Cazimi (No Coração do Sol)",
+            fichaTecnica: `Cazimi (no coração do Sol), condição de máxima honra e clareza extraordinária nos assuntos da Casa ${houseNumber}.`,
+            condicaoFiguraTitulo: `✓ ${planetName}: Cazimi (No Coração do Sol)`,
+            condicaoFiguraTexto: `${sujeitoCap} encontra-se no coração do Sol (≤ 0°17'), condição rara de exaltação acidental em que a luz solar fortalece a atuação do astro na Casa ${houseNumber}.`
+        };
+    }
+    if (hasDomicileOrExaltation) {
+        const tipo = distToSun <= 8.5 ? "Combusto (em sua carruagem)" : "Sob os raios (em sua carruagem)";
+        return {
+            status: "chariot",
+            isPositive: true,
+            badge: tipo,
+            fichaTecnica: `${tipo}, ${protegido} por sua própria dignidade essencial: atua com discrição estratégica e respaldo seguro nos bastidores da Casa ${houseNumber}.`,
+            condicaoFiguraTitulo: `✓ ${planetName}: ${tipo}`,
+            condicaoFiguraTexto: `Por habitar sua própria dignidade maior (domicílio ou exaltação), ${sujeito} está "em sua carruagem" (in curru suo): o calor solar não destrói seus significados, convertendo a visibilidade reduzida em proteção e autonomia estratégica na Casa ${houseNumber}.`
+        };
+    }
+    if (distToSun <= 8.5) {
+        return {
+            status: "combust",
+            isPositive: false,
+            badge: "Combusto",
+            fichaTecnica: `Combusto, exigindo discrição, prudência diante de autoridades e atuação nos bastidores nos temas da Casa ${houseNumber}.`,
+            condicaoFiguraTitulo: `▲ ${planetName}: Combusto`,
+            condicaoFiguraTexto: `${sujeitoCap} atua ${ofuscado} pela proximidade estreita com o Sol (≤ 8°30'), pedindo cautela com exposição prematura, paciência e atuação mais ${reservado} nos temas da Casa ${houseNumber}.`
+        };
+    }
+    return {
+        status: "under_beams",
+        isPositive: false,
+        badge: "Sob os raios",
+        fichaTecnica: `Sob os raios do Sol, pedindo preparo discreto e paciência antes de buscar visibilidade plena na Casa ${houseNumber}.`,
+        condicaoFiguraTitulo: `▲ ${planetName}: Sob os Raios do Sol`,
+        condicaoFiguraTexto: `${sujeitoCap} encontra-se sob os raios solares (entre 8°30' e 15°), o que reduz sua visibilidade imediata e favorece o amadurecimento gradual nos bastidores da Casa ${houseNumber}.`
+    };
+}
+
+function buildAngleAspectText({ planetName, planetHouse, planetTheme, aspectName, angleName, angleTheme, actualOrb, maxAllowedOrb }) {
+    const sujeito = planetName === "Sol" ? "o Sol" : planetName === "Lua" ? "a Lua" : planetName;
+    const prepPlaneta = planetName === "Sol" ? "do Sol" : planetName === "Lua" ? "da Lua" : `de ${planetName}`;
+    const isPartile = actualOrb <= 1.0;
+    const seloOrbe = isPartile
+        ? `Por ser um contato partil (${actualOrb.toFixed(2)}°), exerce influência direta e imediata.`
+        : `Dentro da mediedade clássica ${prepPlaneta} (${maxAllowedOrb.toFixed(1)}°), este testemunho permanece ativo.`;
+    const dinamicas = {
+        Conjunção: `projeta diretamente sua natureza e agenda sobre ${angleTheme}, tornando os assuntos da Casa ${planetHouse} (${planetTheme}) centrais na sua expressão.`,
+        Trígono: `envia suporte fluido e natural a ${angleTheme}, permitindo que os recursos da Casa ${planetHouse} (${planetTheme}) fortaleçam esse pilar sem atrito.`,
+        Sextil: `abre uma via de cooperação prática com ${angleTheme}, favorecendo avanços quando você articula deliberadamente os temas da Casa ${planetHouse} (${planetTheme}).`,
+        Quadratura: `impõe tensão produtiva e exigência de ajuste sobre ${angleTheme}, cobrando disciplina para alinhar as demandas da Casa ${planetHouse} (${planetTheme}) aos seus objetivos.`,
+        Oposição: `cria um eixo de contrapeso e negociação direta com ${angleTheme}, pedindo equilíbrio entre as prioridades da Casa ${planetHouse} (${planetTheme}) e a projeção exterior.`
+    };
+    const corpo = dinamicas[aspectName] || `vincula os temas da Casa ${planetHouse} (${planetTheme}) a ${angleTheme}.`;
+    return `Em ${aspectName}, ${sujeito} na Casa ${planetHouse} ${corpo} ${seloOrbe}`;
+}
+
 module.exports = {
     analyzeTraditionalChart,
+    evaluateSolarCondition,
+    buildAngleAspectText,
     PLANETARY_MOIETIES,
     validatePlanetToPointOrb,
     calcArabicParts,
