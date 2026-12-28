@@ -97,11 +97,11 @@ window.ManualAjudaUI = (() => {
             </div>
             <div class="qe-card" style="background:var(--bg-elevated);">
               <h4>Relacionamentos &amp; Carreira</h4>
-              <p style="font-size:0.8rem; margin-top:4px;">Em <strong>Relacionamentos</strong>, use as 5 Direções Romance, o <strong>Teste de Vínculo (al-Muwāfaqa)</strong> com os <strong>4 Pilares Clássicos</strong>, a <strong>Revolução Solar Comparada do Casal</strong> (destacando mesmo Ascendente anual, Vênus/Regente C7 angulares simultâneos e sobreposição de lotes da RS ≤ 3°) e o <strong>Dossiê em PDF</strong>. Em <strong>Carreira (al-ʿAmal wa-l-Māl)</strong>, veja o <strong>Senhor da Ação</strong> (Alcabitius + Lote do Espírito), <strong>Doriforia</strong>, Triplicidades C.2/C.10, Lotes e Radar 12 Meses.</p>
+              <p style="font-size:0.8rem; margin-top:4px;">Em <strong>Relacionamentos</strong>, use as 5 Direções Romance, o <strong>Teste de Vínculo (al-Muwāfaqa)</strong> com os <strong>4 Pilares Clássicos</strong>, a <strong>Revolução Solar Comparada do Casal</strong> (destacando mesmo Ascendente anual, Vênus/Regente C7 angulares simultâneos e sobreposição de lotes da RS ≤ 3°) e o <strong>Dossiê em PDF</strong>. Em <strong>Carreira (al-ʿAmal wa-l-Māl)</strong>, explore o <strong>Senhor da Ação</strong>, <strong>Doriforia</strong>, Triplicidades C.2/C.10, 4 Lotes com leitura personalizada, <strong>Liberação Zodiacal do Espírito (L1/L2)</strong>, <strong>Linha do Tempo Anual (18–75 anos)</strong> e o <strong>Radar de 12 Meses</strong> com varredura diária e destaque de <strong>★ Gatilho Forte</strong>.</p>
             </div>
             <div class="qe-card" style="background:var(--bg-elevated);">
               <h4>Retificação, Diário &amp; Vitalidade</h4>
-              <p style="font-size:0.8rem; margin-top:4px;">Salve datas marcantes no <strong>📅 Diário Biográfico</strong> e use a <strong>Retificação</strong> (Animodar da Sizígia + Engenharia Reversa + Calibração Naibod + Zoom 5s). Em <strong>Vitalidade</strong>, acompanhe Hyleg e Alcocoden em Alcabitius (com trava de Lua combusta), Anos Climatéricos e Radar Preventivo.</p>
+              <p style="font-size:0.8rem; margin-top:4px;">Salve datas marcantes no <strong>📅 Diário Biográfico</strong> e use a <strong>Retificação</strong> (Animodar da Sizígia + Engenharia Reversa + Calibração Naibod + Zoom 5s). Em <strong>Vitalidade</strong>, navegue pelas <strong>3 Sub-abas</strong> (cada uma com sua <strong>Idade Máxima Estimada</strong> e incluídas integralmente no PDF): <strong>1. Tasyīr Medieval</strong> (Hyleg/Alcocoden, Divisor, Anareta, Lotes, Direções Primárias e Estrelas Fixas Dirigidas), <strong>2. Aphesis de Valens</strong> (Fortuna Corporal, Triplicidades, ZR Fortuna, Termos Egípcios, Radar 7º/9º + Climatéricos, Linha Anual 0–90a e Radar Mensal diário) e <strong>3. Medicina Humoral</strong> (<em>Al-Mizāj</em>, Mapa Preventivo e 6 Coisas Não-Naturais).</p>
             </div>
           </div>
         </details>
@@ -117,7 +117,7 @@ window.ManualAjudaUI = (() => {
             <p style="margin-top:4px;">• <strong>Fonte Única (Senhores do Tempo &amp; Lotes):</strong> Firdaria e Profecções são consolidados no módulo compartilhado <code>engine/time-lords.js</code> (consumido por <code>predictive.js</code>, <code>predictive-advanced.js</code> e <code>relationships.js</code>); mantenha as fórmulas de lotes sincronizadas e use sempre OA/OD/RA ou <code>placidusArcs</code> em Direções Primárias, preservando 100% de fidelidade árabe-medieval (Al-Bīrūnī, Abū Maʿshar e Guido Bonatti).</p>
             <p style="margin-top:4px;">• <strong>Ponte Stateless, Vercel &amp; App Android (Capacitor):</strong> a ponte <code>local-storage-bridge.js</code> envia <code>mapaJson</code> via <code>POST</code> nas rotas stateless (<code>/revolucao-lunar</code>, <code>/carreira-riqueza</code> e <code>/vitalidade</code>, todas em <code>router.all</code>), redireciona <code>/api/...</code> e <code>/relatorio/...</code> para a Vercel, abre relatórios em visualizador interno com exportação via <code>Filesystem + Share</code>, exibe aviso amigável offline e preserva seus mapas no dispositivo; <code>mobile-canopy-ui.js</code> trata o botão <em>Voltar</em> nativo do Android.</p>
             <p style="margin-top:4px;">• <strong>Privacidade (LGPD / Play Store):</strong> consulte a política pública em <a href="/privacidade.html" target="_blank" rel="noopener" style="color:var(--accent-strong); text-decoration:underline;"><code>/privacidade.html</code></a>.</p>
-            <p style="margin-top:4px;">• <strong>Relatórios PDF Unificados &amp; Guias:</strong> todas as 9 abas contam com guia didático recolhível e exportação em PDF com capa editorial, glifos <code>Noto Sans Symbols 2</code> e proteção de tabelas contra quebras.</p>
+            <p style="margin-top:4px;">• <strong>Relatórios PDF Unificados &amp; Guias:</strong> todas as 9 abas contam com guia didático recolhível e exportação em PDF com capa editorial, glifos <code>Noto Sans Symbols 2</code> e proteção de tabelas contra quebras — na aba <strong>Vitalidade</strong>, o PDF exporta automaticamente os <strong>3 subgrupos completos</strong> (Tasyīr Medieval, Aphesis de Valens e Medicina Humoral).</p>
             <p style="margin-top:4px;">• <strong>Auditoria Automática:</strong> antes de qualquer commit ou deploy, rode <code>node -c server.js</code> e <code>npm run audit:all</code> (auditoria técnica + auditoria editorial/gramatical em mapa Diurno e Noturno).</p>
           </div>
         </details>
@@ -163,7 +163,7 @@ window.ManualAjudaUI = (() => {
     else targetParent.appendChild(btn);
   }
 
-  /* Tooltips curtos de glossário aplicados automaticamente a termos clássicos visíveis (26 termos) */
+  /* Tooltips curtos de glossário aplicados automaticamente a termos clássicos visíveis (30 termos) */
   const GLOSSARIO_TOOLTIPS = {
     "al-Qabūl": "Recepção clássica: quando um planeta está hospedado no signo de dignidade do outro, gerando apoio e boa vontade mútua.",
     "al-Waḥsha": "Rejeição Mútua: quando dois planetas ocupam mutuamente o signo de exílio ou queda um do outro.",
@@ -188,6 +188,10 @@ window.ManualAjudaUI = (() => {
     "Ṣāḥib al-Sahm": "Senhor da Parte: planeta corporal que rege o signo de um Lote Árabe (como a Parte da Fortuna), atuando como agente físico que entrega seus resultados.",
     "anwāʾ": "Estrelas determinantes de cada Mansão Lunar na astronomia árabe tradicional, cujo contato direto intensifica os efeitos da mansão.",
     "al-Wafq": "Quadrado Mágico planetário (Kamea) traçado e consagrado na hora planetária correspondente para operações talismânicas.",
+    "Epikratetor": "Termo helenístico (Vettius Valens) equivalente ao Hyleg: o luminar de seita ou ponto predominante que sustenta a vitalidade.",
+    "Aphesis": "Liberação temporal helenística (Valens / Doroteu) pelos Termos Egípcios e signos a partir do Ascendente, Epikratetor ou Fortuna.",
+    "Al-Mizāj": "Temperamento humoral clássico (Galeno / Ibn Sīnā / Ibn Ezra) calculado pelas 4 qualidades primitivas: Quente, Úmido, Frio e Seco.",
+    "6 Coisas Não-Naturais": "Os 6 pilares externos de saúde na medicina galênica e árabe: alimentação, movimento, sono, clima/ambiente, metabolismo e emoções.",
     "In Curru Suo": "Em Sua Carruagem: planeta sob os raios ou combusto dentro do próprio domicílio ou exaltação, protegido contra o dano solar e atuando com autonomia nos bastidores.",
     "jirm": "Raio de luz próprio de cada planeta (Al-Bīrūnī §492); a soma das metades (moiety) define o orbe clássico de um aspecto.",
     "Khāliya al-Sayr": "Lua Fora de Curso: quando a Lua não aperfeiçoa nenhum aspecto ptolomaico maior antes de deixar o signo atual."

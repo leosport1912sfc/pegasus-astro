@@ -82,27 +82,111 @@ window.VitalidadeUI = (() => {
   function renderScopedStyles() {
     return `
       <style>
-        #vitalidade-root .vit-grid-2 { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:14px; }
-        #vitalidade-root .vit-grid-3 { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:12px; }
-        #vitalidade-root .vit-card-box { padding:14px 16px; border-radius:10px; background:var(--bg-elevated); border:1px solid var(--border); display:flex; flex-direction:column; gap:6px; min-width:0; }
-        #vitalidade-root .vit-est-banner { display:grid; grid-template-columns:220px minmax(0, 1fr); gap:16px; padding:16px 18px; border-radius:12px; background:var(--bg-elevated); border:1px solid var(--border); border-left:4px solid var(--accent-strong); margin-bottom:14px; align-items:center; }
-        #vitalidade-root .vit-metric-box { padding:14px; border-radius:10px; background:var(--bg-card); border:1px solid var(--border); text-align:center; display:flex; flex-direction:column; gap:4px; }
-        #vitalidade-root .vit-metric-val { font-size:1.75rem; font-weight:800; line-height:1.1; color:var(--accent-strong); }
+        #vitalidade-root .pill {
+          white-space: normal !important;
+          max-width: 100%;
+          box-sizing: border-box;
+          overflow-wrap: anywhere;
+          word-break: break-word;
+          line-height: 1.35;
+          height: auto;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          text-align: center;
+          padding: 3px 9px;
+        }
+        #vitalidade-root .vit-grid-2 { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:16px; }
+        #vitalidade-root .vit-grid-3 { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:14px; }
+        #vitalidade-root .vit-card-box {
+          padding:16px 18px;
+          border-radius:10px;
+          background:var(--bg-elevated);
+          border:1px solid var(--border);
+          display:flex;
+          flex-direction:column;
+          gap:8px;
+          min-width:0;
+          box-sizing:border-box;
+        }
+        #vitalidade-root .vit-est-banner {
+          display:grid;
+          grid-template-columns:minmax(220px, 260px) minmax(0, 1fr);
+          gap:20px;
+          padding:18px 20px;
+          border-radius:12px;
+          background:var(--bg-elevated);
+          border:1px solid var(--border);
+          border-left:4px solid var(--accent-strong);
+          margin-bottom:16px;
+          align-items:stretch;
+          box-sizing:border-box;
+        }
+        #vitalidade-root .vit-metric-box {
+          padding:16px 14px;
+          border-radius:10px;
+          background:var(--bg-card);
+          border:1px solid var(--border);
+          text-align:center;
+          display:flex;
+          flex-direction:column;
+          justify-content:center;
+          align-items:center;
+          gap:6px;
+          min-width:0;
+          overflow:hidden;
+          box-sizing:border-box;
+        }
+        #vitalidade-root .vit-metric-val { font-size:1.85rem; font-weight:800; line-height:1.12; color:var(--accent-strong); }
+        #vitalidade-root .vit-metric-badge {
+          width:100%;
+          max-width:100%;
+          margin-top:4px;
+          padding:5px 8px;
+          border-radius:8px;
+          font-size:0.73rem;
+          line-height:1.38;
+          background:rgba(180, 83, 9, 0.10);
+          border:1px solid rgba(180, 83, 9, 0.35);
+          color:var(--danger);
+          font-weight:600;
+          box-sizing:border-box;
+          overflow-wrap:anywhere;
+        }
         #vitalidade-root .vit-pill-wrap { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
-        #vitalidade-root .vit-pill-wrap .pill { white-space:normal; word-break:break-word; text-align:left; line-height:1.35; }
-        #vitalidade-root .vit-subtab-bar { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:10px; border-top:1px solid var(--border); padding-top:14px; margin-top:4px; }
-        #vitalidade-root .vit-subtab-btn { padding:10px 12px; border-radius:10px; border:1px solid var(--border); background:var(--bg-elevated); color:var(--text-primary); cursor:pointer; text-align:left; display:flex; flex-direction:column; gap:3px; transition:all 0.15s ease; }
+        #vitalidade-root .vit-pill-wrap .pill { text-align:left; justify-content:flex-start; }
+        #vitalidade-root .vit-subtab-bar { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:12px; border-top:1px solid var(--border); padding-top:16px; margin-top:6px; }
+        #vitalidade-root .vit-subtab-btn { padding:12px 14px; border-radius:10px; border:1px solid var(--border); background:var(--bg-elevated); color:var(--text-primary); cursor:pointer; text-align:left; display:flex; flex-direction:column; gap:4px; transition:all 0.15s ease; }
         #vitalidade-root .vit-subtab-btn.active { background:var(--accent); color:#fff; border-color:var(--accent-strong); box-shadow:0 2px 8px rgba(0,0,0,0.12); }
-        #vitalidade-root .vit-subtab-btn.active .muted { color:rgba(255,255,255,0.88); }
-        #vitalidade-root .vit-guide-strip { padding:10px 13px; border-radius:8px; background:var(--bg-elevated); border-left:3px solid var(--accent); font-size:0.79rem; line-height:1.5; margin-bottom:12px; color:var(--text-secondary); }
-        #vitalidade-root .vit-list-scroll { display:flex; flex-direction:column; gap:7px; max-height:260px; overflow:auto; padding-right:2px; }
-        #vitalidade-root .vit-list-item { padding:8px 10px; border-radius:8px; background:var(--bg-card); border:1px solid var(--border); border-left:3px solid var(--danger); font-size:0.78rem; line-height:1.45; }
-        #vitalidade-root .data-table th, #vitalidade-root .data-table td { vertical-align:top; padding:8px 10px; }
+        #vitalidade-root .vit-subtab-btn.active .muted { color:rgba(255,255,255,0.9); }
+        #vitalidade-root .vit-guide-strip { padding:11px 14px; border-radius:8px; background:var(--bg-elevated); border-left:3px solid var(--accent); font-size:0.8rem; line-height:1.54; margin-bottom:14px; color:var(--text-secondary); }
+        #vitalidade-root .vit-list-scroll { display:flex; flex-direction:column; gap:8px; max-height:270px; overflow:auto; padding-right:4px; }
+        #vitalidade-root .vit-list-item { padding:10px 12px; border-radius:8px; background:var(--bg-card); border:1px solid var(--border); border-left:3px solid var(--danger); font-size:0.78rem; line-height:1.48; }
+        #vitalidade-root .data-table th, #vitalidade-root .data-table td { vertical-align:top; padding:9px 12px; line-height:1.45; }
+        #vitalidade-root .vit-subtab-panel { display:contents; }
+        #vitalidade-root .vit-subtab-panel.vit-panel-hidden { display:none !important; }
+        #vitalidade-root .vit-pdf-subgroup-divider {
+          display:none;
+          grid-column:1 / -1;
+          padding:12px 16px;
+          margin:14px 0 4px;
+          border-radius:10px;
+          background:var(--bg-elevated);
+          border:1px solid var(--border);
+          border-left:4px solid var(--accent-strong);
+        }
         @media (max-width: 860px) {
           #vitalidade-root .vit-grid-2,
           #vitalidade-root .vit-grid-3,
           #vitalidade-root .vit-est-banner,
           #vitalidade-root .vit-subtab-bar { grid-template-columns: 1fr; }
+        }
+        @media print {
+          #vitalidade-root .vit-subtab-bar { display:none !important; }
+          #vitalidade-root .vit-subtab-panel,
+          #vitalidade-root .vit-subtab-panel.vit-panel-hidden { display:block !important; }
+          #vitalidade-root .vit-pdf-subgroup-divider { display:block !important; page-break-before:auto; break-after:avoid; }
+          #vitalidade-root .vit-list-scroll { max-height:none !important; overflow:visible !important; }
         }
       </style>
     `;
@@ -256,10 +340,14 @@ window.VitalidadeUI = (() => {
           </div>
         </section>
 
-        ${local.activeSubTab === "tasyir" ? `
         <!-- ================================================================
              SUB-ABA 1 (ATIVA POR PADRÃO): 1. TASYĪR MEDIEVAL
              ================================================================ -->
+        <div class="vit-subtab-panel ${local.activeSubTab === "tasyir" ? "" : "vit-panel-hidden"}" data-vit-panel="tasyir">
+          <div class="vit-pdf-subgroup-divider">
+            <span class="kicker">SUBGRUPO 1 DE 3 · RIGOR ÁRABE-MEDIEVAL</span>
+            <h2 class="serif-title" style="margin:2px 0 0;">1. Tasyīr Medieval (Divisores, Alcocoden, Direções Primárias &amp; Estrelas Fixas)</h2>
+          </div>
         ${estTasyir ? `
         <section class="card col-12">
           <div class="vit-est-banner" style="margin-bottom:14px; border-left-color:var(--danger);">
@@ -267,7 +355,7 @@ window.VitalidadeUI = (() => {
               <span class="kicker" style="color:var(--danger);">IDADE MÁXIMA (TASYĪR)</span>
               <div class="vit-metric-val" style="color:var(--danger);">${estTasyir.idadeMaximaEstimada} anos</div>
               <div class="muted" style="font-size:0.75rem;">Ano civil aprox.: <strong>~${estTasyir.anoCivilMaximo}</strong></div>
-              ${estTasyir.idadeReferencia ? `<div style="font-size:0.74rem; margin-top:4px;"><span class="pill pill-warn">Alcocoden: ${estTasyir.idadeReferencia}a · Faixa ${estTasyir.faixaTexto}</span></div>` : ""}
+              ${estTasyir.idadeReferencia ? `<div class="vit-metric-badge">Alcocoden: ${estTasyir.idadeReferencia}a<br/>Faixa: ${estTasyir.faixaTexto}</div>` : ""}
             </div>
             <div style="min-width:0;">
               <span class="kicker">ESTIMATIVA DE LONGEVIDADE &amp; IDADES CRÍTICAS · SUBGRUPO TASYĪR MEDIEVAL</span>
@@ -451,10 +539,16 @@ window.VitalidadeUI = (() => {
             </table>
           </div>
         </section>` : ""}
-        ` : local.activeSubTab === "valens" ? `
+        </div>
+
         <!-- ================================================================
              SUB-ABA 2: 2. APHESIS DE VALENS (CRONOCRATORES & RADAR)
              ================================================================ -->
+        <div class="vit-subtab-panel ${local.activeSubTab === "valens" ? "" : "vit-panel-hidden"}" data-vit-panel="valens">
+          <div class="vit-pdf-subgroup-divider">
+            <span class="kicker">SUBGRUPO 2 DE 3 · TRADIÇÃO HELENÍSTICA (VETTIUS VALENS)</span>
+            <h2 class="serif-title" style="margin:2px 0 0;">2. Aphesis de Valens (Cronocratores, Termos Egípcios, Radar 7º/9º &amp; Ciclos)</h2>
+          </div>
         ${estValens ? `
         <section class="card col-12">
           <div class="vit-est-banner" style="margin-bottom:14px; border-left-color:var(--accent-strong);">
@@ -677,10 +771,16 @@ window.VitalidadeUI = (() => {
               </div>`).join("")}
           </div>
         </section>
-        ` : `
+        </div>
+
         <!-- ================================================================
              SUB-ABA 3: 3. MEDICINA ASTROLÓGICA HUMORAL (GALENO, IBN SĪNĀ & IBN EZRA)
              ================================================================ -->
+        <div class="vit-subtab-panel ${local.activeSubTab === "humoral" ? "" : "vit-panel-hidden"}" data-vit-panel="humoral">
+          <div class="vit-pdf-subgroup-divider">
+            <span class="kicker">SUBGRUPO 3 DE 3 · MEDICINA CLÁSSICA HUMORAL</span>
+            <h2 class="serif-title" style="margin:2px 0 0;">3. Medicina Astrológica Humoral (Al-Mizāj, Anatomia &amp; 6 Coisas Não-Naturais)</h2>
+          </div>
         ${estHumoral ? `
         <section class="card col-12">
           <div class="vit-est-banner" style="margin-bottom:0; border-left-color:var(--success);">
@@ -798,7 +898,7 @@ window.VitalidadeUI = (() => {
               </div>`).join("")}
           </div>
         </section>
-        `}
+        </div>
 
         <!-- RODAPÉ ÉTICO TRADICIONAL -->
         <section class="card col-12" style="padding:12px 18px;">

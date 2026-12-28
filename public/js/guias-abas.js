@@ -85,18 +85,18 @@ window.GuiasAbasUI = (() => {
                 "O horário mais confiável não é o que acerta apenas um evento isolado, mas o que sustenta consenso consistente em todos os seus marcos biográficos de peso máximo."
         },
         vitalidade: {
-            kicker: "GUIA COMPLETO · AL-HAYLĀJ WA-L-KADKHUDĀH (PTOLOMEU · DOROTEU · ABŪ MAʿSHAR · BONATTI)",
-            titulo: "Como Ler Hyleg, Alcocoden, Anos Climatéricos e Radar Preventivo",
+            kicker: "GUIA COMPLETO · TASYĪR MEDIEVAL · APHESIS DE VALENS · MEDICINA HUMORAL (AL-MIZĀJ)",
+            titulo: "Como Ler Tasyīr Medieval, Aphesis de Valens e Medicina Astrológica Humoral",
             finalidade:
-                "Avaliar a constituição vital, os ciclos de maior resistência ou sensibilidade física ao longo da biografia e os períodos preventivos que recomendam atenção redobrada à saúde e à rotina.",
+                "Reunir os 3 pilares clássicos da vitalidade e longevidade — rigor árabe-medieval, cronocratores helenísticos de Vettius Valens e medicina humoral de Galeno/Ibn Sīnā — com estimativas claras por método e exportação integral dos 3 subgrupos em PDF.",
             metodos:
-                "Determina o Hyleg (Doador da Vida) em Alcabitius Semi-Arco com Regra dos 5° (incluindo trava clássica de Lua combusta), apura o Alcocoden (Doador dos Anos — Menores, Médios e Maiores) por dignidade e aspecto, calcula Direções Primárias pelo Semi-Arco de Placidus com intercepção benéfica, Anareta, Lotes Finais e Mapa Anatômico.",
+                "(1) Tasyīr Medieval: Hyleg em Alcabitius, Alcocoden (anos base + modificadores), Divisor (al-Qāsim), Anareta, 4 Lotes de Vitalidade, Direções Primárias (Plácido/Naibod) com Intercepção Benéfica e Estrelas Fixas Dirigidas com precessão natal; (2) Aphesis de Valens: idade máxima pelo Livro III.14K, Seita & Fortuna Corporal, 3 Fases de Triplicidade, Liberação Zodiacal da Fortuna (L1/L2), Termos Egípcios por Ascensão Oblíqua local, Radar de Crises 7º/9º + Climatéricos, Linha do Tempo 0–90a e Radar Mensal diário; (3) Medicina Humoral: Al-Mizāj, Mapa Preventivo do Organismo e 6 Coisas Não-Naturais.",
             passoAPasso:
-                "1) Confira no topo qual ponto venceu como Hyleg e qual planeta atua como Alcocoden. 2) Leia o Mapa Anatômico e as recomendações pelo Temperamento (al-Mizāj). 3) Consulte a linha do tempo de Anos Climatéricos (múltiplos de 7 e 9) e o Radar Preventivo. 4) Use '🖨 Exportar PDF' para arquivar o estudo de vitalidade.",
+                "1) Leia os 4 cards executivos no topo e observe a Idade Máxima Estimada em cada sub-aba. 2) Comece em '1. Tasyīr Medieval' para auditar Hyleg, Alcocoden, Arcos Equatoriais e Estrelas Fixas. 3) Em '2. Aphesis de Valens', cruze os Termos Egípcios, o Radar 7º/9º e salte de qualquer ano da Linha do Tempo para o Radar Mensal. 4) Em '3. Medicina Humoral', aplique as 6 Coisas Não-Naturais. 5) Clique em '🖨 Exportar PDF' para gerar o relatório completo com os 3 subgrupos.",
             comoInterpretar:
-                "Na tradição árabe-medieval, este módulo tem caráter estritamente preventivo e prudencial — jamais fatalista. Intercepções benéficas (Júpiter/Vênus) e cuidados com o temperamento equilibram períodos exigentes.",
+                "Pela Regra da Repetição, nenhuma técnica isolada define o destino: observe onde Alcocoden, arcos anaretas do Tasyīr, crises do 7º/9º de Valens e Estrelas Fixas convergem, e use o protocolo humoral para fortalecer o organismo.",
             sinteseLeitor:
-                "Cruze os períodos sinalizados no Radar Preventivo com os trânsitos de Saturno e Marte sobre a Casa 1, Casa 6 e os luminares para organizar exames e descanso com antecedência."
+                "Cruze os anos de convergência entre Tasyīr e Valens com o Radar Mensal diário para planejar check-ups, descanso e manejo preventivo com antecedência."
         },
         relacionamentos: {
             kicker: "GUIA COMPLETO · AL-MUWĀFAQA & PROFECÇÕES AFETIVAS (DOROTEU · VALENS · ABŪ MAʿSHAR · AL-BĪRŪNĪ · IBN EZRA)",
@@ -120,7 +120,7 @@ window.GuiasAbasUI = (() => {
             metodos:
                 "Calcula o Senhor da Ação (Ṣāḥib al-ʿAmal) avaliando Mercúrio, Vênus e Marte orientais/angulares em Alcabitius e conectados ao Lote do Espírito, soma o Almuten do Meio do Céu, Doriforia (Escolta Solar e Lunar), Triplicidades de Doroteu para as Casas 2 e 10 (fases da vida), 4 Lotes de Carreira/Riqueza (Fortuna, Espírito, Aquisição e Vitória) e Liberação Zodiacal do Espírito.",
             passoAPasso:
-                "1) Leia no topo o Senhor da Ação e a Doriforia (indicador clássico de aliados e projeção). 2) Compare as Triplicidades das Casas 10 (ofício) e 2 (recursos) para entender a evolução por fases da vida. 3) Acompanhe a Liberação Zodiacal do Espírito e o Radar 12 Meses. 4) Clique em '🖨 Exportar PDF' para baixar o dossiê de Carreira e Riqueza.",
+                "1) Leia no topo o Senhor da Ação, a Doriforia e os guias expansíveis. 2) Compare as Triplicidades das Casas 10 e 2 e a leitura personalizada dos 4 Lotes. 3) Acompanhe a Liberação Zodiacal do Espírito (L1/L2) e navegue na Linha do Tempo Anual (18–75 anos) para saltar direto ao Radar de 12 Meses (varredura diária com ★ Gatilho Forte). 4) Clique em '🖨 Exportar PDF' para baixar o dossiê de Carreira e Riqueza.",
             comoInterpretar:
                 "O Lote do Espírito mostra o que você inicia por escolha e vocação; o Lote da Fortuna e o Lote da Aquisição (Sahm al-Māl) mostram por onde o retorno financeiro se concretiza; o Lote da Vitória (Sahm al-Ghalaba) sinaliza aprovações e êxito em disputas.",
             sinteseLeitor:
@@ -191,8 +191,17 @@ window.GuiasAbasUI = (() => {
 
         // 1. Remove controles interativos, formulários de busca e elementos de navegação
         clone.querySelectorAll(
-            "button, input, select, textarea, form, .form-grid, .checks-inline, .guide-accordion-card, .tab-hero-banner-card, .subtabs, .biwheel-control-bar, .wheel-control-panel, .pegasus-wheel-sidebar, .btn-export-module-pdf, #tal-alvos-quickbar, #tal-kameas-rapidas"
+            "button, input, select, textarea, form, .form-grid, .checks-inline, .guide-accordion-card, .tab-hero-banner-card, .subtabs, .vit-subtab-bar, .biwheel-control-bar, .wheel-control-panel, .pegasus-wheel-sidebar, .btn-export-module-pdf, #tal-alvos-quickbar, #tal-kameas-rapidas"
         ).forEach((el) => el.remove());
+
+        // Garante que TODOS os subgrupos de Vitalidade (Tasyīr, Valens e Medicina Humoral) saiam no PDF
+        clone.querySelectorAll(".vit-subtab-panel").forEach((panel) => {
+            panel.classList.remove("vit-panel-hidden");
+            panel.style.display = "block";
+        });
+        clone.querySelectorAll(".vit-pdf-subgroup-divider").forEach((div) => {
+            div.style.display = "block";
+        });
 
         // Remove labels órfãos que ficaram fora de .form-grid
         clone.querySelectorAll("label").forEach((lbl) => {
@@ -203,7 +212,7 @@ window.GuiasAbasUI = (() => {
         clone.querySelectorAll("details").forEach((d) => d.setAttribute("open", "open"));
 
         // Remove max-height de listas com scroll para mostrar todas as linhas no PDF
-        clone.querySelectorAll(".card-scroll, .table-wrap").forEach((el) => {
+        clone.querySelectorAll(".card-scroll, .table-wrap, .vit-list-scroll").forEach((el) => {
             el.style.maxHeight = "none";
             el.style.overflow = "visible";
         });
