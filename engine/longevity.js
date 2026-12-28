@@ -254,6 +254,8 @@ function calcHyleg(calculo, mapa = null) {
         if (aprovado && !eleito) {
             eleito = {
                 ...cand,
+                posicao: cand.formatado,
+                casa: cand.house,
                 signIndex: Math.floor(norm360(cand.lon) / 30),
                 signo: SIGNS[Math.floor(norm360(cand.lon) / 30)].nome,
                 validadorPrincipal: testemunhos[0],
@@ -762,6 +764,9 @@ function calcAnaretaAndFinalLots(calculo, hylegRes, alcocoden, direcoesPre, mapa
         leitura: `${getDictEntry(VIT_DICT.casa_4_desfecho_e_velhice, c4Sign.nome, "")} Regida por ${reg4.nome} na Casa ${reg4.house}${ocup4.length ? ` com ${ocup4.map((p) => p.nome).join(" e ")}` : ""}, conecta a serenidade da velhice e o legado familiar aos cuidados construídos ao longo da vida.`
     };
 
+    if (anareta && !anareta.origem) {
+        anareta.origem = anareta.criterio || "Principal agente de desgaste orgânico (al-Qāṭiʿ)";
+    }
     return { anareta, lotesFinais, analiseCasa8, analiseCasa4 };
 }
 
@@ -931,6 +936,13 @@ function calcValensVitalityConfirmation(calculo, mapa, refDate = new Date()) {
                     : isPico
                         ? "★ Alta Atividade Vital"
                         : "Fluxo Regular";
+            const significadoCorporal = isVigilancia
+                ? `Subcapítulo em ${SIGNS[s2].nome} (regido por ${SIGNS[s2].regente}): ativa o signo do maléfico fora de seita ou o 8º signo a partir da Fortuna, sinalizando fase de maior vulnerabilidade física, desgaste orgânico ou necessidade de exames e cautela redobrada.${isLB ? " O Afrouxamento do Vínculo (LB) marca uma virada brusca na dinâmica corporal." : ""}`
+                : isSuporte
+                    ? `Subcapítulo em ${SIGNS[s2].nome} (regido por ${SIGNS[s2].regente}): signo ocupado por benéfico natal (Júpiter/Vênus), favorecendo recuperação orgânica, boa resposta a tratamentos, alívio de sintomas e fortalecimento vital.${isLB ? " O Afrouxamento do Vínculo (LB) redireciona o ciclo para um novo patamar de equilíbrio." : ""}`
+                    : isPico
+                        ? `Subcapítulo em ${SIGNS[s2].nome} (regido por ${SIGNS[s2].regente}): signo angular a partir do Lote da Fortuna (1º, 4º, 7º ou 10º), elevando a intensidade física e o ritmo corporal; bom para ação e vigor, exigindo apenas atenção contra excessos.${isLB ? " O Afrouxamento do Vínculo (LB) introduz mudança relevante de ritmo." : ""}`
+                        : `Subcapítulo em ${SIGNS[s2].nome} (regido por ${SIGNS[s2].regente}): fluxo corporal estável e moderado, adequado para manutenção da rotina, prevenção regular e preparação para os próximos ciclos angulares.${isLB ? " O Afrouxamento do Vínculo (LB) inaugura nova etapa do capítulo L1." : ""}`;
             l2Lista.push({
                 signo: SIGNS[s2].nome,
                 regente: SIGNS[s2].regente,
@@ -941,6 +953,7 @@ function calcValensVitalityConfirmation(calculo, mapa, refDate = new Date()) {
                 isSuporte,
                 isLB,
                 status,
+                significadoCorporal,
                 ativo: refMs >= cur2 && refMs < end2
             });
             cur2 = end2;
@@ -1484,6 +1497,15 @@ function gerarAphesisTermosValens(lonInicial, latLocal, idadeAtual = 0, idadeMax
                 break;
             }
             const nat = (t.r === "Júpiter" || t.r === "Vênus") ? "BENEFICO" : (t.r === "Marte" || t.r === "Saturno") ? "MALEFICO" : "MUTAVEL";
+            const significadoContextual = t.r === "Júpiter"
+                ? `Termo de Júpiter em ${SIGNS[signoAtual].nome}: fase de expansão vital, proteção humoral, boa resposta orgânica e maior resiliência física.`
+                : t.r === "Vênus"
+                    ? `Termo de Vênus em ${SIGNS[signoAtual].nome}: período de equilíbrio fisiológico, recuperação suave, estabilidade de hábitos e menor pressão física.`
+                    : t.r === "Mercúrio"
+                        ? `Termo de Mercúrio em ${SIGNS[signoAtual].nome}: ciclo mutável e adaptativo; vitalidade ligada ao sistema nervoso, ritmo mental, sono e organização da rotina.`
+                        : t.r === "Marte"
+                            ? `Termo de Marte em ${SIGNS[signoAtual].nome}: eleva o calor orgânico e a intensidade física; atenção preventiva a inflamações, estresse agudo, esforços excessivos e pequenos traumas.`
+                            : `Termo de Saturno em ${SIGNS[signoAtual].nome}: período de exigência estrutural e resfriamento vital; pede disciplina, sono reparador, proteção articular e acompanhamento preventivo regular.`;
             res.push({
                 signoIndex: signoAtual,
                 signoNome: SIGNS[signoAtual].nome,
@@ -1494,6 +1516,7 @@ function gerarAphesisTermosValens(lonInicial, latLocal, idadeAtual = 0, idadeMax
                 idadeInicio: Number(idI.toFixed(2)),
                 idadeFim: Number(idF.toFixed(2)),
                 duracaoAnos: Number((idF - idI).toFixed(2)),
+                significadoContextual,
                 ativoNaIdadeAtual: idadeAtual >= idI && idadeAtual < idF
             });
             idadeAcum = idF;
@@ -1567,6 +1590,13 @@ function gerarRadarCrisesValens(calculo, hylegRes, idadeMaxima = 85) {
         else if (score >= 30) nivel = "ATENCAO_MODERADA";
         else if (idade > 0 && (idade % 7 === 0 || idade % 9 === 0)) nivel = "CLIMATERICO_PROTEGIDO";
 
+        const leituraCompleta = nivel === "CRITICO_ALTO"
+            ? `Convergência de alta vigilância (score ${score}): ${gatilhos.join(" · ")}. A Profecção do Ascendente em ${SIGNS[profAsc].nome} (regida por ${regAsc}) e do Epikratetor em ${SIGNS[profEpi].nome} somam fatores críticos de Valens, indicando ano-chave de testes físicos, check-ups completos e redução de sobrecargas.`
+            : nivel === "ATENCAO_MODERADA"
+                ? `Janela de atenção moderada (score ${score}): ${gatilhos.join(" · ")}. Sob a regência anual de ${regAsc} (${SIGNS[profAsc].nome}), recomenda-se acompanhar sinais de desgaste e evitar excessos.`
+                : nivel === "CLIMATERICO_PROTEGIDO"
+                    ? `Ano climatérico com proteção (score ${score}): ${gatilhos.join(" · ")}. Há marco natural de renovação orgânica, mas sem sobrecarga severa ou com amortecimento benéfico natal.`
+                    : `Ciclo regular (score ${score}): Profecção do Ascendente em ${SIGNS[profAsc].nome} (regente ${regAsc}) e do Epikratetor em ${SIGNS[profEpi].nome}. ${gatilhos.length ? gatilhos.join(" · ") + "." : "Sem ativação crítica de 7º/9º signo ou climatérico."}`;
         timeline.push({
             idade,
             profecaoAscSigno: SIGNS[profAsc].nome,
@@ -1575,7 +1605,8 @@ function gerarRadarCrisesValens(calculo, hylegRes, idadeMaxima = 85) {
             gatilhos,
             scoreRisco: score,
             nivel,
-            sintese: gatilhos.length ? gatilhos.join(" · ") : `Ano sem convergência crítica (Profecção Asc em ${SIGNS[profAsc].nome}, regido por ${regAsc}).`
+            sintese: gatilhos.length ? gatilhos.join(" · ") : `Ano sem convergência crítica (Profecção Asc em ${SIGNS[profAsc].nome}, regido por ${regAsc}).`,
+            leituraCompleta
         });
     }
     return timeline;
@@ -1600,6 +1631,11 @@ function calcTriplicidadeFasesValens(calculo) {
             : (p.retrograde || p.totalScore < 0)
                 ? "Atenção"
                 : "Moderado";
+        const significadoFase = status === "Forte"
+            ? `${rNome} governa esta etapa em condição favorável (Casa ${p.house}, ${(p.dignidades || []).join(", ") || "Peregrino"}), indicando boa sustentação orgânica, recuperação eficiente e estabilidade vital nesta fase da vida.`
+            : status === "Atenção"
+                ? `${rNome} atua com maior exigência nesta etapa (Casa ${p.house}${p.retrograde ? ", retrógrado" : ""}), sinalizando oscilações de energia ou necessidade de disciplina preventiva, acompanhamento médico regular e gestão cuidadosa de estresse.`
+                : `${rNome} conduz esta fase em condição moderada (Casa ${p.house}, ${(p.dignidades || []).join(", ") || "Peregrino"}), mantendo equilíbrio desde que a rotina de sono, alimentação e exercícios seja preservada.`;
         return {
             fase: fasesNomes[idx],
             regente: rNome,
@@ -1607,7 +1643,8 @@ function calcTriplicidadeFasesValens(calculo) {
             casa: p.house,
             retrograde: Boolean(p.retrograde),
             dignidades: (p.dignidades || []).join(", ") || "Peregrino",
-            condicao: `${status} (Casa ${p.house}${p.retrograde ? ", Retrógrado" : ""})`
+            condicao: `${status} (Casa ${p.house}${p.retrograde ? ", Retrógrado" : ""})`,
+            significadoFase
         };
     });
 }
@@ -1653,11 +1690,21 @@ function calcularMedicinaHumoralCompleta(calculo, mapa) {
     };
 
     const auditoria = [];
-    auditoria.push({ fator: "Signo do Ascendente", descricao: `${SIGNS[ascIdx].nome} (Peso duplo constitucional)`, qualidades: qSigno(ascIdx, 2) });
+    auditoria.push({
+        fator: "Signo do Ascendente",
+        descricao: `${SIGNS[ascIdx].nome} (Peso duplo constitucional)`,
+        qualidades: qSigno(ascIdx, 2),
+        significadoTestemunho: "Representa o corpo físico direto e a estrutura basal; recebe peso 2 na medicina humoral (Ibn Sīnā / Ibn Ezra) por definir a matéria prima do organismo."
+    });
 
     for (const p of Object.values(calculo.planetas)) {
         if (p.house === 1) {
-            auditoria.push({ fator: "Planeta na Casa 1", descricao: `${p.nome} presente no horizonte`, qualidades: qPlaneta(p.nome, 1) });
+            auditoria.push({
+                fator: "Planeta na Casa 1",
+                descricao: `${p.nome} presente no horizonte`,
+                qualidades: qPlaneta(p.nome, 1),
+                significadoTestemunho: "Planetas na 1ª Casa imprimem diretamente sua temperatura e umidade na aparência, no vigor e na reatividade física."
+            });
         }
     }
 
@@ -1666,7 +1713,8 @@ function calcularMedicinaHumoralCompleta(calculo, mapa) {
     auditoria.push({
         fator: "Regente do Ascendente",
         descricao: `${regAscNome} em ${SIGNS[regAscP.signIndex].nome}`,
-        qualidades: { quente: qRegP.quente + qRegS.quente, frio: qRegP.frio + qRegS.frio, umido: qRegP.umido + qRegS.umido, seco: qRegP.seco + qRegS.seco }
+        qualidades: { quente: qRegP.quente + qRegS.quente, frio: qRegP.frio + qRegS.frio, umido: qRegP.umido + qRegS.umido, seco: qRegP.seco + qRegS.seco },
+        significadoTestemunho: "Soma a natureza intrínseca do regente do Ascendente com o elemento do signo que ele ocupa, modulando o metabolismo e o ritmo fisiológico."
     });
 
     const fl = qFase(elong);
@@ -1674,12 +1722,23 @@ function calcularMedicinaHumoralCompleta(calculo, mapa) {
     auditoria.push({
         fator: "Lua (Signo e Fase)",
         descricao: `Lua em ${SIGNS[luaP.signIndex].nome} · ${fl.desc}`,
-        qualidades: { quente: sl.quente + fl.q.quente, frio: sl.frio + fl.q.frio, umido: sl.umido + fl.q.umido, seco: sl.seco + fl.q.seco }
+        qualidades: { quente: sl.quente + fl.q.quente, frio: sl.frio + fl.q.frio, umido: sl.umido + fl.q.umido, seco: sl.seco + fl.q.seco },
+        significadoTestemunho: "Na medicina galênica, a Lua governa os fluidos e humores corporais; seu signo e seu quarto lunar definem a hidratação e a circulação interna."
     });
 
     const est = qEstacao(solP.signIndex, hemisferio);
-    auditoria.push({ fator: "Estação Solar", descricao: `Sol em ${SIGNS[solP.signIndex].nome} · ${est.desc}`, qualidades: est.q });
-    auditoria.push({ fator: "Almuten Figuris", descricao: `${almuten} (Tônica dominante do mapa)`, qualidades: qPlaneta(almuten, 1) });
+    auditoria.push({
+        fator: "Estação Solar",
+        descricao: `Sol em ${SIGNS[solP.signIndex].nome} · ${est.desc}`,
+        qualidades: est.q,
+        significadoTestemunho: "O quadrante sazonal do Sol ajustado ao hemisfério de nascimento acrescenta a tônica climática natural da estação."
+    });
+    auditoria.push({
+        fator: "Almuten Figuris",
+        descricao: `${almuten} (Tônica dominante do mapa)`,
+        qualidades: qPlaneta(almuten, 1),
+        significadoTestemunho: "Planeta de maior autoridade geral na genitura (Ibn Ezra); dá o tom final à predisposição temperamental e mental."
+    });
 
     const totais = auditoria.reduce((acc, it) => ({
         quente: acc.quente + it.qualidades.quente,
@@ -1859,6 +1918,174 @@ function calculateLongevityAnalysis(calculo, mapa, refDate = new Date()) {
     const mapaAnatomico = buildAnatomicalMap(calculo, hyleg, bloco3.anareta);
     const radarSaude12Meses = buildMonthlyHealthRadar(calculo, mapa, hyleg, alcocoden, bloco3.anareta, refDate);
 
+    // Painel Direto de Estimativas de Longevidade & Idades Críticas de Morte / Anareta (Ligado aos Métodos & Autores)
+    const dirsCriticasMorte = (direcoesEnriquecidas || [])
+        .filter((ev) => ev.natureza === "malefico" && (ev.critico || /Pars Mortis|Pars Anaretae/i.test(ev.promissor) || (bloco3.anareta && ev.promissor === bloco3.anareta.planeta)))
+        .slice(0, 8)
+        .map((ev) => ({
+            idade: ev.idade,
+            anoAprox: ev.anoAprox,
+            titulo: `${ev.significador} → ${ev.glyph} ${ev.promissor} (${ev.aspecto}, ${ev.sentido}, arco ${ev.arco}°)` ,
+            mitigadoPor: ev.mitigadoPor || null,
+            descricao: `${ev.significador} → ${ev.glyph} ${ev.promissor} (${ev.aspecto}, ${ev.sentido}, arco ${ev.arco}°)${ev.mitigadoPor ? ` [Amortecido por ${ev.mitigadoPor}]` : ""}`,
+            significadoCompleto: ev.significadoDetalhado || `Arco equatorial crítico de ${ev.arco}° (~${ev.idade} anos) envolvendo ${ev.promissor}.`
+        }));
+    const valensCriticosAltos = (radarCrises7e9 || [])
+        .filter((r) => r.nivel === "CRITICO_ALTO" && r.idade >= 18)
+        .map((r) => ({
+            idade: r.idade,
+            anoAprox: bYear + r.idade,
+            score: r.scoreRisco,
+            sintese: r.sintese,
+            significadoCompleto: r.leituraCompleta
+        }));
+    const estrelasAnaretas = (estrelasFixasDirigidas || [])
+        .filter((st) => st.categoriaVital === "CRISE_ANARETA" && st.idadeExata >= 18)
+        .map((st) => ({
+            idade: st.idadeExata,
+            anoAprox: st.anoAprox,
+            estrela: st.estrela,
+            ponto: st.pontoDirigido,
+            natureza: st.natureza,
+            janela: `${st.janelaAtuacao.inicio}–${st.janelaAtuacao.fim}a`,
+            significadoCompleto: `${st.pontoDirigido} dirigido atinge ★ ${st.estrela} (${st.longitudeNatalAjustada}, natureza ${st.natureza}) aos ~${st.idadeExata} anos (~${st.anoAprox}, janela ${st.janelaAtuacao.inicio}–${st.janelaAtuacao.fim}a). ${st.efeitoVitalidade}`
+        }));
+
+    const metodosEstimativa = [
+        {
+            id: "alcocoden",
+            metodo: "1. Cálculo da Reserva Vital pelo Alcocoden (al-Kadkhudāh)",
+            autores: "Māshāʾallāh · ʿUmar al-Ṭabarī · Abū Maʿshar · Al-Bīrūnī · Guido Bonatti",
+            processo: "Após eleger o Hyleg (Doador da Vida) em casa hilegíaca, identifica-se o planeta com maior dignidade essencial no grau do Hyleg que o enxerga por aspecto ptolomaico. Conforme sua força de casa e dignidade, atribui-se sua tabela de anos (Menores, Médios, Maiores ou Interpolação) e aplicam-se adições/subtrações por aspectos aplicativos de benéficos e maléficos.",
+            resultadoChave: alcocoden?.encontrado
+                ? `${alcocoden.planeta} · Base ${alcocoden.anosBase} anos → Final ${alcocoden.anosReservaVital} anos (~${Math.round(bYear + alcocoden.anosReservaVital)}) · Faixa principal: ${alcocoden.faixaMin} a ${alcocoden.faixaMax} anos`
+                : "Sem Alcocoden clássico eleito por aspecto ptolomaico",
+            leituraEspecifica: alcocoden?.encontrado
+                ? `Neste mapa, ${alcocoden.planeta} (${alcocoden.posicao}, Casa ${alcocoden.casa}, aspecto ${alcocoden.aspectoAoHyleg}) fornece ${alcocoden.anosBase} anos pela coluna "${alcocoden.colunaLabel || alcocoden.colunaBase}". Após a cascata de modificadores (${alcocoden.auditoriaResumo?.deltaModificadores >= 0 ? "+" : ""}${alcocoden.auditoriaResumo?.deltaModificadores ?? 0} anos), a reserva vital estimada fixa-se em ${alcocoden.anosReservaVital} anos (~${Math.round(bYear + alcocoden.anosReservaVital)}). Na prática medieval, esta idade não é uma sentença isolada, mas o "teto de combustível" que indica em qual década os arcos anaretas do Tasyīr têm maior força conclusiva.`
+                : "Quando nenhum planeta dignificado no grau do Hyleg o aspecta, a tradição árabe-medieval (Bonatti / Abū Maʿshar) orienta avaliar a duração da vida diretamente pelos arcos primários do Hyleg (Tasyīr) e pela força do Ascendente e da Fortuna."
+        },
+        {
+            id: "tasyir",
+            metodo: "2. Direções Primárias do Hyleg ao Anareta & Lotes Finais (Tasyīr)",
+            autores: "Cláudio Ptolomeu (Tetrabiblos III.10) · Abū Maʿshar · Al-Bīrūnī · Guido Bonatti",
+            processo: "Dirige-se o grau do Hyleg pelo equador celeste (arcos de Plácido com Chave de Naibod: 0°59'08″ = 1 ano solar) em sentido Direto e Converso até o encontro exato com o Anareta (al-Qāṭiʿ), maléficos, Pars Mortis ou Pars Anaretae, verificando se há Intercepção Benéfica (Júpiter/Vênus/Alcocoden em ±2,5 anos).",
+            resultadoChave: dirsCriticasMorte.length
+                ? `${dirsCriticasMorte.length} arco(s) anareta(s)/crítico(s) mapeado(s)`
+                : "Nenhum arco anareta severo identificado na faixa",
+            itens: dirsCriticasMorte
+        },
+        {
+            id: "valens",
+            metodo: "3. Convergência de Crises do 7º/9º Signo & Anos Climatéricos",
+            autores: "Vettius Valens (Antologia, Livros III e IV) · Doroteu de Sídon",
+            processo: "Cruza anualmente a profecção por signos inteiros do Ascendente e do Epikratetor quando alcançam o 7º signo (oposição) ou o 9º signo (crise superior), somando o peso dos Anos Climatéricos (múltiplos de 7 e 9, com ápice em 49 = 7×7 e 63 = 7×9) e a ocupação natal de maléficos/benéficos.",
+            resultadoChave: valensCriticosAltos.length
+                ? `${valensCriticosAltos.length} ano(s) de convergência crítica alta na vida adulta`
+                : "Sem convergências críticas altas na vida adulta",
+            itens: valensCriticosAltos
+        },
+        {
+            id: "estrelas",
+            metodo: "4. Contatos Dirigidos com Estrelas Fixas Anaretas (Precessão Natal)",
+            autores: "Cláudio Ptolomeu · Al-Bīrūnī (Kitāb al-Tafhīm) · Guido Bonatti",
+            processo: "Ajusta a longitude eclíptica J2000 das estrelas fixas de alto impacto vital (Algol, Hamal, Antares, Scheat) pela precessão de 50,29″/ano para o ano de nascimento e calcula o arco em Ascensão Oblíqua local a partir do Hyleg e do Ascendente (janela ativa de ±1° ≈ ±1 ano).",
+            resultadoChave: estrelasAnaretas.length
+                ? `${estrelasAnaretas.length} contato(s) com estrela anareta na vida adulta`
+                : "Sem contatos com estrelas anaretas na vida adulta",
+            itens: estrelasAnaretas
+        }
+    ];
+
+    // Cálculo Clássico de Longevidade Máxima por Vettius Valens (Antologia, Livro III.14K/11P):
+    // Soma dos 3 fatores da Fortuna: Tempo de Ascensão Local do signo da Fortuna + Anos Menores do 1º Dispositor + Anos Menores do 2º Dispositor
+    const VALENS_MINOR_YEARS = { Saturno: 30, Júpiter: 12, Marte: 15, Sol: 19, Vênus: 8, Mercúrio: 20, Lua: 25 };
+    const fortLonV = getFortunaLonForValens(calculo);
+    const fortSignIdxV = Math.floor(norm360(fortLonV) / 30);
+    const aoFortStart = calcAOLocal(fortSignIdxV * 30, latLocal);
+    const aoFortEnd = calcAOLocal(((fortSignIdxV + 1) % 12) * 30, latLocal);
+    const tempoAscFortuna = Number(norm360(aoFortEnd - aoFortStart).toFixed(2));
+    const disp1FortNome = SIGNS[fortSignIdxV].regente;
+    const disp1FortP = calculo.planetas[disp1FortNome];
+    const anosDisp1 = VALENS_MINOR_YEARS[disp1FortNome] || 15;
+    const disp2FortNome = SIGNS[disp1FortP.signIndex].regente;
+    const anosDisp2 = VALENS_MINOR_YEARS[disp2FortNome] || 15;
+    const valensSomaBruta = Number((tempoAscFortuna + anosDisp1 + anosDisp2).toFixed(1));
+    const valensIdadeMaxima = Math.min(95, Math.round(valensSomaBruta));
+    const valensAnoCivilMax = bYear + valensIdadeMaxima;
+
+    // Cálculo de Teto Máximo por Subgrupo
+    const tasyirIdadeFinal = alcocoden?.encontrado ? alcocoden.anosReservaVital : null;
+    const tasyirIdadeMaxima = alcocoden?.encontrado
+        ? alcocoden.faixaMax
+        : (dirsCriticasMorte.length ? Math.round(dirsCriticasMorte[dirsCriticasMorte.length - 1].idade) : 75);
+    const tasyirAnoCivilMax = bYear + Math.round(tasyirIdadeMaxima);
+
+    // Medicina Humoral: sustentação constitucional (Al-Mizāj)
+    const totQ = medicinaHumoral.qualidadesTotais;
+    const valsQ = [totQ.quente, totQ.umido, totQ.frio, totQ.seco];
+    const dispersaoHumoral = Math.max(...valsQ) - Math.min(...valsQ);
+    const temGatilhoAgudo = (medicinaHumoral.anatomiaVulnerabilidades?.gatilhosAgudos || []).length > 0;
+    const bonusSustentacao = dispersaoHumoral <= 2 && !temGatilhoAgudo ? 8 : (dispersaoHumoral <= 3 ? 5 : 2);
+    const baseHumoralRef = Math.max(tasyirIdadeMaxima, valensIdadeMaxima);
+    const humoralIdadeMaxima = Math.min(95, Math.round(baseHumoralRef + bonusSustentacao));
+    const humoralAnoCivilMax = bYear + humoralIdadeMaxima;
+
+    const estimativasPorSubgrupo = {
+        tasyirMedieval: {
+            titulo: "Estimativa de Longevidade — Tasyīr Medieval (Alcocoden + Direções + Estrelas Fixas)",
+            autores: "Māshāʾallāh · ʿUmar al-Ṭabarī · Abū Maʿshar · Al-Bīrūnī · Guido Bonatti · Ptolomeu",
+            idadeReferencia: tasyirIdadeFinal,
+            idadeMaximaEstimada: tasyirIdadeMaxima,
+            anoCivilMaximo: tasyirAnoCivilMax,
+            faixaTexto: alcocoden?.encontrado ? `${alcocoden.faixaMin} a ${alcocoden.faixaMax} anos` : `Até ~${tasyirIdadeMaxima} anos`,
+            processo: "Elege o Hyleg nas casas hilegíacas (1, 10, 11, 7, 9), encontra o Alcocoden (planeta mais dignificado que aspecta o Hyleg), aplica a tabela de anos (Menores/Médios/Maiores) com modificadores aplicativos e cruza com os arcos equatoriais (Plácido/Naibod) ao Anareta, Lotes Finais e Estrelas Fixas.",
+            sintese: alcocoden?.encontrado
+                ? `Alcocoden ${alcocoden.planeta} (${alcocoden.colunaLabel || alcocoden.colunaBase}): reserva base de ${alcocoden.anosBase} anos e reserva final de ${alcocoden.anosReservaVital} anos (~${Math.round(bYear + alcocoden.anosReservaVital)}), com teto máximo estimado em ${tasyirIdadeMaxima} anos (~${tasyirAnoCivilMax}).`
+                : `Sem Alcocoden ptolomaico; teto de referência estimado pelos arcos primários do Hyleg até ${tasyirIdadeMaxima} anos (~${tasyirAnoCivilMax}).`,
+            direcoesCriticas: dirsCriticasMorte,
+            estrelasAnaretas
+        },
+        aphesisValens: {
+            titulo: "Estimativa de Longevidade — Aphesis & Lote da Fortuna (Vettius Valens)",
+            autores: "Vettius Valens (Antologia, Livros III.14K, III.15K e IV) · Doroteu de Sídon",
+            idadeMaximaEstimada: valensIdadeMaxima,
+            anoCivilMaximo: valensAnoCivilMax,
+            somaBruta: valensSomaBruta,
+            formulaDetalhada: `Ascensão Oblíqua local de ${SIGNS[fortSignIdxV].nome} (${tempoAscFortuna}°) + Anos Menores de ${disp1FortNome} (${anosDisp1}a) + Anos Menores de ${disp2FortNome} (${anosDisp2}a) = ${valensSomaBruta} anos`,
+            processo: "No Livro III.14K da Antologia, Vettius Valens estima o teto de longevidade somando o tempo de ascensão do signo do Lote da Fortuna na latitude natal aos anos menores de seu dispositor e do dispositor seguinte, cruzando esse horizonte com as Crises do 7º/9º signo e os Anos Climatéricos (múltiplos de 7 e 9, especialmente 49 e 63).",
+            sintese: `Pela soma dos 3 fatores da Fortuna em ${SIGNS[fortSignIdxV].nome} (${disp1FortNome} → ${disp2FortNome}), a idade máxima estimada pelo método de Valens é de ${valensIdadeMaxima} anos (~${valensAnoCivilMax}).`,
+            convergenciasCriticas: valensCriticosAltos
+        },
+        medicinaHumoral: {
+            titulo: "Sustentação Constitucional & Potencial Máximo — Medicina Humoral (Al-Mizāj)",
+            autores: "Galeno · Ibn Sīnā (Cânone da Medicina) · Abraham Ibn Ezra",
+            idadeMaximaEstimada: humoralIdadeMaxima,
+            anoCivilMaximo: humoralAnoCivilMax,
+            bonusSustentacao,
+            dispersaoHumoral,
+            processo: "A Medicina Humoral não impõe um corte fatalista: ela avalia o grau de equilíbrio das 4 qualidades primitivas (Quente, Úmido, Frio, Seco) e a presença de gatilhos agudos ao Ascendente para estimar o potencial máximo de preservação orgânica quando o protocolo das 6 Coisas Não-Naturais é seguido com disciplina.",
+            sintese: `Com temperamento ${medicinaHumoral.temperamentoPrimario} / ${medicinaHumoral.temperamentoSecundario} (dispersão humoral ${dispersaoHumoral} pts${temGatilhoAgudo ? ", com gatilho agudo ao horizonte" : ", sem gatilho agudo tenso ao horizonte"}), a manutenção disciplinada das 6 Coisas Não-Naturais favorece a sustentação do organismo até o potencial máximo de ~${humoralIdadeMaxima} anos (~${humoralAnoCivilMax}).`
+        }
+    };
+
+    const estimativasLongevidade = {
+        alcocodenEncontrado: Boolean(alcocoden?.encontrado),
+        planetaAlcocoden: alcocoden?.planeta || "—",
+        anosBase: alcocoden?.anosBase ?? null,
+        anosFinais: alcocoden?.anosReservaVital ?? null,
+        anoCivilEstimado: alcocoden?.anosReservaVital ? Math.round(bYear + alcocoden.anosReservaVital) : null,
+        faixaMin: alcocoden?.faixaMin ?? null,
+        faixaMax: alcocoden?.faixaMax ?? null,
+        colunaLabel: alcocoden?.colunaLabel || alcocoden?.colunaBase || "",
+        direcoesCriticasMorte: dirsCriticasMorte,
+        valensCriticosAltos,
+        estrelasAnaretas,
+        metodosEstimativa,
+        sinteseDireta: alcocoden?.encontrado
+            ? `Pelo cálculo clássico do Alcocoden (${alcocoden.planeta}, ${alcocoden.colunaLabel || alcocoden.colunaBase} — Māshāʾallāh / Bonatti), a estimativa base é de ${alcocoden.anosBase} anos e a estimativa final após modificadores é de ${alcocoden.anosReservaVital} anos (~${Math.round(bYear + alcocoden.anosReservaVital)}), com faixa principal de encerramento/teste vital entre ${alcocoden.faixaMin} e ${alcocoden.faixaMax} anos. Pela Regra da Repetição, os anos em que múltiplos métodos (Alcocoden + Tasyīr + Valens 7º/9º + Estrelas Fixas) coincidem representam os marcos mais conclusivos de crise vital ou término da vida.`
+            : `Sem Alcocoden clássico eleito por aspecto ptolomaico; a avaliação das idades críticas apoia-se na convergência entre Direções Primárias do Hyleg (Tasyīr), Radar de Vettius Valens (7º/9º + Climatéricos) e Estrelas Fixas Dirigidas.`
+    };
+
     return {
         mapa: {
             id: mapa.id,
@@ -1899,6 +2126,8 @@ function calculateLongevityAnalysis(calculo, mapa, refDate = new Date()) {
         aphesisValens: { idadeDecimal: Math.max(0, idadeDecimal), latLocal, triplicidadeFases: triplicidadeFasesValens, aphesisAscendente, aphesisEpikratetor, radarCrises7e9 },
         medicinaHumoral,
         estrelasFixasDirigidas,
+        estimativasLongevidade,
+        estimativasPorSubgrupo,
         direcoesHyleg: direcoesEnriquecidas,
         tabelaAnosClassica: ALCOCODEN_YEARS
     };
