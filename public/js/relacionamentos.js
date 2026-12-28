@@ -1217,27 +1217,6 @@ window.RelacionamentosUI = (() => {
             ${d.sincroniaRevolucaoSolar.length ? `<div style="margin-top:6px;"><strong>Revoluções Solares:</strong> ${d.sincroniaRevolucaoSolar.join(" ")}</div>` : ""}
           </div>
 
-          ${d.revolucaoSolarComparada ? `
-            <div class="card" style="background:var(--bg-elevated); margin-bottom:14px; padding:14px;">
-              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-                <h3 class="qe-heading" style="margin:0;">Revolução Solar Comparada do Casal (${d.revolucaoSolarComparada.ano})</h3>
-                <span class="pill ${d.revolucaoSolarComparada.destaques.length ? "pill-ok" : ""}">${d.revolucaoSolarComparada.destaques.length} sincronismo(s) anual(is)</span>
-              </div>
-              <div class="qe-grid-2" style="gap:10px;">
-                ${[d.revolucaoSolarComparada.pessoaA, d.revolucaoSolarComparada.pessoaB].map((p) => `
-                  <div class="interp-item" style="margin:0;">
-                    <strong>${p.nome}</strong> ${p.dataBR ? `<span class="muted" style="font-size:0.76rem;">(${p.dataBR})</span>` : ""}
-                    <div style="font-size:0.81rem; margin-top:4px;"><strong>Ascendente Anual:</strong> ${p.ascendente || "—"}</div>
-                    <div style="font-size:0.81rem; margin-top:2px;"><strong>Vênus na RS:</strong> Casa ${p.venusCasaSR || "—"} ${p.venusAngular ? `<span class="pill pill-ok">Angular</span>` : ""}</div>
-                    <div style="font-size:0.81rem; margin-top:2px;"><strong>Regente C7 (${p.regente7}):</strong> Casa ${p.regente7CasaSR || "—"} ${p.regente7Angular ? `<span class="pill pill-ok">Angular</span>` : ""}</div>
-                  </div>`).join("")}
-              </div>
-              ${d.revolucaoSolarComparada.destaques.length ? `
-                <div style="margin-top:10px; display:flex; flex-direction:column; gap:5px;">
-                  ${d.revolucaoSolarComparada.destaques.map((dk) => `<div style="font-size:0.81rem;">★ <strong>${dk.titulo}:</strong> ${dk.detalhe}</div>`).join("")}
-                </div>` : `<p class="muted" style="font-size:0.79rem; margin-top:8px;">Sem coincidência simultânea de Ascendente, Vênus/Regente C7 angulares ou lotes na RS vigente.</p>`}
-            </div>` : ""}
-
           ${d.distribuicoesSync || d.deceniosSync || (d.estrelasCompartilhadas && d.estrelasCompartilhadas.length) ? `
             <div class="qe-grid-3" style="margin-bottom:14px;">
               ${d.distribuicoesSync ? `
