@@ -235,24 +235,31 @@
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             let html = await res.text();
 
-            // Injeta <base> apontando para a Vercel para que imagens (/images/...) e CSS carreguem no arquivo salvo/offline
+            // HTML para compartilhamento/arquivo externo: mantém <base> para imagens/CSS/JS na Vercel
             const baseHref = getApiBase();
-            if (baseHref && !/<base\s/i.test(html)) {
-                html = html.replace(/<head[^>]*>/i, (m) => `${m}
-<base href="${baseHref}/" />`);
+            let shareHtml = html;
+            if (baseHref && !/<base\s/i.test(shareHtml)) {
+                shareHtml = shareHtml.replace(/<head[^>]*>/i, (m) => `${m}\n<base href="${baseHref}/" />`);
             }
+
+            // HTML para pré-visualização no WebView: força o paged.polyfill.js local embutido no APK
+            const localPagedUrl = `${window.location.origin}/js/paged.polyfill.js`;
+            const previewHtml = shareHtml.replace(
+                /script\.src\s*=\s*["']\/js\/paged\.polyfill\.js["']/g,
+                `script.src = "${localPagedUrl}"`
+            );
 
             const iframe = document.createElement("iframe");
             iframe.style.cssText = "width:100%; height:100%; border:0; background:#efe5cc;";
             iframe.setAttribute("title", "Pré-visualização do Relatório Pégasus");
-            iframe.srcdoc = html;
+            iframe.srcdoc = previewHtml;
             bodyEl.style.padding = "0";
             bodyEl.innerHTML = "";
             bodyEl.appendChild(iframe);
 
             shareBtn.disabled = false;
             shareBtn.style.opacity = "1";
-            shareBtn.onclick = () => shareOrSaveReportNative(html, fileName, `Relatório Pégasus — ${mapa?.nome || ""}`);
+            shareBtn.onclick = () => shareOrSaveReportNative(shareHtml, fileName, `Relatório Pégasus — ${mapa?.nome || ""}`);
         } catch (err) {
             bodyEl.innerHTML = `<div style="max-width:340px;"><p style="color:#f87878; font-weight:700;">Não foi possível carregar o relatório.</p><p style="font-size:0.84rem; margin-top:6px;">Verifique sua conexão com a internet e tente novamente.</p></div>`;
         }

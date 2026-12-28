@@ -402,6 +402,7 @@ h3 {
 .mansion-img {
     width: 96px;
     height: 96px;
+    aspect-ratio: 1 / 1;
     object-fit: cover;
     border-radius: 12px;
     border: 2px solid var(--border-strong);
@@ -1446,7 +1447,7 @@ body.cms-editing img:hover { filter: brightness(1.1); }
         white-space: nowrap !important;
     }
 
-    img,
+    img:not(.chapter-banner):not(.mansion-img),
     svg {
         max-width: 100% !important;
         height: auto !important;

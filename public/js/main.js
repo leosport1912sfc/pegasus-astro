@@ -283,16 +283,17 @@ function addYearsToIso(isoDate, deltaYears) {
 
 function getMansionImgTag(num, nome = "") {
   const url = State.imagens?.mansoes?.[Number(num)];
-  return url ? `<img src="${url}" alt="Mansão ${num} — ${nome}" class="mansion-img" width="140" height="210" loading="lazy" decoding="async" onerror="this.style.display='none'" />` : "";
+  return url ? `<img src="${url}" alt="Mansão ${num} — ${nome}" class="mansion-img" width="96" height="96" loading="lazy" decoding="async" onerror="this.style.display='none'" />` : "";
 }
 
-function getChapterBannerTag(key, alt = "") {
+function getChapterBannerTag(key, alt = "", isHero = false) {
   const url = State.imagens?.capitulos?.[key];
-  return url ? `<img src="${url}" alt="${alt}" class="chapter-banner" data-cms-img="banner_${key}" width="1200" height="195" loading="lazy" decoding="async" onerror="this.style.display='none'" />` : "";
+  const loadingAttr = isHero ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"';
+  return url ? `<img src="${url}" alt="${alt}" class="chapter-banner" data-cms-img="banner_${key}" width="1200" height="195" ${loadingAttr} decoding="async" onerror="this.style.display='none'" />` : "";
 }
 
 function buildTabBannerCard(key, alt = "") {
-  const tag = getChapterBannerTag(key, alt);
+  const tag = getChapterBannerTag(key, alt, true);
   return tag ? `<section class="card col-12 tab-hero-banner-card">${tag}</section>` : "";
 }
 
