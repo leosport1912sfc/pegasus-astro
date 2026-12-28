@@ -31,6 +31,7 @@ const { enrichStarsCatalog, enrichStarContacts } = require("./engine/fixed-stars
 
 const { calculateChartPositions, toUtcDate } = require("./engine/ephemeris");
 const { analyzeTraditionalChart } = require("./engine/traditional");
+const { calculateLunarReturn } = require("./engine/lunar-return");
 const { analyzeToday, calcPlanetaryHours } = require("./engine/today");
 const {
   PURPOSES,
@@ -723,7 +724,7 @@ app.all("/relatorio/:id", (req, res) => {
     { id: "sec-cap8", key: "title_cap8", titulo: "Capítulo 8: Corpo Físico e Saúde" },
     { id: "sec-cap9", key: "title_cap9", titulo: "Capítulo 9: Mansões Lunares, Talismãs e Duodécimas" },
     { id: "sec-cap10", key: "title_cap10", titulo: "Capítulo 10: Firdaria, Subfirdarias e Retornos Planetários" },
-    { id: "sec-cap11", key: "title_cap11", titulo: "Capítulo 11: Profecções, Revolução Solar, Direções e Trânsitos" },
+    { id: "sec-cap11", key: "title_cap11", titulo: "Capítulo 11: Profecções, Revoluções, Direções e Trânsitos" },
     { id: "sec-cap12", key: "title_cap12", titulo: "Capítulo 12: Conclusão e Reflexões Finais" },
     { id: "sec-bib", key: "title_bib", titulo: "Bibliografia Básica: Fontes e Referências de Estudo" }
   ];
@@ -956,6 +957,11 @@ app.all("/relatorio/:id", (req, res) => {
     .tbl-temas th:nth-child(2), .tbl-temas td:nth-child(2) { width: 17% !important; }
     .tbl-temas th:nth-child(3), .tbl-temas td:nth-child(3) { width: 19% !important; }
     .tbl-temas th:nth-child(4), .tbl-temas td:nth-child(4) { width: 46% !important; }
+    .tbl-rl-crono { table-layout: fixed; width: 100%; }
+    .tbl-rl-crono th, .tbl-rl-crono td { white-space: normal !important; word-wrap: break-word; overflow-wrap: break-word; vertical-align: top; }
+    .tbl-rl-crono th:nth-child(1), .tbl-rl-crono td:nth-child(1) { width: 14% !important; }
+    .tbl-rl-crono th:nth-child(2), .tbl-rl-crono td:nth-child(2) { width: 25% !important; }
+    .tbl-rl-crono th:nth-child(3), .tbl-rl-crono td:nth-child(3) { width: 61% !important; }
 
     .chart-box-pdf { width: 100%; max-width: 100%; margin: 8px auto 0; text-align: center; }
     .chart-box-pdf svg { max-width: 430px !important; width: 100% !important; height: auto !important; }
@@ -1711,7 +1717,7 @@ app.all("/relatorio/:id", (req, res) => {
     <!-- CAPÍTULO 11 -->
     <section id="sec-cap11" class="pdf-chapter page-break" data-cms-sec="cap11">
       <span class="kicker">CAPÍTULO 11 · AL-INTIHĀʾ, TAḤWĪL AL-SANA &amp; TASYĪR</span>
-      <h2 class="chapter-title" data-cms-global="title_cap11">Capítulo 11: Profecções, Revolução Solar, Direções e Trânsitos</h2>
+      <h2 class="chapter-title" data-cms-global="title_cap11">Capítulo 11: Profecções, Revoluções, Direções e Trânsitos</h2>
 
       <div class="editorial-block">
         <h3>Síntese Integrada dos Relógios Temporais (Regra da Repetição)</h3>
@@ -1757,6 +1763,68 @@ app.all("/relatorio/:id", (req, res) => {
           </table>
         </div>
       </div>
+
+      ${(() => {
+        let rlAtual = null;
+        let rlProx = null;
+        try {
+          rlAtual = calculateLunarReturn(c, mapa, new Date());
+          const dtProx = rlAtual && rlAtual.dataFimIso
+            ? new Date(new Date(rlAtual.dataFimIso).getTime() + 86400000)
+            : new Date(Date.now() + 28 * 86400000);
+          rlProx = calculateLunarReturn(c, mapa, dtProx);
+        } catch (_) {
+          rlAtual = null;
+          rlProx = null;
+        }
+        const renderRlPdf = (rl, label) => {
+          if (!rl) return "";
+          let svgRl = "";
+          try {
+            if (rl.chartRL && typeof buildWholeSignDiagramSVG === "function") {
+              svgRl = buildWholeSignDiagramSVG({ ...rl.chartRL, nomeMapa: `RL ${mapa.nome} (${rl.dataInicioBR})` }, { theme });
+            }
+          } catch (_) { svgRl = ""; }
+          return `
+            <div class="editorial-block allow-flow" style="margin-top:10px;">
+              <h3>${label} · al-Taḥwīl al-Shahrī (${rl.dataInicioBR} a ${rl.dataFimBR} · Seita ${rl.seitaRL})</h3>
+              <p>${rl.sinteseMensal || ""}</p>
+              <p style="margin-top:4px;"><strong>ASC da RL:</strong> ${rl.ascRL} (Casa ${rl.ascRLNaCasaNatal} natal) · <strong>Regente do Mês:</strong> ${rl.regenteAscRL} (C.${rl.regenteAscRLCasa} RL) · <strong>Senhor do Ano na RL:</strong> ${rl.senhorAno} (${rl.senhorAnoPosRL}, C.${rl.senhorAnoCasaRL} RL) · <strong>Lua:</strong> ${rl.luaRLPos} (C.${rl.luaRLCasa} RL).</p>
+              ${(rl.ordemPrioridade || []).length ? `
+                <div style="margin-top:6px;">
+                  <p style="margin:2px 0;"><strong>Ordem de Prioridade (Os 4 Fatores que Mandam no Mês):</strong></p>
+                  ${rl.ordemPrioridade.map((f) => `<p style="margin:2px 0;"><strong>${f.ordem}. ${f.titulo}:</strong> ${f.texto}</p>`).join("")}
+                </div>` : ""}
+              ${svgRl ? `<div class="chart-box-pdf" style="margin:8px auto;">${svgRl}</div>` : ""}
+              ${rl.luaRetornoAnalise ? `
+                <p style="margin:5px 0 2px;"><strong>Lua de Retorno (Casa ${rl.luaRetornoAnalise.casaRL} RL · Dignidade Natal: ${rl.luaRetornoAnalise.dignidadeNatal}):</strong> ${rl.luaRetornoAnalise.resumoInterpretativo || ""}</p>
+                ${(rl.luaRetornoAnalise.separativos || []).map((a) => `<p style="margin:2px 0;">• <strong>${a.titulo || a.planeta}:</strong> ${a.interpretacao || a.texto}</p>`).join("")}
+                ${(rl.luaRetornoAnalise.aplicativos || []).map((a) => `<p style="margin:2px 0;">• <strong>${a.titulo || a.planeta}:</strong> ${a.interpretacao || a.texto}</p>`).join("")}` : ""}
+              ${(rl.sobreposicoes || []).length ? `
+                <p style="margin:5px 0 2px;"><strong>Sobreposições Exatas (RL × Natal &amp; Solar):</strong></p>
+                ${rl.sobreposicoes.map((s) => `<p style="margin:2px 0;">★ ${s}</p>`).join("")}` : ""}
+            </div>
+            ${(rl.cronologiaInterna || []).length ? `
+              <div class="table-card allow-split" style="margin-top:6px;">
+                <table class="data-table tbl-rl-crono">
+                  <thead><tr><th>Data &amp; Hora</th><th>Gatilho &amp; Prioridade</th><th>Leitura Prática</th></tr></thead>
+                  <tbody>
+                    ${rl.cronologiaInterna.map((ev) => `
+                      <tr>
+                        <td><strong>${ev.dataBR}</strong><br/><span style="font-size:0.85em; opacity:0.8;">${ev.horaBR}</span></td>
+                        <td><strong>${ev.simbolo} ${ev.alvo}</strong><br/><span style="font-size:0.82em; font-weight:600;">${ev.prioridadeLabel || ev.papel}</span><br/><span style="font-size:0.8em; opacity:0.82;">${ev.papel} · Lua ${ev.luaPos}</span></td>
+                        <td>${ev.descricao || ""}</td>
+                      </tr>`).join("")}
+                  </tbody>
+                </table>
+              </div>` : ""}`;
+        };
+        if (!rlAtual && !rlProx) return "";
+        return `
+          <h3 class="sub-heading">Revolução Lunar Mensal (al-Taḥwīl al-Shahrī · Ciclo Atual e Próximo)</h3>
+          ${renderRlPdf(rlAtual, "Revolução Lunar Atual")}
+          ${renderRlPdf(rlProx, "Próxima Revolução Lunar")}`;
+      })()}
 
       <h3 class="sub-heading">Trânsitos e Profecções Mensais — Próximos 12 Meses</h3>
       <p class="prose" style="font-size:0.8rem;">Os trânsitos prioritários marcados como Cronocrator envolvem o Senhor do Ano da Profecção, o regente da Firdaria ou o Regente Mensal vigente, possuindo maior força para produzir acontecimentos concretos.</p>

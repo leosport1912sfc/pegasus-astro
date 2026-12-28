@@ -1983,7 +1983,7 @@ function render() {
             <!-- CAPÍTULO 11 -->
             <section id="doc-cap11" class="doc-section" data-cms-sec="cap11">
                 <span class="kicker">CAPÍTULO 11 · AL-INTIHĀʾ, TAḤWĪL AL-SANA &amp; TASYĪR</span>
-                <h2 class="serif-title" data-cms-global="title_cap11" style="margin:6px 0 12px; border-left:3.5px solid var(--accent); padding-left:12px;">Capítulo 11: Profecções, Revolução Solar, Direções e Trânsitos</h2>
+                <h2 class="serif-title" data-cms-global="title_cap11" style="margin:6px 0 12px; border-left:3.5px solid var(--accent); padding-left:12px;">Capítulo 11: Profecções, Revoluções, Direções e Trânsitos</h2>
                 ${c.sintesePreditiva ? `<div class="guide-note" style="color:var(--text-primary);"><strong>Síntese Integrada (Regra da Repetição):</strong> ${c.sintesePreditiva.resumoIntegrado}</div>` : ""}
                 ${c.direcoesPrimarias ? `<div class="guide-note" style="color:var(--text-primary);"><strong>Direções Primárias (Tasyīr) &amp; Divisor (${c.direcoesPrimarias.divisor}):</strong> ${c.direcoesPrimarias.leituraAtual}</div>` : ""}
                 <div class="guide-note" style="color:var(--text-primary);"><strong>Ano Profectado Atual (Casa ${c.profeccoes.atual.casa} · ${c.profeccoes.atual.signo} · ${c.profeccoes.atual.inicio} a ${c.profeccoes.atual.fim}):</strong> ${c.profeccoes.atual.leitura}</div>
@@ -2002,6 +2002,8 @@ function render() {
                         <tbody>${c.profeccoes.proximosAnos.map((y) => `<tr><td>${y.idade} anos</td><td>${y.inicio} – ${y.fim}</td><td>Casa ${y.casa} (${y.signo})</td><td>${y.senhorAno} (Casa ${y.senhorAnoCasa})</td></tr>`).join("")}</tbody>
                     </table>
                 </div>
+                <h3 class="serif-title" style="font-size:1.05rem; margin:16px 0 8px;">Revolução Lunar Mensal (al-Taḥwīl al-Shahrī · ~27,3 dias)</h3>
+                <div id="natal-cap11-revolucao-lunar" style="margin-bottom:18px;"></div>
                 <h3 class="serif-title" style="font-size:1.05rem; margin:16px 0 8px;">Trânsitos e Profecções Mensais — Próximos 12 Meses</h3>
                 <p class="muted" style="margin-bottom:10px;">Os trânsitos marcados com <strong>[Cronocrator]</strong> envolvem o Senhor do Ano da Profecção, o regente da Firdaria ou o Regente Mensal vigente.</p>
                 <div class="interp-list">
@@ -2036,6 +2038,7 @@ function render() {
         </div>`;
 
     applyCmsEdits(mapa.id);
+    carregarRevolucaoLunarNatalCap11(mapa);
 
     /* ----------------------------------------------------------------------
        ABA: FILTROS DE EXIBIÇÃO
@@ -3493,3 +3496,133 @@ window.GerenciadorMapasUI?.bootstrapDomHooks({
 
 applyTheme(State.theme);
 carregarMapas();
+
+function buildNatalLunarReturnCard(rl, subLabel, nomeMapa, theme) {
+  if (!rl) {
+    return `<div class="guide-note" style="margin:0; padding:12px;"><span class="kicker">${subLabel} · AL-TAḤWĪL AL-SHAHRĪ (~27,3 DIAS)</span><p class="muted" style="margin:6px 0 0; font-size:0.8rem;">Revolução Lunar indisponível para o período.</p></div>`;
+  }
+  const svgRl = rl.chartRL && window.ChartWheel
+    ? window.ChartWheel.buildWholeSignDiagramSVG({ ...rl.chartRL, nomeMapa: `RL ${nomeMapa} (${rl.dataInicioBR})` }, { theme })
+    : "";
+  const planetas = Array.isArray(rl.planetasRL) ? rl.planetasRL : [];
+  const sobreposicoes = Array.isArray(rl.sobreposicoes) ? rl.sobreposicoes : [];
+  const cronologia = Array.isArray(rl.cronologiaInterna) ? rl.cronologiaInterna : [];
+  return `
+    <div class="guide-note" style="margin:0; padding:14px; background:var(--bg-elevated); border-radius:12px; color:var(--text-primary); border:1px solid var(--border);">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+        <div>
+          <span class="kicker">${subLabel} · AL-TAḤWĪL AL-SHAHRĪ (~27,3 DIAS)</span>
+          <h4 style="margin:2px 0 0; color:var(--accent-strong);">Revolução Lunar Mensal (${rl.dataInicioBR || ""} a ${rl.dataFimBR || ""})</h4>
+        </div>
+        <span class="pill">${rl.seitaRL ? `Seita ${rl.seitaRL}` : "Ciclo Lunar"}</span>
+      </div>
+      ${rl.sinteseMensal ? `<p style="font-size:0.8rem; line-height:1.48; margin:0 0 10px;">${rl.sinteseMensal}</p>` : ""}
+      ${(rl.ordemPrioridade || []).length ? `
+        <div style="margin:0 0 10px; padding:9px 11px; border-radius:8px; background:var(--bg-card); border-left:3px solid var(--accent); font-size:0.75rem; line-height:1.44;">
+          <strong style="color:var(--accent-strong);">Ordem de Prioridade (Os 4 Fatores que Mandam no Mês):</strong>
+          ${rl.ordemPrioridade.map((f) => `<div style="margin-top:4px;"><strong>${f.ordem}. ${f.titulo}:</strong> ${f.texto}</div>`).join("")}
+        </div>` : ""}
+      <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:6px; margin-bottom:10px; font-size:0.76rem;">
+        <div style="padding:7px 9px; border-radius:8px; background:var(--bg-card); border:1px solid var(--border);">
+          <div class="muted" style="font-size:0.68rem;">ASC DA REVOLUÇÃO LUNAR</div>
+          <strong>${rl.ascRL || "—"}</strong> <span class="muted">(C.${rl.ascRLNaCasaNatal || "?"} natal)</span>
+        </div>
+        <div style="padding:7px 9px; border-radius:8px; background:var(--bg-card); border:1px solid var(--border);">
+          <div class="muted" style="font-size:0.68rem;">REGENTE DO MÊS LUNAR</div>
+          <strong>${rl.regenteAscRL || "—"}</strong> <span class="muted">(C.${rl.regenteAscRLCasa || "?"} RL)</span>
+        </div>
+        <div style="padding:7px 9px; border-radius:8px; background:var(--bg-card); border:1px solid var(--border);">
+          <div class="muted" style="font-size:0.68rem;">SENHOR DO ANO NA RL</div>
+          <strong>${rl.senhorAno || "—"}</strong> <span class="muted">· ${rl.senhorAnoPosRL || ""} (C.${rl.senhorAnoCasaRL || "?"})</span>
+        </div>
+        <div style="padding:7px 9px; border-radius:8px; background:var(--bg-card); border:1px solid var(--border);">
+          <div class="muted" style="font-size:0.68rem;">LUA NO RETORNO</div>
+          <strong>${rl.luaRLPos || "—"}</strong> <span class="muted">(C.${rl.luaRLCasa || "?"} RL)</span>
+        </div>
+      </div>
+      ${svgRl ? `<div style="overflow-x:auto; margin:8px 0 10px; text-align:center;"><div style="max-width:320px; margin:0 auto;">${svgRl}</div></div>` : ""}
+      ${planetas.length ? `
+        <div class="table-wrap" style="margin:6px 0 8px; max-height:220px; overflow:auto;">
+          <table class="data-table" style="font-size:0.75rem;">
+            <thead><tr><th>Planeta</th><th>Posição RL</th><th>C. RL/Nat</th><th>Dignidades</th></tr></thead>
+            <tbody>
+              ${planetas.map((p) => `
+                <tr>
+                  <td><strong>${p.nome}</strong>${p.angularRL ? " ★" : ""}</td>
+                  <td style="white-space:nowrap;">${p.formatado || ""}${p.retrograde ? " ℞" : ""}</td>
+                  <td>C.${p.casaRL || "?"}/C.${p.casaNoNatal || "?"}</td>
+                  <td>${p.dignidades || "—"}</td>
+                </tr>`).join("")}
+            </tbody>
+          </table>
+        </div>` : ""}
+      ${rl.luaRetornoAnalise ? `
+        <div style="margin-top:8px; padding-top:8px; border-top:1px dashed var(--border); font-size:0.76rem; line-height:1.45;">
+          <strong style="color:var(--accent-strong);">Lua de Retorno (Casa ${rl.luaRetornoAnalise.casaRL} RL · Dignidade Natal: ${rl.luaRetornoAnalise.dignidadeNatal}):</strong>
+          <div style="margin-top:3px;">${rl.luaRetornoAnalise.resumoInterpretativo || `Palco prático do mês: ${rl.luaRetornoAnalise.temaCasaRL}.`}</div>
+          ${(rl.luaRetornoAnalise.separativos || []).length ? `
+            <div style="margin-top:5px;">
+              <strong>Separativos (em curso):</strong>
+              ${rl.luaRetornoAnalise.separativos.map((a) => `<div class="muted" style="margin-top:3px;">• <strong>${a.titulo || a.planeta}:</strong> ${a.interpretacao || a.texto}</div>`).join("")}
+            </div>` : ""}
+          ${(rl.luaRetornoAnalise.aplicativos || []).length ? `
+            <div style="margin-top:5px;">
+              <strong>Aplicativos (próximas semanas):</strong>
+              ${rl.luaRetornoAnalise.aplicativos.map((a) => `<div style="margin-top:3px;">• <strong>${a.titulo || a.planeta}:</strong> ${a.interpretacao || a.texto}</div>`).join("")}
+            </div>` : ""}
+        </div>` : ""}
+      ${sobreposicoes.length ? `
+        <div style="margin-top:6px; padding-top:6px; border-top:1px dashed var(--border); font-size:0.76rem;">
+          <strong style="color:var(--accent-strong);">Sobreposições Exatas (RL × Natal &amp; Solar):</strong>
+          ${sobreposicoes.map((s) => `<div style="margin-top:2px;">★ ${s}</div>`).join("")}
+        </div>` : ""}
+      ${cronologia.length ? `
+        <div style="margin-top:8px; padding-top:8px; border-top:1px dashed var(--border); font-size:0.75rem;">
+          <strong style="color:var(--accent-strong);">Cronologia Interna do Mês — Movimento da Lua na RL (${cronologia.length}):</strong>
+          <div class="table-wrap" style="margin-top:6px; max-height:280px; overflow:auto;">
+            <table class="data-table" style="font-size:0.73rem;">
+              <thead><tr><th>Data &amp; Hora</th><th>Gatilho &amp; Interpretação</th><th>Papel</th></tr></thead>
+              <tbody>
+                ${cronologia.map((ev) => `
+                  <tr style="${ev.tipo === "angulo" ? "background:var(--accent-soft);" : ""}">
+                    <td style="white-space:nowrap; vertical-align:top;"><strong>${ev.dataBR}</strong><div class="muted" style="font-size:0.69rem;">${ev.horaBR}</div></td>
+                    <td style="line-height:1.4;">
+                      <strong>${ev.simbolo} ${ev.alvo}</strong> <span class="muted" style="font-size:0.69rem;">(Lua ${ev.luaPos})</span>
+                      ${ev.descricao ? `<div style="margin-top:2px; font-size:0.71rem;">${ev.descricao}</div>` : ""}
+                    </td>
+                    <td style="vertical-align:top;"><span class="pill ${ev.prioridade === "alta" ? "pill-ok" : (ev.prioridade === "cautela" ? "pill-warn" : "")}" style="font-size:0.66rem;">${ev.prioridadeLabel || ev.papel}</span><div class="muted" style="font-size:0.68rem; margin-top:2px;">${ev.papel}</div></td>
+                  </tr>`).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>` : ""}
+    </div>`;
+}
+
+async function carregarRevolucaoLunarNatalCap11(mapa) {
+  const host = document.getElementById("natal-cap11-revolucao-lunar");
+  if (!host || !mapa || !mapa.id) return;
+  const theme = State.theme === "dark" ? "dark" : "light";
+  const hojeIso = new Date().toISOString().slice(0, 10);
+  host.innerHTML = `<div class="guide-note" style="padding:10px 12px; font-size:0.8rem;"><span class="kicker">AL-TAḤWĪL AL-SHAHRĪ (~27,3 DIAS)</span><span class="muted">Carregando Revolução Lunar Atual e Próxima...</span></div>`;
+  try {
+    const resAtual = await fetch(`/api/mapas/${encodeURIComponent(mapa.id)}/revolucao-lunar?data=${encodeURIComponent(hojeIso)}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    const rlAtual = resAtual && resAtual.ok ? resAtual : null;
+    let proxIso = "";
+    if (rlAtual && rlAtual.dataFimIso) {
+      const dtProx = new Date(new Date(rlAtual.dataFimIso).getTime() + 86400000);
+      proxIso = dtProx.toISOString().slice(0, 10);
+    } else {
+      const dtProx = new Date(Date.now() + 28 * 86400000);
+      proxIso = dtProx.toISOString().slice(0, 10);
+    }
+    const resProx = await fetch(`/api/mapas/${encodeURIComponent(mapa.id)}/revolucao-lunar?data=${encodeURIComponent(proxIso)}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    const rlProx = resProx && resProx.ok ? resProx : null;
+
+    const cardAtual = buildNatalLunarReturnCard(rlAtual, "REVOLUÇÃO LUNAR ATUAL", mapa.nome || "Nativo", theme);
+    const cardProx = buildNatalLunarReturnCard(rlProx, "PRÓXIMA REVOLUÇÃO LUNAR", mapa.nome || "Nativo", theme);
+    host.innerHTML = `<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(340px, 1fr)); gap:14px; align-items:start;">${cardAtual}${cardProx}</div>`;
+  } catch (err) {
+    host.innerHTML = `<div class="guide-note" style="padding:10px 12px; font-size:0.8rem; color:var(--danger);">Não foi possível carregar as Revoluções Lunares: ${err.message}</div>`;
+  }
+}

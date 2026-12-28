@@ -24,7 +24,7 @@ window.GerenciadorMapasUI = (() => {
     { key: "title_cap1", label: "Título Cap. 1", def: "Capítulo 1: Pilares Estruturais e Escopo Geral do Mapa" },
     { key: "title_cap5", label: "Título Cap. 5", def: "Capítulo 5: As 12 Casas, Estrelas Fixas e Partes Árabes" },
     { key: "title_cap10", label: "Título Cap. 10", def: "Capítulo 10: Firdaria, Subfirdarias e Retornos Planetários" },
-    { key: "title_cap11", label: "Título Cap. 11", def: "Capítulo 11: Profecções, Revolução Solar, Direções e Trânsitos" },
+    { key: "title_cap11", label: "Título Cap. 11", def: "Capítulo 11: Profecções, Revoluções, Direções e Trânsitos" },
     { key: "title_cap12", label: "Título Cap. 12", def: "Capítulo 12: Conclusão e Reflexões Finais" }
   ];
 
