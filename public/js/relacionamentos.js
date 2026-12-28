@@ -1469,7 +1469,8 @@ window.RelacionamentosUI = (() => {
         if (!local.mapaId) return;
         const theme = window.State?.theme === "dark" ? "dark" : "light";
         const isDark = theme === "dark";
-        const win = window.open("", "_blank");
+        const isNative = Boolean(window.PegasusBridge?.isCapacitorNative?.());
+        const win = isNative ? null : window.open("", "_blank");
         if (win) {
             win.document.open();
             win.document.write(`<!DOCTYPE html><html lang="pt-BR"><body style="font-family:Georgia,serif;padding:36px;background:${isDark ? "#1b2538" : "#efe5cc"};color:${isDark ? "#f2ede2" : "#241d15"};"><h3>Gerando Dossiê em PDF (Teste de Vínculo &amp; Direções para Romance)...</h3><p>Aguarde enquanto a capa, os diagramas natais e as tabelas são paginados.</p></body></html>`);
@@ -1791,24 +1792,54 @@ window.RelacionamentosUI = (() => {
     @page :first { margin: 0; @bottom-center { content: none; } }
     * { box-sizing: border-box; }
     html, body {
-      margin: 0 !important;
-      padding: 0 !important;
-      background-color: ${bgSolid} !important;
+      margin: 0;
+      padding: 0;
+      background-color: ${bgSolid};
+      background-image: ${starBgSvg};
       color: ${textPrimary};
       font-family: Georgia, "Palatino Linotype", "Book Antiqua", serif;
       -webkit-print-color-adjust: exact !important;
       print-color-adjust: exact !important;
     }
-    .report-sheet { max-width: 820px; margin: 0 auto; }
+    .print-toolbar {
+      position: fixed;
+      top: 14px;
+      right: 20px;
+      z-index: 9999;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      background: rgba(19, 35, 59, 0.94);
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(226, 178, 86, 0.6);
+      box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+    }
+    .print-btn {
+      background: #d4a64e;
+      color: #161108;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 0.84rem;
+    }
+    .report-sheet { max-width: 820px; margin: 0 auto; padding: 20px 14px 48px; }
     .pdf-cover {
-      min-height: 297mm;
-      height: 297mm;
+      min-height: 268mm;
       display: flex;
       flex-direction: column;
       justify-content: center;
       align-items: center;
       text-align: center;
-      padding: 24mm 20mm;
+      padding: 34px 28px;
+      margin-bottom: 20px;
+      background: ${cardBg};
+      border: 1.5px solid ${accent};
+      border-radius: 14px;
+      page-break-after: always;
+      break-after: page;
     }
     .cover-emblem {
       width: 78px;
@@ -2024,66 +2055,17 @@ window.RelacionamentosUI = (() => {
       line-height: 1.32;
       color: ${textMuted};
     }
-  </style>
-  <script>window.PagedConfig = { auto: false };</script>
-  <style data-pagedjs-ignore>
-    html, body { width: 100% !important; overflow-x: hidden !important; }
-    body { background-color: ${bgViewport} !important; padding: 62px 0 48px !important; }
-    .pagedjs_pages {
-      display: flex !important;
-      flex-direction: column !important;
-      align-items: center !important;
-      justify-content: flex-start !important;
-      width: 100% !important;
-      max-width: 100vw !important;
-      margin: 0 auto !important;
-      box-sizing: border-box !important;
-    }
-    .pagedjs_page {
-      margin: 16px auto !important;
-      border: 1.5px solid ${pageBorderScreen} !important;
-      border-radius: 6px !important;
-      box-shadow: 0 10px 30px rgba(0,0,0,${isDark ? "0.42" : "0.18"}) !important;
-      background-color: ${bgSolid} !important;
-      background-image: ${starBgSvg} !important;
-      overflow: hidden !important;
-    }
-    #pdf-floating-bar {
-      position: fixed;
-      top: 14px;
-      right: 22px;
-      z-index: 99999;
-      display: flex;
-      gap: 10px;
-      align-items: center;
-      background: rgba(19, 35, 59, 0.94);
-      color: #f5f0e4;
-      padding: 8px 14px;
-      border-radius: 10px;
-      border: 1px solid rgba(226, 178, 86, 0.6);
-      box-shadow: 0 6px 20px rgba(0,0,0,0.3);
-      font-family: Inter, system-ui, sans-serif;
-      font-size: 0.83rem;
-    }
-    .btn-print {
-      background: linear-gradient(135deg, #f0d58e, #c8963e);
-      color: #161108;
-      border: none;
-      padding: 7px 14px;
-      border-radius: 8px;
-      cursor: pointer;
-      font-weight: 700;
-      font-size: 0.8rem;
-    }
     @media print {
-      body { padding: 0 !important; background-color: ${bgSolid} !important; }
-      #pdf-floating-bar { display: none !important; }
-      .pagedjs_pages { display: block !important; width: auto !important; }
-      .pagedjs_page { margin: 0 !important; border: none !important; border-radius: 0 !important; box-shadow: none !important; }
+      .print-toolbar { display: none !important; }
+      .report-sheet { max-width: 100%; padding: 0; }
+      .pdf-cover { min-height: 297mm; height: 297mm; border: none; border-radius: 0; margin: 0; background: transparent; }
     }
   </style>
 </head>
 <body>
+  <div class="print-toolbar">
+    <button type="button" class="print-btn" onclick="window.print()">🖨 Salvar / Imprimir PDF</button>
+  </div>
   <div class="report-sheet">
     <!-- CAPA EDITORIAL -->
     <section class="pdf-cover">
@@ -2112,79 +2094,30 @@ window.RelacionamentosUI = (() => {
     ${rlSectionHtml}
   </div>
 
-  <script>
-    (function () {
-      function montarBarra(pronto, total) {
-        let bar = document.getElementById("pdf-floating-bar");
-        if (!bar) {
-          bar = document.createElement("div");
-          bar.id = "pdf-floating-bar";
-          document.body.appendChild(bar);
-        }
-        bar.innerHTML = pronto
-          ? '<span>' + (total ? (total + ' páginas prontas') : 'Dossiê pronto') + '</span><button type="button" class="btn-print" onclick="window.print()">🖨 Salvar / Imprimir PDF</button>'
-          : '<span>Paginando dossiê...</span>';
-      }
-      montarBarra(false, 0);
-      window.addEventListener("load", function () {
-        const fallbackTimer = setTimeout(function () {
-          montarBarra(true, document.querySelectorAll(".pagedjs_page").length || 0);
-        }, 25000);
-        async function iniciarPaginacao() {
-          const oldBar = document.getElementById("pdf-floating-bar");
-          if (oldBar) oldBar.remove();
-          let tentativas = 0;
-          while (
-            !(window.PagedPolyfill && typeof window.PagedPolyfill.preview === "function") &&
-            !(window.Paged && typeof window.Paged.Previewer === "function") &&
-            tentativas < 30
-          ) {
-            await new Promise((r) => setTimeout(r, 100));
-            tentativas++;
-          }
-          const previewer = (window.PagedPolyfill && typeof window.PagedPolyfill.preview === "function")
-            ? window.PagedPolyfill
-            : (window.Paged && typeof window.Paged.Previewer === "function" ? new window.Paged.Previewer() : null);
-          if (previewer) {
-            try {
-              const flow = await previewer.preview();
-              clearTimeout(fallbackTimer);
-              montarBarra(true, flow && flow.total ? flow.total : document.querySelectorAll(".pagedjs_page").length);
-              return;
-            } catch (err) {
-              console.error("[PagedJS Relacionamentos]", err);
-            }
-          }
-          clearTimeout(fallbackTimer);
-          montarBarra(true, 0);
-        }
-        const localSrc = "${window.location.origin}/js/paged.polyfill.js";
-        const script = document.createElement("script");
-        script.src = localSrc;
-        script.async = true;
-        script.onload = iniciarPaginacao;
-        script.onerror = function () {
-          const fallbackScript = document.createElement("script");
-          fallbackScript.src = "https://unpkg.com/pagedjs/dist/paged.polyfill.js";
-          fallbackScript.async = true;
-          fallbackScript.onload = iniciarPaginacao;
-          fallbackScript.onerror = function () {
-            clearTimeout(fallbackTimer);
-            montarBarra(true, 0);
-          };
-          document.head.appendChild(fallbackScript);
-        };
-        document.head.appendChild(script);
-      });
-    })();
-  </script>
 </body>
 </html>`;
+
+            if (isNative) {
+                const fileName = `pegasus-relacionamentos-${local.dataRef || new Date().toISOString().slice(0, 10)}.html`;
+                const blob = new Blob([htmlDoc], { type: "text/html;charset=utf-8" });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = fileName;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 2000);
+                window.PegasusBridge?.showOfflineNotice?.("Dossiê de Relacionamentos salvo. Abra no navegador para imprimir em PDF.");
+                return;
+            }
 
             if (win && !win.closed) {
                 win.document.open();
                 win.document.write(htmlDoc);
                 win.document.close();
+            } else {
+                alert("Permita pop-ups para abrir a visualização de impressão/PDF.");
             }
         } catch (err) {
             console.error("[RelacionamentosPDF]", err);
