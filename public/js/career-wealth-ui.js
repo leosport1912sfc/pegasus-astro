@@ -191,7 +191,7 @@ window.CareerWealthUI = (() => {
               <tr>
                 <td><strong>${l.nome}</strong><div class="muted" style="font-size:0.72rem;">${l.arabe}</div></td>
                 <td style="white-space:nowrap;">${l.formatado} (C.${l.house})</td>
-                <td><strong>${l.dispositor}</strong> (C.${l.dispositorCasa})</td>
+                <td><strong>${l.dispositor}</strong> (C.${l.dispositorCasa})${l.dispositorDignidade ? `<div class="muted" style="font-size:0.72rem;">${l.dispositorDignidade}</div>` : ""}</td>
                 <td style="font-size:0.75rem;">${l.formula}</td>
                 <td>${l.uso}</td>
               </tr>`).join("")}
@@ -247,7 +247,7 @@ window.CareerWealthUI = (() => {
             <div style="margin-top:6px;">
               ${(mesSel.gatilhos || []).length ? mesSel.gatilhos.map((g) => `
                 <div style="display:flex; justify-content:space-between; font-size:0.79rem; margin-top:3px; padding-top:3px; border-top:1px dashed var(--border);">
-                  <span><strong>${g.dataBR}</strong> — ${g.transito}${g.isSenhorAno ? " (Senhor do Ano)" : ""} <strong>${g.aspecto}</strong> ${g.alvo}</span>
+                  <div><span><strong>${g.dataBR}</strong> — ${g.transito}${g.isDispositorLote ? " (Dispositor do Lote)" : ""}${g.isSenhorAno ? " (Senhor do Ano)" : ""} <strong>${g.aspecto}</strong> ${g.alvo}</span>${g.interpretacao ? `<div class="muted" style="font-size:0.75rem; margin-top:2px;">${g.interpretacao}</div>` : ""}</div>
                   <span class="pill ${g.cat === "riqueza" ? "pill-ok" : ""}">${g.orb}°</span>
                 </div>`).join("") : `<p class="muted" style="font-size:0.79rem; margin-top:4px;">Sem gatilhos exatos (≤ 1,2°) neste mês.</p>`}
             </div>

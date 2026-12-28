@@ -1,6 +1,7 @@
 window.VitalidadeUI = (() => {
   const local = {
     mapaId: null,
+    dataRef: new Date().toISOString().slice(0, 10),
     dados: null,
     loading: false,
     bioRange: "atual", // atual | 0_19 | 20_39 | 40_59 | 60_79 | 80_90 | todos
@@ -14,7 +15,7 @@ window.VitalidadeUI = (() => {
     local.loading = true;
     draw();
     try {
-      const res = await fetch(`/api/mapas/${mapaId}/vitalidade`);
+      const res = await fetch(`/api/mapas/${encodeURIComponent(mapaId)}/vitalidade?data=${encodeURIComponent(local.dataRef)}`);
       local.dados = res.ok ? await res.json() : null;
       local.selectedAge = local.dados?.mapa?.idadeAtual ?? 30;
     } catch (_) {
@@ -50,6 +51,7 @@ window.VitalidadeUI = (() => {
           <rect x="${(padL + idx * slotW).toFixed(1)}" y="${padT - 4}" width="${slotW.toFixed(1)}" height="${plotH + 28}" fill="${isSel ? "var(--accent-soft)" : "transparent"}" rx="3" />
           <rect x="${(cx - barW / 2).toFixed(1)}" y="${(padT + plotH - h).toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(4, h).toFixed(1)}" rx="2" fill="${fill}" stroke="${item.atual ? "#ffffff" : "none"}" stroke-width="${item.atual ? "1.4" : "0"}" />
           ${item.isClimaterico ? `<circle cx="${cx.toFixed(1)}" cy="${Math.max(8, padT + plotH - h - 6).toFixed(1)}" r="2.6" fill="#e2b85c" />` : ""}
+          ${(item.lotesBloco3Ativados && item.lotesBloco3Ativados.length) ? `<circle cx="${cx.toFixed(1)}" cy="${Math.max(4, padT + plotH - h - (item.isClimaterico ? 12 : 6)).toFixed(1)}" r="2.3" fill="#a855f7" />` : ""}
           ${(idx % step === 0 || isSel || item.atual) ? `<text x="${cx.toFixed(1)}" y="${H - 12}" text-anchor="middle" font-size="8.5" font-weight="${isSel || item.atual ? "700" : "500"}" fill="var(--text-primary)">${item.idade}a</text>` : ""}
         </g>`;
     }).join("");
@@ -64,6 +66,7 @@ window.VitalidadeUI = (() => {
         <span><span style="display:inline-block; width:10px; height:10px; border-radius:2px; background:#f59e0b; margin-right:4px;"></span>Atenção Moderada (30–54%)</span>
         <span><span style="display:inline-block; width:10px; height:10px; border-radius:2px; background:#10b981; margin-right:4px;"></span>Vitalidade Protegida</span>
         <span><span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#e2b85c; margin-right:4px;"></span>Ano Climatérico (7 / 9)</span>
+        <span><span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#a855f7; margin-right:4px;"></span>Lote Árabe (Bloco 3)</span>
       </div>`;
   }
 
@@ -115,7 +118,13 @@ window.VitalidadeUI = (() => {
               <span class="kicker">AL-HILĀJ WA-L-KADKHUDĀH · MEDICINA HUMORAL &amp; LONGEVIDADE</span>
               <h2 class="serif-title">Vitalidade, Longevidade e Ciclos de Saúde — ${d.mapa.nome}</h2>
             </div>
-            <span class="pill">Seita ${d.mapa.seita} · ${idadeAtual} anos · Naibod 0°59'08"</span>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <span class="pill">Seita ${d.mapa.seita} · ${idadeAtual} anos · Naibod 0°59'08"</span>
+              <label for="vit-data-ref" style="font-size:0.78rem; color:var(--text-secondary);">Data:</label>
+              <input type="date" id="vit-data-ref" name="vitDataRef" value="${local.dataRef}" style="padding:5px 8px; font-size:0.8rem;" />
+              <button type="button" class="btn btn-sm btn-primary" id="btn-vit-atualizar-data">Atualizar</button>
+              <button type="button" class="btn btn-sm btn-ghost" id="btn-vit-hoje">Hoje</button>
+            </div>
           </div>
 
           <div class="angles-grid" style="margin-bottom:12px;">
@@ -175,10 +184,15 @@ window.VitalidadeUI = (() => {
               <span class="kicker">AUDITORIA TÉCNICA · CASCATA &amp; MODIFICADORES</span>
               <h2 class="serif-title">Validação do Hyleg &amp; Alcocoden</h2>
             </div>
+            <span class="pill">${h.aprovadosCount ?? h.auditoria.filter((x) => x.aprovado).length}/${h.auditoria.length} aprovados</span>
+          </div>
+          <div class="guide-note" style="margin-bottom:10px; font-size:0.79rem; color:var(--text-primary);">
+            <strong>Critérios Ativos:</strong> Alcabitius (5°), Sol C7/C9 masculino em seita diurna, Divisor (<em>al-Qāsim</em>) do Hyleg${h.divisorTermoHyleg ? ` em <strong>${h.divisorTermoHyleg}</strong>` : ""}, <em>Pars Mortis</em> na cúspide real da Casa 8 e <em>Tasyīr</em> até <em>Pars Mortis</em> / <em>Pars Anaretae</em> (${d.auditoriaTecnica?.direcoesComPars ?? 0} arcos).
           </div>
           ${alc.encontrado ? `
             <div class="interp-item" style="margin-bottom:10px;">
-              <strong>Modificadores do Alcocoden (${alc.planeta} · Base ${alc.anosBase} → ${alc.anosReservaVital} anos)</strong>
+              <strong>Modificadores do Alcocoden (${alc.planeta} · Base ${alc.anosBase} → ${alc.anosReservaVital} anos${alc.auditoriaResumo ? ` · Δ ${alc.auditoriaResumo.deltaModificadores >= 0 ? "+" : ""}${alc.auditoriaResumo.deltaModificadores}a` : ""})</strong>
+              ${alc.auditoriaResumo ? `<div class="muted" style="font-size:0.75rem; margin-top:2px;">Termo do Alcocoden: <strong>${alc.auditoriaResumo.divisorTermoAtual}</strong> · Recepção mútua c/ Hyleg: <strong>${alc.auditoriaResumo.recepcaoMutuaComHyleg ? "Sim" : "Não"}</strong></div>` : ""}
               ${alc.modificadores.length
                 ? alc.modificadores.map((m) => `<div style="margin-top:4px; font-size:0.81rem;">• ${m.fator} → <strong style="color:${m.deltaAnos > 0 ? "var(--success)" : m.deltaAnos < 0 ? "var(--danger)" : "var(--text-secondary)"};">${m.rotulo}</strong></div>`).join("")
                 : `<p class="muted" style="font-size:0.8rem; margin-top:4px;">Sem modificadores partil/aplicativos adicionais.</p>`}
@@ -231,13 +245,15 @@ window.VitalidadeUI = (() => {
               <div>
                 ${anoSel.atual ? `<span class="pill pill-ok">ANO ATUAL</span>` : ""}
                 ${anoSel.isClimaterico ? `<span class="pill pill-warn">Ano Climatérico</span>` : ""}
+                ${(anoSel.lotesBloco3Ativados && anoSel.lotesBloco3Ativados.length) ? `<span class="pill" style="border-color:#a855f7; color:#a855f7;">★ ${anoSel.lotesBloco3Ativados.length} ${anoSel.lotesBloco3Ativados.length === 1 ? "Lote Bloco 3" : "Lotes Bloco 3"}</span>` : ""}
                 ${anoSel.temEscudoBenefico ? `<span class="pill pill-ok">🛡 Proteção Benéfica</span>` : ""}
                 <span class="pill">Vigilância: ${anoSel.indiceVigilancia}%</span>
               </div>
             </div>
             <p class="muted" style="font-size:0.8rem; margin-top:4px;">
-              Profecção: Casa ${anoSel.casaProfeccao} (${anoSel.signoProfeccao} · Senhor do Ano: ${anoSel.senhorAno}) · Firdaria: ${anoSel.firdaria}
+              Profecção: Casa ${anoSel.casaProfeccao} (${anoSel.signoProfeccao} · Senhor do Ano: ${anoSel.senhorAno}) · Firdaria: ${anoSel.firdaria}${anoSel.divisorTermo ? ` · Divisor (al-Qāsim): <strong>${anoSel.divisorTermo}</strong> (${anoSel.hylegDirFmt})` : ""}
             </p>
+            ${(anoSel.lotesBloco3Ativados && anoSel.lotesBloco3Ativados.length) ? `<div style="margin-top:6px;"><strong>Lotes Árabes de Vitalidade Ativados (Bloco 3):</strong>${anoSel.lotesBloco3Ativados.map((lt) => `<div style="font-size:0.82rem; margin-top:2px;">★ <strong>${lt.nome}</strong> (${lt.arabe} · ${lt.signo}, C.${lt.casa}, disp. ${lt.regente}) — ${lt.via}</div>`).join("")}</div>` : ""}
             ${anoSel.alertasPreventivos.length ? `<div style="margin-top:6px;"><strong>Pontos de Atenção Preventiva:</strong>${anoSel.alertasPreventivos.map((al) => `<div style="font-size:0.82rem; margin-top:2px;">• ${al}</div>`).join("")}</div>` : ""}
             ${anoSel.fatoresProtecao.length ? `<div style="margin-top:6px; color:var(--success);"><strong>Fatores de Proteção e Recuperação:</strong>${anoSel.fatoresProtecao.map((pr) => `<div style="font-size:0.82rem; margin-top:2px;">✓ ${pr}</div>`).join("")}</div>` : ""}
           </div>` : ""}
@@ -350,8 +366,25 @@ window.VitalidadeUI = (() => {
   function bindOnce() {
     if (local.bound) return;
     local.bound = true;
+    document.addEventListener("change", (e) => {
+      if (!e.target.closest("#vitalidade-root")) return;
+      if (e.target.id === "vit-data-ref") {
+        local.dataRef = e.target.value || new Date().toISOString().slice(0, 10);
+      }
+    });
     document.addEventListener("click", (e) => {
       if (!e.target.closest("#vitalidade-root")) return;
+      if (e.target.id === "btn-vit-atualizar-data") {
+        const inp = document.getElementById("vit-data-ref");
+        if (inp?.value) local.dataRef = inp.value;
+        if (local.mapaId) carregar(local.mapaId);
+        return;
+      }
+      if (e.target.id === "btn-vit-hoje") {
+        local.dataRef = new Date().toISOString().slice(0, 10);
+        if (local.mapaId) carregar(local.mapaId);
+        return;
+      }
       const dirBtn = e.target.closest("[data-vit-dir]");
       if (dirBtn) {
         local.filtroDir = dirBtn.dataset.vitDir;

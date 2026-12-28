@@ -500,26 +500,82 @@ function getPlanetConditionText(p, seita, mode = "compact", ledger = null) {
 /**
  * Descrição contextual variada para trânsitos mensais (Capítulo 11 & Boletim Preditivo)
  */
+const TRANSIT_PLANET_ACTION = {
+    Saturno: {
+        harm: "consolida compromissos, traz seriedade e estrutura resultados duradouros",
+        tens: "cobra paciência, revisão realista e limites claros antes de avançar",
+        conj: "exige maturidade, definição concreta e responsabilidade de longo prazo"
+    },
+    Júpiter: {
+        harm: "abre portas, favorece acordos generosos e amplia oportunidades",
+        tens: "pede moderação para evitar excesso de otimismo ou promessas amplas demais",
+        conj: "expande horizontes, traz proteção e favorece crescimento visível"
+    },
+    Marte: {
+        harm: "entrega iniciativa direta, coragem prática e agilidade para decidir",
+        tens: "eleva a pressa e o risco de atrito; pede calma estratégica antes de agir",
+        conj: "injeta energia executiva imediata e pede ação focada sem precipitação"
+    },
+    Sol: {
+        harm: "traz clareza, boa visibilidade e alinhamento de propósitos",
+        tens: "expõe divergências de vontade e pede equilíbrio entre orgulho e diálogo",
+        conj: "ilumina o tema em destaque, favorecendo decisões conscientes e transparência"
+    },
+    Vênus: {
+        harm: "favorece concórdia, encontros agradáveis, diplomacia e boa receptividade",
+        tens: "pede cuidado com expectativas afetivas ou gastos por impulso",
+        conj: "atrai harmonia, simpatia e boa vontade para acordos e aproximações"
+    },
+    Mercúrio: {
+        harm: "destrava conversas, mensagens, estudos e negociações objetivas",
+        tens: "pede atenção redobrada a mal-entendidos, prazos e cláusulas",
+        conj: "coloca o tema em pauta por meio de diálogos, documentos ou decisões rápidas"
+    }
+};
+
+function describeLotTarget(natalName = "") {
+    const n = String(natalName).toLowerCase();
+    if (n.includes("eros")) return "atração, química afetiva e início de namoro";
+    if (n.includes("casamento")) return "compromisso formal, estabilidade e definição de parceria";
+    if (n.includes("união") || n.includes("encontro")) return "reaproximação, primeiro encontro ou início de vínculo";
+    if (n.includes("amor e prazer")) return "romance, afinidade afetiva e momentos de harmonia";
+    if (n.includes("facilidade")) return "fluidez prática para avançar no relacionamento";
+    if (n.includes("núpcias") || n.includes("celebração")) return "formalização social, acordos públicos e celebrações";
+    return "assuntos afetivos e parcerias";
+}
+
+function describeAngleTarget(natalName = "") {
+    if (natalName === "Ascendente") return "sua postura pessoal, vitalidade física e iniciativas próprias (Casa 1)";
+    if (natalName === "Descendente") return "parcerias, casamento, contratos e o diálogo com o outro (Casa 7)";
+    if (natalName === "Meio do Céu") return "carreira, visibilidade pública, chefias e reputação profissional (Casa 10)";
+    return "";
+}
+
 function buildTransitNarrative(ev, ledger) {
     const cT = ev.transitoCasa, cN = ev.natalCasa;
     const tT = getHouseTheme(cT, ledger);
     const tN = getHouseTheme(cN, ledger);
+    const pAct = TRANSIT_PLANET_ACTION[ev.transito];
+    const tipoKey = ev.tipo === "tens" ? "tens" : ev.tipo === "harm" ? "harm" : "conj";
+    const acaoPlaneta = pAct ? pAct[tipoKey] : "ativa movimentação prática";
 
     if (ev.isNodeTransit) {
         return ev.transito === "Nodo Norte"
-            ? `Passagem do Nodo Norte sobre ${ev.natal}: intensifica contatos e abre espaço para novos desdobramentos em ${tN}.`
-            : `Passagem do Nodo Sul sobre ${ev.natal}: recomenda simplificar expectativas e depurar o que realmente sustenta ${tN}.`;
+            ? `Passagem do Nodo Norte sobre ${ev.natal}: acelera contatos, amplia a visibilidade e abre novos desdobramentos em ${tN}.`
+            : `Passagem do Nodo Sul sobre ${ev.natal}: convida a depurar excessos, simplificar expectativas e preservar apenas o essencial em ${tN}.`;
     }
+
     if (ev.isRelationshipLot) {
         if (ev.lotCategory === "dodecatemoria") {
-            return `${ev.transito} toca em conjunção exata a ${ev.natal}, trazendo movimentação discreta ligada a ${tN}.`;
+            return `Ativação sutil (complementar): ${ev.transito} em conjunção à ${ev.natal} — ${acaoPlaneta}, despertando nuances discretas nos bastidores ligadas a ${tN}.`;
         }
-        const acaoLote = ev.tipo === "tens"
-            ? "pede decisões claras e ajustes de expectativa"
-            : ev.tipo === "harm"
-                ? "abre espaço favorável para conversas e aproximações"
-                : "coloca em evidência definições práticas";
-        return `${ev.transito} em ${ev.aspecto.toLowerCase()} ao ${ev.natal}: ${acaoLote} envolvendo ${tN}.`;
+        const temaLote = describeLotTarget(ev.natal);
+        return `${ev.transito} em ${ev.aspecto.toLowerCase()} ao ${ev.natal} (${temaLote}): ${acaoPlaneta}, refletindo diretamente em ${tN}.`;
+    }
+
+    const angleDesc = describeAngleTarget(ev.natal);
+    if (angleDesc) {
+        return `Contato angular de alta relevância: ${ev.transito} (Casa ${cT}) em ${ev.aspecto.toLowerCase()} ao ${ev.natal} — ${acaoPlaneta}, impactando diretamente ${angleDesc}.`;
     }
 
     const pairDyn = getPairAspectDynamics(ev.transito, ev.natal, ev.aspecto);
@@ -537,34 +593,10 @@ function buildTransitNarrative(ev, ledger) {
     }
 
     if (cT === cN) {
-        if (ev.transito === "Saturno" && ev.tipo !== "harm") {
-            return `Cobra método, prazos realistas e constância diretamente nos assuntos de ${tN}.`;
-        }
-        if (ev.transito === "Marte" && ev.tipo !== "harm") {
-            return `Acelera decisões diretamente em ${tN}; convém agir com foco e evitar reações precipitadas.`;
-        }
-        if (["Júpiter", "Vênus"].includes(ev.transito) && ev.tipo !== "tens") {
-            return `Concentra boa receptividade, acordos e avanços práticos diretamente em ${tN}.`;
-        }
-        if (ev.tipo === "tens") {
-            return `Pede ajuste de prioridades e revisão prática nos assuntos de ${tN} para evitar sobrecarga.`;
-        }
-        return `Concentra energia e boas iniciativas diretamente nos resultados de ${tN}.`;
+        return `Ativação direta em ${tN}: ${ev.transito} ${acaoPlaneta}.`;
     }
 
-    if (ev.transito === "Saturno" && ev.tipo !== "harm") {
-        return `Cobra método, prazos realistas e constância ao integrar ${tT} com ${tN}.`;
-    }
-    if (ev.transito === "Marte" && ev.tipo !== "harm") {
-        return `Acelera decisões entre ${tT} e ${tN}; convém agir com foco e evitar reações precipitadas.`;
-    }
-    if (["Júpiter", "Vênus"].includes(ev.transito) && ev.tipo !== "tens") {
-        return `Favorece acordos, boa receptividade e avanços práticos em ${tN} com o suporte de ${tT}.`;
-    }
-    if (ev.tipo === "tens") {
-        return `Pede ajuste de prioridades para conciliar ${tT} e ${tN} sem sobrecarga.`;
-    }
-    return `Cria boa abertura para alinhar iniciativas de ${tT} com resultados em ${tN}.`;
+    return `Conecta ${tT} a ${tN}: ${ev.transito} ${acaoPlaneta}.`;
 }
 
 module.exports = {

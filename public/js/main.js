@@ -283,12 +283,12 @@ function addYearsToIso(isoDate, deltaYears) {
 
 function getMansionImgTag(num, nome = "") {
   const url = State.imagens?.mansoes?.[Number(num)];
-  return url ? `<img src="${url}" alt="Mansão ${num} — ${nome}" class="mansion-img" loading="lazy" decoding="async" onerror="this.style.display='none'" />` : "";
+  return url ? `<img src="${url}" alt="Mansão ${num} — ${nome}" class="mansion-img" width="140" height="210" loading="lazy" decoding="async" onerror="this.style.display='none'" />` : "";
 }
 
 function getChapterBannerTag(key, alt = "") {
   const url = State.imagens?.capitulos?.[key];
-  return url ? `<img src="${url}" alt="${alt}" class="chapter-banner" data-cms-img="banner_${key}" loading="lazy" decoding="async" onerror="this.style.display='none'" />` : "";
+  return url ? `<img src="${url}" alt="${alt}" class="chapter-banner" data-cms-img="banner_${key}" width="1200" height="195" loading="lazy" decoding="async" onerror="this.style.display='none'" />` : "";
 }
 
 function buildTabBannerCard(key, alt = "") {
@@ -974,7 +974,7 @@ function abrirModalDetalheTransito(idx) {
             <div class="angle-box"><span class="kicker">Estado</span><strong>${t.applying ? "→ Em aplicação (crescente)" : "← Em separação (diminuindo)"}</strong></div>
             <div class="angle-box"><span class="kicker">Força / Orbe</span><strong>${t.partil ? "Partil (Máxima)" : "Ativo"} · ${fmtOrbDM(t.orb)}</strong></div>
             <div class="angle-box"><span class="kicker">Ângulo / Natureza</span><strong>${t.angle}° · ${t.natureza}</strong></div>
-            <div class="angle-box"><span class="kicker">Casa Natal Ativada</span><strong>Casa ${t.natalCasa}ª</strong></div>
+            <div class="angle-box"><span class="kicker">Casa &amp; Relevância</span><strong>Casa ${t.natalCasa}ª</strong><span class="muted" style="font-size:0.72rem; display:block; margin-top:2px;">${t.relevancia || "Trânsito ativo"}</span></div>
         </div>
         <div style="margin-bottom:14px;">
             <div style="display:flex; justify-content:space-between; font-size:0.75rem;" class="muted"><span>Intensidade do orbe</span><strong>${strengthPct}%</strong></div>
@@ -2777,7 +2777,12 @@ function render() {
                         </div>
                     </div>
                     <div class="field field-full">
-                        <label>Pontos Natais &amp; Lotes Ativados</label>
+                        <label>Pontos Natais &amp; Lotes Ativados (entenda a relevância antes de filtrar)</label>
+                        <div class="guide-note" style="margin:4px 0 8px; padding:8px 10px; font-size:0.76rem; line-height:1.45;">
+                            <strong>• Alta relevância:</strong> <em>Planetas Natais</em>, <em>Lua</em> e <em>Ângulos (ASC/DSC/MC)</em> — produzem eventos concretos e visíveis, sobretudo quando tocados por Cronocratores ou planetas lentos.<br />
+                            <strong>• Relevância temática (Afeto):</strong> <em>Lotes de Casamento/Núpcias</em> (compromisso formal) e <em>Lotes de Romance/Eros</em> (paquera, encontros e reaproximação).<br />
+                            <strong>• Relevância sutil (Complementar):</strong> <em>Dodecatemórias</em> — indicam nuances discretas de bastidores; útil manter ativo quando quiser rastrear detalhes finos.
+                        </div>
                         <div class="checks-inline" id="prev-tr-targets">
                             ${[
         ["planetas", "Planetas Natais (Sol–Saturno)"],

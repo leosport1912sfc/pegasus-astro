@@ -949,8 +949,8 @@ window.RelacionamentosUI = (() => {
       <section class="card col-12">
         <div class="form-grid" style="align-items:end; grid-template-columns:repeat(3, minmax(0,1fr));">
           <div class="field">
-            <label>Mapa A (Ativo)</label>
-            <input type="text" value="${local.mapa?.nome || ""}" disabled />
+            <label for="rel-mapa-a-ativo">Mapa A (Ativo)</label>
+            <input type="text" id="rel-mapa-a-ativo" name="relMapaAAtivo" value="${local.mapa?.nome || ""}" disabled />
           </div>
           <div class="field">
             <label for="rel-select-other">Mapa B (Comparar Direções com)</label>
@@ -1078,16 +1078,22 @@ window.RelacionamentosUI = (() => {
           ${mesSel.motivosProf.length ? `<div style="font-size:0.8rem; color:var(--accent-strong); margin-bottom:6px;">★ ${mesSel.motivosProf.join(" · ")}</div>` : ""}
           <div style="margin-top:6px;">
             ${topGatilhos.length ? topGatilhos.map((g) => `
-              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:0.81rem; margin-top:4px; padding-top:4px; border-top:1px dashed var(--border);">
-                <span><strong>${g.dataBR}</strong> — ${g.transito}${g.isSenhorAno ? " (Senhor do Ano)" : ""} <strong>${g.aspecto}</strong> ${g.alvo}</span>
+              <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; font-size:0.81rem; margin-top:5px; padding-top:5px; border-top:1px dashed var(--border);">
+                <div>
+                  <span><strong>${g.dataBR}</strong> — ${g.transito}${g.isSenhorAno ? " (Senhor do Ano)" : ""} <strong>${g.aspecto}</strong> ${g.alvo}</span>
+                  ${g.interpretacao ? `<div class="muted" style="font-size:0.75rem; margin-top:2px;">${g.interpretacao}</div>` : ""}
+                </div>
                 <span class="pill ${g.cat === "casamento" ? "pill-ok" : ""}">${g.orb}°</span>
               </div>`).join("") : `<p class="muted" style="margin-top:4px; font-size:0.81rem;">Sem cruzamentos exatos (≤ 1°) neste mês.</p>`}
             ${extraGatilhos.length ? `
               <details style="margin-top:6px;">
                 <summary style="cursor:pointer; font-size:0.78rem; color:var(--accent-strong); font-weight:600;">+ Ver mais ${extraGatilhos.length} ${extraGatilhos.length === 1 ? "data exata" : "datas exatas"}</summary>
                 ${extraGatilhos.map((g) => `
-                  <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:0.8rem; margin-top:4px; padding-top:4px; border-top:1px dashed var(--border);">
-                    <span><strong>${g.dataBR}</strong> — ${g.transito}${g.isSenhorAno ? " (Senhor do Ano)" : ""} <strong>${g.aspecto}</strong> ${g.alvo}</span>
+                  <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; font-size:0.8rem; margin-top:5px; padding-top:5px; border-top:1px dashed var(--border);">
+                    <div>
+                      <span><strong>${g.dataBR}</strong> — ${g.transito}${g.isSenhorAno ? " (Senhor do Ano)" : ""} <strong>${g.aspecto}</strong> ${g.alvo}</span>
+                      ${g.interpretacao ? `<div class="muted" style="font-size:0.74rem; margin-top:2px;">${g.interpretacao}</div>` : ""}
+                    </div>
                     <span class="pill ${g.cat === "casamento" ? "pill-ok" : ""}">${g.orb}°</span>
                   </div>`).join("")}
               </details>` : ""}
@@ -1134,8 +1140,8 @@ window.RelacionamentosUI = (() => {
       <section class="card col-12">
         <div class="form-grid" style="align-items:end; grid-template-columns:repeat(3, minmax(0,1fr));">
           <div class="field">
-            <label>Mapa A (Ativo)</label>
-            <input type="text" value="${local.mapa?.nome || ""}" disabled />
+            <label for="rel-mapa-a-ativo">Mapa A (Ativo)</label>
+            <input type="text" id="rel-mapa-a-ativo" name="relMapaAAtivo" value="${local.mapa?.nome || ""}" disabled />
           </div>
           <div class="field">
             <label for="rel-select-other">Mapa B (Comparar com)</label>
@@ -1246,11 +1252,13 @@ window.RelacionamentosUI = (() => {
               <thead><tr><th>Tipo de Ressonância</th><th>${d.mapaA.nome}</th><th>${d.mapaB.nome}</th><th>Orbe</th><th>Efeito em Trânsitos</th></tr></thead>
               <tbody>
                 ${(resEst?.conexoesSimultaneas || []).length ? resEst.conexoesSimultaneas.map((r) => `
-                  <tr>
-                    <td><span class="pill ${r.prioridade === 1 ? "pill-ok" : ""}">${r.tipoConexao}</span></td>
+                  <tr style="${r.isRaro ? "background:var(--accent-soft); font-weight:600;" : ""}">
+                    <td>
+                      <span class="pill ${r.isRaro || r.prioridade === 1 ? "pill-ok" : ""}">${r.isRaro ? "★ Raro · " : ""}${r.tipoConexao}</span>
+                    </td>
                     <td style="font-size:0.8rem;"><strong>${r.pontoA}</strong></td>
                     <td style="font-size:0.8rem;"><strong>${r.pontoB}</strong></td>
-                    <td>${r.orb}°</td>
+                    <td style="white-space:nowrap;">${r.orb}°</td>
                     <td style="font-size:0.78rem;">${r.significado}</td>
                   </tr>`).join("") : `<tr><td colspan="5" class="muted">Sem ressonâncias exatas de grau ou lotes no mesmo signo.</td></tr>`}
               </tbody>
@@ -1307,7 +1315,7 @@ window.RelacionamentosUI = (() => {
                   <div style="margin-top:3px;">• <strong>Profecções Coincidentes (Clássica):</strong> Intervalo real entre aniversários em que ambos partilham o mesmo Senhor do Ano ou ativam mutuamente a Casa 7, a Fortuna e o Lote do Casamento.</div>
                   <div style="margin-top:2px;">• <strong>Firdaria Coincidente (Clássica Árabe):</strong> Anos em que os grandes ciclos planetários (Firdāriyāt) de ambos ativam simultaneamente Vênus, Júpiter ou os Regentes da Casa 7.</div>
                   <div style="margin-top:2px;">• <strong>Direções Primárias Cruzadas (OA/RA · Naibod):</strong> Extensão comparativa por arco equatorial primário quando um ponto dirigido de um mapa atinge um ponto afetivo natal do outro.</div>
-                  <div style="margin-top:2px;">• <strong>Convergência Geométrica (Arcos A × B):</strong> Recurso complementar que sinaliza quando o mesmo ponto de ambos converge no mesmo grau por arco direto/converso (janela de 60 dias).</div>
+                  <div style="margin-top:2px;">• <strong>Ressonância Direta &amp; Rev. Lunares:</strong> <em>Senhor do Ano Cruzado</em> (≤ 2° · <em>Ângulos (ASC/DSC)</em>, <em>Ângulos (MC/IC)</em>, <em>Lote da Fortuna</em>, <em>Lote da Facilidade no Casamento</em>, <em>Regente C7</em>, <em>Lua</em>, <em>Júpiter</em> ou <em>Saturno</em> natais de B e vice-versa), <em>Dispositor / Senhor do Ano Cruzado · Lote das Núpcias e Celebração (Al-Bīrūnī)</em>, <em>Lote do Casamento (Vettius Valens, Livro II)</em>, <em>Amor e Prazer (Abū Maʿshar)</em>, <em>Lote Hermético de Eros</em>, <em>Lote da União/Encontro (Abū Maʿshar)</em> e <em>Lote do Casamento (Valens)</em> (≤ 3°), além de <em>Lote dos Filhos (Sahm al-Awlād)</em>, <em>Parte do Casamento do Homem e da Mulher (Hermes)</em>, <em>Lote da Época do Casamento (Hermes)</em>, <em>Lote da Época e Quantidade de Filhos</em> e <em>Lotes do Casamento por Gênero (Hermes e Valens — apenas para nativos de sexos diferentes)</em> (≤ 2° · ativação simultânea dos dois nativos no mesmo período em qualquer combinação entre Dispositor e Senhor do Ano), <em>Eclipse Solar Compartilhado</em> (≤ 2.5° ativando simultaneamente A e B), <em>★ Dod. DSC · ★ Dod. DSC</em> (≤ 2° · ativado em pontos do mapa natal dos nativos), além de conjunções (≤ 2°) do <em>ASC da Revolução Lunar</em> de um nativo com ângulos ou planetas natais do outro.</div>
                 </div>
 
                 <div style="display:flex; gap:5px; flex-wrap:wrap; margin-bottom:10px;">
@@ -1316,22 +1324,22 @@ window.RelacionamentosUI = (() => {
                             ["profeccao_coincidente", "Profecções Coincidentes"],
                             ["firdaria_coincidente", "Firdaria Coincidente"],
                             ["direcao_cruzada", "Direções Primárias (OA/RA)"],
-                            ["encontro_identico", "Convergência Geométrica (A × B)"]
+                            ["ressonancia_direta", "Ressonância Direta & Rev. Lunares"]
                         ].map(([k, lbl]) => `<button type="button" class="btn btn-sm ${local.histTipoFiltro === k ? "btn-primary" : "btn-ghost"}" data-sin-htipo="${k}">${lbl}</button>`).join("")}
                 </div>
 
-                <div class="table-wrap card-scroll" style="max-height:360px;">
+                <div class="table-wrap card-scroll" style="max-height:520px;">
                   <table class="data-table">
                     <thead><tr><th>Mês &amp; Período (Dias)</th><th>Mecanismo &amp; Idades</th><th>Contato &amp; Significado</th></tr></thead>
                     <tbody>
-                      ${listaHist.length ? listaHist.slice(0, 40).map((ev) => `
+                      ${listaHist.length ? listaHist.map((ev) => `
                         <tr style="${Math.abs(ev.ano - anoAtual) <= 1 ? "background:var(--accent-soft);" : ""}">
                           <td style="min-width:175px;">
                             <strong>${ev.mesAno || ev.ano}</strong>
                             <div class="muted" style="font-size:0.74rem; margin-top:2px;">${ev.periodoDias || "—"}</div>
                           </td>
                           <td style="min-width:150px;">
-                            <span class="pill ${["profeccao_coincidente", "firdaria_coincidente", "encontro_identico"].includes(ev.tipo) ? "pill-ok" : ""}">${ev.badge}</span>
+                            <span class="pill ${["profeccao_coincidente", "firdaria_coincidente", "ressonancia_direta"].includes(ev.tipo) ? "pill-ok" : ""}">${ev.badge}</span>
                             <div class="muted" style="font-size:0.74rem; margin-top:3px;">${ev.idades}</div>
                           </td>
                           <td style="font-size:0.8rem;">
@@ -1364,7 +1372,11 @@ window.RelacionamentosUI = (() => {
                     : `<div class="muted" style="font-size:0.78rem; margin-top:3px;">Sem conjunção estreita (≤ 3°) dos ângulos do Ingresso de Áries aos ângulos ou lotes do casal neste ano.</div>`}
             </div>` : ""}
 
-          ${d.notaGatilhoDiario ? `<p class="muted" style="font-size:0.82rem; margin-bottom:10px;">${d.notaGatilhoDiario}</p>` : ""}
+          ${d.notaGatilhoDiario ? `<p class="muted" style="font-size:0.82rem; margin-bottom:8px;">${d.notaGatilhoDiario}</p>` : ""}
+          <div class="guide-note" style="color:var(--text-primary); margin-bottom:12px; font-size:0.8rem; padding:10px 12px;">
+            <strong>O que significa a Revolução Lunar (al-Taḥwīl al-Shahrī) nos trânsitos?</strong>
+            A Revolução Lunar ocorre a cada ~27,3 dias, no instante exato em que a Lua em trânsito retorna ao mesmo grau e minuto da sua Lua natal. Ela funciona como o <em>relógio emocional e prático do mês</em>: o signo do <strong>Ascendente (ASC)</strong> da Revolução Lunar mostra qual área da vida ganha foco imediato naquelas 4 semanas — quando o ASC lunar de um cai na Casa 1, Casa 7 ou sobre pontos afetivos do outro, abre-se uma janela concreta para encontros, mensagens ou definições.
+          </div>
           <div class="qe-grid-3">
             ${d.calendarioConvergencia.map((m) => {
                     const topDatas = (m.datasExatas || []).slice(0, 3);
@@ -1453,12 +1465,24 @@ window.RelacionamentosUI = (() => {
                 if (rSin.ok) local.sinDados = await rSin.json();
             }
 
-            const rCalcA = await fetch(`/api/mapas/${encodeURIComponent(local.mapaId)}/calcular`);
-            const calcAData = rCalcA.ok ? await rCalcA.json() : null;
+            const [rCalcA, rRlA] = await Promise.all([
+                fetch(`/api/mapas/${encodeURIComponent(local.mapaId)}/calcular`),
+                fetch(`/api/mapas/${encodeURIComponent(local.mapaId)}/revolucao-lunar?data=${encodeURIComponent(local.dataRef)}`).catch(() => null)
+            ]);
+            const calcAData = rCalcA && rCalcA.ok ? await rCalcA.json() : null;
+            const rlADataRaw = rRlA && rRlA.ok ? await rRlA.json().catch(() => null) : null;
+            const rlA = rlADataRaw && rlADataRaw.ok ? rlADataRaw : null;
+
             let calcBData = null;
+            let rlB = null;
             if (local.otherId && local.sinDados) {
-                const rCalcB = await fetch(`/api/mapas/${encodeURIComponent(local.otherId)}/calcular`);
-                calcBData = rCalcB.ok ? await rCalcB.json() : null;
+                const [rCalcB, rRlB] = await Promise.all([
+                    fetch(`/api/mapas/${encodeURIComponent(local.otherId)}/calcular`),
+                    fetch(`/api/mapas/${encodeURIComponent(local.otherId)}/revolucao-lunar?data=${encodeURIComponent(local.dataRef)}`).catch(() => null)
+                ]);
+                calcBData = rCalcB && rCalcB.ok ? await rCalcB.json() : null;
+                const rlBDataRaw = rRlB && rRlB.ok ? await rRlB.json().catch(() => null) : null;
+                rlB = rlBDataRaw && rlBDataRaw.ok ? rlBDataRaw : null;
             }
 
             const svgA = calcAData?.calculo && window.ChartWheel
@@ -1525,7 +1549,31 @@ window.RelacionamentosUI = (() => {
                     ? `<strong>★ Ativações no Casal:</strong> ${sin.ingressoAries.ativacoes.join(" · ")}`
                     : "Sem conjunção estreita (≤ 3°) dos ângulos do Ingresso de Áries aos ângulos ou lotes do casal neste ano."}</p>
                 </div>` : ""}
-                ${sin.notaGatilhoDiario ? `<p style="font-size:8pt; color:${textMuted}; margin:0 0 8px;">${sin.notaGatilhoDiario}</p>` : ""}
+                ${sin.notaGatilhoDiario ? `<p style="font-size:8pt; color:${textMuted}; margin:0 0 6px;">${sin.notaGatilhoDiario}</p>` : ""}
+                <div class="editorial-block">
+                  <h3>O que significa a Revolução Lunar (al-Taḥwīl al-Shahrī) nos trânsitos?</h3>
+                  <p>A Revolução Lunar acontece a cada ~27,3 dias, quando a Lua em trânsito retorna ao grau exato da Lua natal, regendo o clima emocional e os acontecimentos práticos das 4 semanas seguintes. Quando o Ascendente (ASC) da Revolução Lunar ativa a Casa 1, a Casa 7 ou pontos afetivos do parceiro, indica um mês concreto de maior abertura para encontros, diálogo e aproximação.</p>
+                </div>
+
+                <h3 class="sub-heading">Tabela de Revoluções Lunares (Próximos 12 Meses)</h3>
+                <div class="table-card allow-split">
+                  <table class="data-table tbl-rl">
+                    <thead>
+                      <tr>
+                        <th>Mês</th>
+                        <th>Rev. Lunar · ${sin.mapaA.nome}</th>
+                        <th>Rev. Lunar · ${sin.mapaB.nome}</th>
+                        <th>Ativações Lunares</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      ${(sin.calendarioConvergencia || []).map((m) => {
+                        const rlHits = (m.eventosEmComum || []).filter((ev) => /revolu[çc][aã]o lunar/i.test(ev));
+                        return `<tr><td><strong>${m.rotuloCompleto}</strong></td><td>${m.revLunarA || "—"}</td><td>${m.revLunarB || "—"}</td><td>${rlHits.length ? rlHits.join(" · ") : "Ciclo regular"}</td></tr>`;
+                      }).join("")}
+                    </tbody>
+                  </table>
+                </div>
 
                 <h3 class="sub-heading">Panorama Resumido dos 12 Meses</h3>
                 <div class="table-card allow-split">
@@ -1562,11 +1610,44 @@ window.RelacionamentosUI = (() => {
                       </div>` : ""}
                   </div>`;
                 }).join("")}
-              </section>` : "";
+              </section>
+
+              ${(() => {
+                const anoRefPdf = Number(String(local.dataRef || "").slice(0, 4)) || new Date().getFullYear();
+                const histAtualPdf = (sin.contatosHistoricos || []).filter((item) => item.ano >= anoRefPdf - 2 && item.ano <= anoRefPdf + 4);
+                return `
+              <section class="page-break">
+                <span class="kicker">SEÇÃO 3 · ENCONTROS NA HISTÓRIA (${anoRefPdf - 2}–${anoRefPdf + 4})</span>
+                <h2 class="chapter-title">Pontos que se Tocam no Tempo — Período Atual (${histAtualPdf.length})</h2>
+                <div class="editorial-block">
+                  <h3>Cobertura desta Linha do Tempo</h3>
+                  <p>Reúne os marcos do período atual (${anoRefPdf - 2} a ${anoRefPdf + 4}) entre <strong>${sin.mapaA.nome}</strong> e <strong>${sin.mapaB.nome}</strong>: Profecções Coincidentes, Firdaria Coincidente, Direções Primárias Cruzadas (OA/RA · Naibod), Ressonância Direta (Senhor do Ano Cruzado, Lotes Relacionais simultâneos, Eclipse Solar Compartilhado e Dod. DSC) e conjunções do <strong>ASC da Revolução Lunar</strong> (≤ 2°) com ângulos e planetas natais.</p>
+                </div>
+                <div class="table-card allow-split">
+                  <table class="data-table tbl-hist">
+                    <thead>
+                      <tr>
+                        <th>Mês &amp; Período</th>
+                        <th>Mecanismo &amp; Idades</th>
+                        <th>Contato &amp; Significado</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      ${histAtualPdf.length ? histAtualPdf.map((ev) => `
+                        <tr>
+                          <td><strong>${ev.mesAno || ev.ano}</strong><div style="font-size:7.1pt;color:${textMuted};margin-top:2px;">${ev.periodoDias || "—"}</div></td>
+                          <td><strong>${ev.badge}</strong><div style="font-size:7.1pt;color:${textMuted};margin-top:2px;">${ev.idades || ""}</div></td>
+                          <td><strong>${ev.titulo}</strong><div style="font-size:7.2pt;color:${textMuted};margin-top:2px;">${ev.detalhe || ""}</div>${ev.significado ? `<div style="font-size:7.3pt;margin-top:2px;"><em>Significado:</em> ${ev.significado}</div>` : ""}</td>
+                        </tr>`).join("") : `<tr><td colspan="3">Nenhum contato histórico registrado para o período ${anoRefPdf - 2}–${anoRefPdf + 4}.</td></tr>`}
+                    </tbody>
+                  </table>
+                </div>
+              </section>`;
+              })()}` : "";
 
             const drSectionHtml = dr ? `
               <section class="page-break">
-                <span class="kicker">${sin ? "SEÇÃO 3" : "SEÇÃO 1"} · DIREÇÕES NO TEMPO PARA ROMANCE</span>
+                <span class="kicker">${sin ? "SEÇÃO 4" : "SEÇÃO 1"} · DIREÇÕES NO TEMPO PARA ROMANCE</span>
                 <h2 class="chapter-title">${dr.mapa.nome} (${dr.mapa.idadeAtual} anos · Seita ${dr.mapa.seita})</h2>
                 <div class="editorial-block allow-flow">
                   <h3>Síntese das 5 Técnicas Clássicas</h3>
@@ -1603,6 +1684,59 @@ window.RelacionamentosUI = (() => {
                   <p>${sin.direcoesRomanceComparativo.sinteseComparativa}</p>
                 </div>` : ""}
               </section>` : "";
+
+            const buildLunarReturnPdfBlock = (rl, nomeNativo, secLabel) => {
+                if (!rl) return "";
+                const svgRl = rl.chartRL && window.ChartWheel
+                    ? window.ChartWheel.buildWholeSignDiagramSVG({ ...rl.chartRL, nomeMapa: `RL ${nomeNativo} (${rl.dataInicioBR})` }, { theme })
+                    : "";
+                return `
+              <section class="page-break">
+                <span class="kicker">${secLabel} · AL-TAḤWĪL AL-SHAHRĪ (~27,3 DIAS)</span>
+                <h2 class="chapter-title">Revolução Lunar Mensal — ${nomeNativo} (${rl.dataInicioBR} a ${rl.dataFimBR})</h2>
+                <div class="editorial-block allow-flow">
+                  <h3>Síntese do Mês Lunar (${rl.dataInicioBR} às ${rl.horaInicioBR} · Seita ${rl.seitaRL})</h3>
+                  <p>${rl.sinteseMensal || ""}</p>
+                </div>
+                <div class="rl-kpi-grid">
+                  <div class="rl-kpi-box"><span class="kicker">ASC da Revolução Lunar</span><strong>${rl.ascRL} (Casa ${rl.ascRLNaCasaNatal} natal)</strong></div>
+                  <div class="rl-kpi-box"><span class="kicker">Regente do Mês Lunar</span><strong>${rl.regenteAscRL} (Casa ${rl.regenteAscRLCasa} RL)</strong></div>
+                  <div class="rl-kpi-box"><span class="kicker">Senhor do Ano na RL</span><strong>${rl.senhorAno} · ${rl.senhorAnoPosRL} (C.${rl.senhorAnoCasaRL} RL)</strong></div>
+                  <div class="rl-kpi-box"><span class="kicker">Lua no Retorno</span><strong>${rl.luaRLPos} (Casa ${rl.luaRLCasa} RL)</strong></div>
+                </div>
+                <div class="rl-two-col">
+                  ${svgRl ? `<div class="chart-cell rl-chart-cell"><span class="kicker" style="margin-bottom:5px;">MAPA DA REVOLUÇÃO LUNAR · ${nomeNativo.toUpperCase()}</span>${svgRl}</div>` : ""}
+                  <div>
+                    <h3 class="sub-heading" style="margin-top:0;">Planetas na Revolução Lunar (Casa RL / Natal)</h3>
+                    <div class="table-card">
+                      <table class="data-table tbl-rl-planets">
+                        <thead><tr><th>Planeta</th><th>Posição RL</th><th>Casa RL / Nat</th><th>Dignidades</th></tr></thead>
+                        <tbody>
+                          ${(rl.planetasRL || []).map((p) => `
+                            <tr style="${p.angularRL ? `background:${thBg}; font-weight:600;` : ""}">
+                              <td><strong>${p.nome}</strong>${p.angularRL ? " ★" : ""}</td>
+                              <td style="white-space:nowrap;">${p.formatado}${p.retrograde ? " ℞" : ""}</td>
+                              <td>C.${p.casaRL} / C.${p.casaNoNatal}</td>
+                              <td>${p.dignidades || "—"}</td>
+                            </tr>`).join("")}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+                ${(rl.sobreposicoes || []).length ? `
+                <div class="editorial-block allow-flow" style="margin-top:8px;">
+                  <h3>Sobreposições Exatas (Revolução Lunar × Mapa Natal de ${nomeNativo})</h3>
+                  ${rl.sobreposicoes.map((s) => `<p style="margin:3px 0;">★ ${s}</p>`).join("")}
+                </div>` : ""}
+              </section>`;
+            };
+
+            const rlSecNum = sin ? 5 : 2;
+            const rlSectionHtml = [
+                rlA ? buildLunarReturnPdfBlock(rlA, nomeA, `SEÇÃO ${rlSecNum}`) : "",
+                rlB ? buildLunarReturnPdfBlock(rlB, nomeB, `SEÇÃO ${rlSecNum}B`) : ""
+            ].join("");
 
             const htmlDoc = `<!DOCTYPE html>
 <html lang="pt-BR" data-theme="${theme}">
@@ -1753,7 +1887,7 @@ window.RelacionamentosUI = (() => {
     .sub-heading, .sec-title { break-after: avoid; page-break-after: avoid; }
     table.data-table thead { display: table-header-group; }
     table.data-table tbody tr { break-inside: avoid; page-break-inside: avoid; }
-    table.data-table td, table.data-table th { break-inside: avoid; page-break-inside: avoid; vertical-align: top; font-variant-numeric: tabular-nums; }
+    table.data-table td, table.data-table th { vertical-align: top; font-variant-numeric: tabular-nums; }
     body { font-variant-emoji: text; }
     .tbl-pilares th:nth-child(1), .tbl-pilares td:nth-child(1) { width: 22%; }
     .tbl-pilares th:nth-child(2), .tbl-pilares td:nth-child(2) { width: 66%; }
@@ -1766,6 +1900,45 @@ window.RelacionamentosUI = (() => {
     .tbl-lotes th:nth-child(2), .tbl-lotes td:nth-child(2) { width: 20%; }
     .tbl-lotes th:nth-child(3), .tbl-lotes td:nth-child(3) { width: 20%; }
     .tbl-lotes th:nth-child(4), .tbl-lotes td:nth-child(4) { width: 36%; }
+    .tbl-rl th:nth-child(1), .tbl-rl td:nth-child(1) { width: 18%; }
+    .tbl-rl th:nth-child(2), .tbl-rl td:nth-child(2) { width: 27%; }
+    .tbl-rl th:nth-child(3), .tbl-rl td:nth-child(3) { width: 27%; }
+    .tbl-rl th:nth-child(4), .tbl-rl td:nth-child(4) { width: 28%; }
+    .tbl-hist th:nth-child(1), .tbl-hist td:nth-child(1) { width: 22%; }
+    .tbl-hist th:nth-child(2), .tbl-hist td:nth-child(2) { width: 22%; }
+    .tbl-hist th:nth-child(3), .tbl-hist td:nth-child(3) { width: 56%; }
+    .rl-kpi-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+      margin: 8px 0 11px;
+      break-inside: avoid;
+    }
+    .rl-kpi-box {
+      background: ${blockBg};
+      border: 1px solid ${tableBorder};
+      border-radius: 7px;
+      padding: 6px 9px;
+      font-family: Inter, system-ui, sans-serif;
+      font-size: 7.8pt;
+      line-height: 1.35;
+    }
+    .rl-kpi-box strong { display: block; margin-top: 2px; color: ${textPrimary}; font-size: 8.2pt; }
+    .rl-two-col {
+      display: grid;
+      grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+      gap: 10px;
+      align-items: start;
+      width: 100%;
+      max-width: 100%;
+      overflow: hidden;
+      break-inside: avoid;
+    }
+    .rl-chart-cell svg { max-width: 285px !important; width: 100% !important; height: auto !important; margin: 0 auto; display: block; }
+    .tbl-rl-planets th:nth-child(1), .tbl-rl-planets td:nth-child(1) { width: 24%; }
+    .tbl-rl-planets th:nth-child(2), .tbl-rl-planets td:nth-child(2) { width: 26%; white-space: nowrap; }
+    .tbl-rl-planets th:nth-child(3), .tbl-rl-planets td:nth-child(3) { width: 20%; white-space: nowrap; }
+    .tbl-rl-planets th:nth-child(4), .tbl-rl-planets td:nth-child(4) { width: 30%; }
     .pdf-conv-card {
       background: ${blockBg};
       border: 1px solid ${tableBorder};
@@ -1773,9 +1946,11 @@ window.RelacionamentosUI = (() => {
       border-radius: 0 7px 7px 0;
       padding: 7px 10px;
       margin-bottom: 8px;
-      break-inside: avoid;
-      page-break-inside: avoid;
+      break-inside: auto;
+      page-break-inside: auto;
     }
+    .pdf-conv-head { break-after: avoid; page-break-after: avoid; }
+    .pdf-conv-list li { break-inside: avoid; page-break-inside: avoid; }
     .pdf-conv-head {
       display: flex;
       justify-content: space-between;
@@ -1834,8 +2009,18 @@ window.RelacionamentosUI = (() => {
   <script>window.PagedConfig = { auto: false };</script>
   <script src="https://unpkg.com/pagedjs/dist/paged.polyfill.js"></script>
   <style data-pagedjs-ignore>
+    html, body { width: 100% !important; overflow-x: hidden !important; }
     body { background-color: ${bgViewport} !important; padding: 62px 0 48px !important; }
-    .pagedjs_pages { display: flex !important; flex-direction: column !important; align-items: center !important; width: 100% !important; }
+    .pagedjs_pages {
+      display: flex !important;
+      flex-direction: column !important;
+      align-items: center !important;
+      justify-content: flex-start !important;
+      width: 100% !important;
+      max-width: 100vw !important;
+      margin: 0 auto !important;
+      box-sizing: border-box !important;
+    }
     .pagedjs_page {
       margin: 16px auto !important;
       border: 1.5px solid ${pageBorderScreen} !important;
@@ -1905,6 +2090,7 @@ window.RelacionamentosUI = (() => {
 
     ${sinSectionHtml}
     ${drSectionHtml}
+    ${rlSectionHtml}
   </div>
 
   <script>
@@ -1922,13 +2108,18 @@ window.RelacionamentosUI = (() => {
       }
       montarBarra(false, 0);
       window.addEventListener("load", async function () {
+        const fallbackTimer = setTimeout(function () {
+          montarBarra(true, document.querySelectorAll(".pagedjs_page").length || 0);
+        }, 25000);
         if (window.PagedPolyfill && typeof window.PagedPolyfill.preview === "function") {
           try {
             const flow = await window.PagedPolyfill.preview();
+            clearTimeout(fallbackTimer);
             montarBarra(true, flow && flow.total ? flow.total : document.querySelectorAll(".pagedjs_page").length);
             return;
           } catch (_) {}
         }
+        clearTimeout(fallbackTimer);
         montarBarra(true, 0);
       });
     })();

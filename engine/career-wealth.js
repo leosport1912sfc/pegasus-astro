@@ -357,6 +357,7 @@ function calculateCareerAndWealth(calculo, mapa, refDate = new Date()) {
             house,
             dispositor: disp,
             dispositorCasa: dispP?.house || 1,
+            dispositorDignidade: (dispP?.dignidades || []).join(", "),
             formula,
             uso
         };
@@ -376,20 +377,33 @@ function calculateCareerAndWealth(calculo, mapa, refDate = new Date()) {
     const baseY = refDate.getUTCFullYear();
     const baseM = refDate.getUTCMonth();
 
+    const dispFort = lotes[0].dispositor;
+    const dispEsp = lotes[1].dispositor;
+    const dispAq = lotes[2].dispositor;
+    const dispVit = lotes[3].dispositor;
+    const dispCarreiraSet = new Set([dispEsp, dispVit]);
+    const dispRiquezaSet = new Set([dispFort, dispAq]);
+    const todosDispositoresLotes = [...new Set([dispFort, dispEsp, dispAq, dispVit])];
+
     const pontosCarreira = [
         { nome: "Meio do Céu (MC)", lon: mcLon, cat: "carreira" },
         { nome: `Regente C10 (${reg10Nome})`, lon: reg10P.lon, cat: "carreira" },
         { nome: `Senhor da Ação (${lordOfAction.principal.planeta})`, lon: calculo.planetas[lordOfAction.principal.planeta].lon, cat: "carreira" },
-        { nome: "Lote do Espírito", lon: espLon, cat: "carreira", onlyConj: true },
-        { nome: "Lote da Vitória", lon: vitoriaLon, cat: "carreira", onlyConj: true }
+        { nome: "Lote do Espírito", lon: espLon, cat: "carreira", onlyConj: true, dispositor: dispEsp },
+        { nome: "Lote da Vitória", lon: vitoriaLon, cat: "carreira", onlyConj: true, dispositor: dispVit },
+        { nome: `Dispositor do Lote do Espírito (${dispEsp})`, lon: calculo.planetas[dispEsp].lon, cat: "carreira" },
+        ...(dispVit !== dispEsp ? [{ nome: `Dispositor do Lote da Vitória (${dispVit})`, lon: calculo.planetas[dispVit].lon, cat: "carreira" }] : [])
     ];
     const pontosRiqueza = [
         { nome: `Regente C2 (${reg2Nome})`, lon: reg2P.lon, cat: "riqueza" },
         { nome: "Júpiter natal", lon: calculo.planetas.Júpiter.lon, cat: "riqueza" },
-        { nome: "Lote da Fortuna", lon: fortLon, cat: "riqueza", onlyConj: true },
-        { nome: "Lote da Aquisição", lon: aquisicaoLon, cat: "riqueza", onlyConj: true }
+        { nome: "Lote da Fortuna", lon: fortLon, cat: "riqueza", onlyConj: true, dispositor: dispFort },
+        { nome: "Lote da Aquisição", lon: aquisicaoLon, cat: "riqueza", onlyConj: true, dispositor: dispAq },
+        { nome: `Dispositor do Lote da Fortuna (${dispFort})`, lon: calculo.planetas[dispFort].lon, cat: "riqueza" },
+        ...(dispAq !== dispFort ? [{ nome: `Dispositor do Lote da Aquisição (${dispAq})`, lon: calculo.planetas[dispAq].lon, cat: "riqueza" }] : [])
     ];
     const todosAlvos = [...pontosCarreira, ...pontosRiqueza];
+    const bodyMapCW = { Sol: "Sun", Mercúrio: "Mercury", Vênus: "Venus", Marte: "Mars", Júpiter: "Jupiter", Saturno: "Saturn" };
 
     const radar12Meses = [];
     for (let mOff = 0; mOff < 12; mOff++) {
@@ -418,10 +432,13 @@ function calculateCareerAndWealth(calculo, mapa, refDate = new Date()) {
         if ([10, 6, 9].includes(profMensalCasa)) { scoreCarreira += 18; destaques.push(`Profecção Mensal na Casa ${profMensalCasa}`); }
         if ([2, 11, 8].includes(profMensalCasa)) { scoreRiqueza += 18; destaques.push(`Profecção Mensal na Casa ${profMensalCasa}`); }
         if (regMensal === reg10Nome || regMensal === lordOfAction.principal.planeta) { scoreCarreira += 10; destaques.push(`${regMensal} rege o mês`); }
+        else if (dispCarreiraSet.has(regMensal)) { scoreCarreira += 8; destaques.push(`${regMensal} (Dispositor de Lote) rege o mês`); }
         if (regMensal === reg2Nome || regMensal === reg11Nome || regMensal === "Júpiter") { scoreRiqueza += 10; destaques.push(`${regMensal} favorece ganhos no mês`); }
+        else if (dispRiquezaSet.has(regMensal)) { scoreRiqueza += 8; destaques.push(`${regMensal} (Dispositor de Lote) ativa ganhos no mês`); }
 
         const hitsMap = new Map();
-        const bodies = [["Júpiter", "Jupiter"], ["Sol", "Sun"], ["Vênus", "Venus"], ["Mercúrio", "Mercury"]];
+        const transitNames = [...new Set(["Júpiter", "Sol", "Vênus", "Mercúrio", senhorAno, ...todosDispositoresLotes])];
+        const bodies = transitNames.filter((n) => bodyMapCW[n]).map((n) => [n, bodyMapCW[n]]);
         for (let day = 1; day <= daysInMonth; day += 2) {
             const tm = Astronomy.MakeTime(new Date(Date.UTC(y, m, day, 12, 0, 0)));
             for (const [pNome, body] of bodies) {
@@ -429,13 +446,29 @@ function calculateCareerAndWealth(calculo, mapa, refDate = new Date()) {
                 for (const pt of todosAlvos) {
                     const diff = angularDiff(tLon, pt.lon);
                     const allowed = pt.onlyConj ? [0] : [0, 60, 120];
+                    const isDispProprioLote = Boolean(pt.dispositor && pt.dispositor === pNome);
                     for (const deg of allowed) {
+                        const maxOrb = isDispProprioLote && deg === 0 ? 3.0 : 1.2;
                         const err = Math.abs(diff - deg);
-                        if (err <= 1.2) {
+                        if (err <= maxOrb) {
                             const aspNome = deg === 0 ? "Conjunção" : deg === 60 ? "Sextil" : "Trígono";
                             const k = `${pNome}_${aspNome}_${pt.nome}`;
                             const prev = hitsMap.get(k);
                             if (!prev || err < prev.orb) {
+                                const acaoCW = pNome === "Júpiter"
+                                    ? "abre portas, favorece aprovações, crédito e expansão concreta"
+                                    : pNome === "Vênus"
+                                        ? "facilita acordos diplomáticos, boa receptividade e ganhos por alianças"
+                                        : pNome === "Sol"
+                                            ? "traz visibilidade pública, clareza de metas e reconhecimento por superiores"
+                                            : pNome === "Mercúrio"
+                                                ? "agiliza contratos, entrevistas, propostas e organização técnica"
+                                                : pNome === "Marte"
+                                                    ? "impulsiona execução rápida e coragem competitiva"
+                                                    : "consolida estruturas, prazos e responsabilidades de longo prazo";
+                                const focoCW = pt.cat === "carreira"
+                                    ? "cargo, autoridade, reputação e entregas profissionais"
+                                    : "ganhos financeiros, patrimônio e negociação de valores";
                                 hitsMap.set(k, {
                                     dia: day,
                                     dataBR: `${String(day).padStart(2, "0")}/${String(m + 1).padStart(2, "0")}/${y}`,
@@ -444,7 +477,11 @@ function calculateCareerAndWealth(calculo, mapa, refDate = new Date()) {
                                     alvo: pt.nome,
                                     cat: pt.cat,
                                     orb: Number(err.toFixed(2)),
-                                    isSenhorAno: pNome === senhorAno
+                                    isSenhorAno: pNome === senhorAno,
+                                    isDispositorLote: isDispProprioLote,
+                                    interpretacao: isDispProprioLote
+                                        ? `${pNome} (Dispositor do ${pt.nome}) em conjunção ao próprio lote: ${acaoCW}, ativando diretamente ${focoCW}.`
+                                        : `${pNome} em ${aspNome.toLowerCase()} ao ${pt.nome}: ${acaoCW}, beneficiando ${focoCW}.`
                                 });
                             }
                         }

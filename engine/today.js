@@ -367,6 +367,24 @@ function calcTransitsToNatal(transitChart, natalChart) {
                 const futureDiff = angularDiff(tp.lon + tp.speed * (0.5 / 24), np.lon);
                 const applying = Math.abs(futureDiff - asp.angle) < orb;
                 const guia = TRANSIT_PLANET_GUIDANCE[tp.nome];
+                const isMinorAsp = asp.angle === 30 || asp.angle === 150;
+                const isSlowPlanet = ["Saturno", "Júpiter"].includes(tp.nome);
+                const relevancia = isMinorAsp
+                    ? "Sutil (Aspecto Menor 30°/150° — ajuste de fundo)"
+                    : (orb <= 1.0 || isSlowPlanet)
+                        ? "Alta (Trânsito Prioritário / Partil ou Planeta Lento)"
+                        : "Média (Trânsito Ativo de Ritmo Diário)";
+                const natalPapelMap = {
+                    Sol: "seu propósito central, vitalidade e reconhecimento",
+                    Lua: "seu ritmo emocional, rotina e segurança cotidiana",
+                    Mercúrio: "seu raciocínio, comunicação, estudos e acordos",
+                    Vênus: "seus afetos, parcerias, concórdia e finanças",
+                    Marte: "sua iniciativa executiva, coragem e defesa de limites",
+                    Júpiter: "sua expansão, visão ética, proteção e oportunidades",
+                    Saturno: "sua disciplina estrutural, responsabilidades e metas de longo prazo"
+                };
+                const natalPapel = natalPapelMap[np.nome] || `os assuntos de ${np.nome}`;
+                const faseTxt = applying ? "Em aplicação (ganhando força até a exatidão)" : "Em separação (dissipando-se gradualmente)";
                 active.push({
                     transito: tp.nome,
                     transitoArabe: tp.arabe,
@@ -383,7 +401,8 @@ function calcTransitsToNatal(transitChart, natalChart) {
                     orb: Number(orb.toFixed(2)),
                     partil: orb <= 1.0,
                     applying,
-                    descricao: `${tp.nome} (${tp.arabe}) em trânsito forma ${asp.nome.toLowerCase()} (${asp.arabe}) com seu ${np.nome} natal na Casa ${np.house}. ${asp.desc}`,
+                    relevancia,
+                    descricao: `${tp.nome} (${tp.arabe}) em trânsito forma ${asp.nome.toLowerCase()} (${asp.arabe}) com seu ${np.nome} natal na Casa ${np.house}, ativando ${natalPapel}. ${asp.desc} ${faseTxt}.`,
                     favorece: guia.fav,
                     evitar: guia.evitar
                 });

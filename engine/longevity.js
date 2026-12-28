@@ -227,7 +227,9 @@ function calcHyleg(calculo, mapa = null) {
         testemunhos.sort((a, b) => b.pts - a.pts || a.orb - b.orb);
         const distLuaSol = cand.id === "Lua" ? angularDiff(cand.lon, calculo.planetas.Sol.lon) : 99;
         const luaCombusta = cand.id === "Lua" && distLuaSol > (17 / 60) && distLuaSol <= 12.0;
-        const aprovado = emCasaHilegiaca && !luaCombusta && testemunhos.length > 0;
+        const candSignIdx = Math.floor(norm360(cand.lon) / 30);
+        const solFeminino79 = isDiurnal && cand.id === "Sol" && [7, 9].includes(cand.house) && (candSignIdx % 2 === 1);
+        const aprovado = emCasaHilegiaca && !luaCombusta && !solFeminino79 && testemunhos.length > 0;
 
         const notaCasaAlc = `Casa ${cand.house} Alcabitius${cand.regra5g ? " [regra dos 5°]" : ""}${cand.houseSI && cand.houseSI !== cand.house ? ` (C.${cand.houseSI} SI)` : ""}`;
         auditoria.push({
@@ -242,9 +244,11 @@ function calcHyleg(calculo, mapa = null) {
                 ? `${notaCasaAlc} não é hilegíaca (exige Casas 1, 10, 11, 7 ou 9 em Alcabitius).`
                 : luaCombusta
                     ? `Lua combusta (${distLuaSol.toFixed(1)}° do Sol) — na regra clássica de Bonatti e ʿUmar al-Ṭabarī, luminares combustos não podem ser eleitos Hyleg.`
-                    : !testemunhos.length
-                        ? `Em ${notaCasaAlc}, mas nenhum planeta com dignidade essencial neste grau forma aspecto ptolomaico.`
-                        : `Em ${notaCasaAlc}; validado por ${testemunhos[0].planeta} (${testemunhos[0].aspecto}, orbe ${testemunhos[0].orb}°) com ${testemunhos[0].dignidades.join(", ")}.`
+                    : solFeminino79
+                        ? `Sol em ${notaCasaAlc} em signo feminino (${SIGNS[candSignIdx].nome}) — pela regra de Bonatti e ʿUmar al-Ṭabarī, o Sol diurno nas Casas 7 ou 9 exige signo masculino para ser eleito Hyleg.`
+                        : !testemunhos.length
+                            ? `Em ${notaCasaAlc}, mas nenhum planeta com dignidade essencial neste grau forma aspecto ptolomaico.`
+                            : `Em ${notaCasaAlc}; validado por ${testemunhos[0].planeta} (${testemunhos[0].aspecto}, orbe ${testemunhos[0].orb}°) com ${testemunhos[0].dignidades.join(", ")}.`
         });
 
         if (aprovado && !eleito) {
@@ -259,10 +263,19 @@ function calcHyleg(calculo, mapa = null) {
         }
     }
 
+    const hylegDivisor = eleito
+        ? getDignityRulersAt(eleito.lon, isDiurnal).termo
+        : null;
+    const aprovadosCount = auditoria.filter((a) => a.aprovado).length;
+
     return {
         encontrado: Boolean(eleito),
         seita: isDiurnal ? "Diurna" : "Noturna",
         sanTipo: isLuaNova ? "Conjunção (Lua Nova)" : "Oposição (Lua Cheia)",
+        regraSol79: "Exige signo masculino em mapas diurnos (Bonatti / ʿUmar al-Ṭabarī)",
+        divisorTermoHyleg: hylegDivisor,
+        aprovadosCount,
+        totalCandidatos: auditoria.length,
         eleito,
         auditoria,
         mensagemFallback: eleito ? null : VIT_DICT.hyleg.Sem_Hyleg
@@ -406,6 +419,19 @@ function calcAlcocoden(calculo, hylegRes) {
     const faixaKey = anosTotal >= 70 ? "alta" : anosTotal >= 50 ? "media" : "moderada";
     const alcDict = getDictEntry(VIT_DICT.alcocoden_planetas, alcP.nome, { papel: "", cuidado: "" });
 
+    const deltaModificadores = Number((anosTotal - anosBase).toFixed(2));
+    const divisorAtual = getDignityRulersAt(alcP.lon, isDiurnal).termo;
+    const recepcaoComHyleg = hyleg.isPlanet
+        ? hasMutualReception(alcP, calculo.planetas[hyleg.nome], isDiurnal)
+        : false;
+    const auditoriaResumo = {
+        criteriosDesempate: "1º dignidade no Hyleg (pts) · 2º orbe · 3º angularidade Alcabitius",
+        divisorTermoAtual: divisorAtual,
+        recepcaoMutuaComHyleg: recepcaoComHyleg,
+        deltaModificadores,
+        totalModificadores: modificadores.length
+    };
+
     return {
         encontrado: true,
         planeta: alcP.nome,
@@ -422,6 +448,7 @@ function calcAlcocoden(calculo, hylegRes) {
         anosBase,
         modificadores,
         anosReservaVital: anosTotal,
+        auditoriaResumo,
         faixaMin: Math.max(10, Math.round(anosTotal - 10)),
         faixaMax: Math.round(anosTotal + 5),
         faixaClassificacao: VIT_DICT.alcocoden_faixas[faixaKey],
@@ -438,6 +465,23 @@ function eclipticToEquatorial(lonDeg) {
     const ra = norm360(Math.atan2(Math.sin(lam) * Math.cos(eps), Math.cos(lam)) * RAD2DEG);
     const dec = Math.asin(Math.max(-1, Math.min(1, Math.sin(lam) * Math.sin(eps)))) * RAD2DEG;
     return { ra, dec };
+}
+
+function directLonByOA(startLon, arcDeg, latDeg = 0) {
+    const phi = Math.max(-62, Math.min(62, Number(latDeg) || 0)) * DEG2RAD;
+    const getOA = (lon) => {
+        const { ra, dec } = eclipticToEquatorial(lon);
+        const ad = Math.asin(Math.max(-0.98, Math.min(0.98, Math.tan(phi) * Math.tan(dec * DEG2RAD)))) * RAD2DEG;
+        return norm360(ra - ad);
+    };
+    const targetOA = norm360(getOA(startLon) + arcDeg);
+    let lon = targetOA;
+    for (let i = 0; i < 14; i++) {
+        const err = signedAngleDiff(targetOA, getOA(lon));
+        if (Math.abs(err) < 0.0005) break;
+        lon = norm360(lon + err * 0.7);
+    }
+    return lon;
 }
 
 function placidusArcs(sigLon, promLon, ramc, latDeg) {
@@ -477,7 +521,7 @@ function placidusArcs(sigLon, promLon, ramc, latDeg) {
     return { arcDirect, arcConverse };
 }
 
-function calcHylegPrimaryDirections(calculo, mapa, hylegRes, alcocoden, anaretaInicial) {
+function calcHylegPrimaryDirections(calculo, mapa, hylegRes, alcocoden, anaretaInicial, lotesFinais = []) {
     const sigLon = hylegRes?.encontrado ? hylegRes.eleito.lon : calculo.angulos.asc.lon;
     const sigNome = hylegRes?.encontrado ? hylegRes.eleito.nome : "Ascendente (fallback)";
     const ramc = eclipticToEquatorial(calculo.angulos.mc.lon).ra;
@@ -547,6 +591,17 @@ function calcHylegPrimaryDirections(calculo, mapa, hylegRes, alcocoden, anaretaI
         ], "benefico");
     }
 
+    // Direções Primárias do Hyleg até Pars Mortis e Pars Anaretae (Bloco 3)
+    for (const lot of (lotesFinais || [])) {
+        if (lot.lon === undefined) continue;
+        if (!/Pars Mortis|Pars Anaretae/i.test(lot.nome)) continue;
+        pushEventsFor(lot.nome, lot.lon, [
+            { nome: "Conjunção", glyph: "☌", deg: 0 },
+            { nome: "Quadratura", glyph: "□", deg: 90 },
+            { nome: "Oposição", glyph: "☍", deg: 180 }
+        ], "malefico");
+    }
+
     eventos.sort((a, b) => a.idade - b.idade);
     const limpos = [];
     for (const ev of eventos) {
@@ -606,7 +661,7 @@ function calcHylegPrimaryDirections(calculo, mapa, hylegRes, alcocoden, anaretaI
 /* ==========================================================================
    BLOCO 3: ANARETA (QĀṬIʿ), LOTES FINAIS E CASA 4 / CASA 8
    ========================================================================== */
-function calcAnaretaAndFinalLots(calculo, hylegRes, alcocoden, direcoesPre) {
+function calcAnaretaAndFinalLots(calculo, hylegRes, alcocoden, direcoesPre, mapa = null) {
     const isDiurnal = (calculo.seita || "Diurna") === "Diurna";
     const ascLon = calculo.angulos.asc.lon;
     const ascSignIdx = calculo.angulos.asc.signIndex;
@@ -672,12 +727,13 @@ function calcAnaretaAndFinalLots(calculo, hylegRes, alcocoden, direcoesPre) {
         const pos = decomposeLon(lon);
         const reg = SIGNS[pos.signIndex].regente;
         return {
-            nome, arabe, formula, formatado: pos.formatado, signo: pos.signo,
+            nome, arabe, formula, lon: pos.lon, signIndex: pos.signIndex, formatado: pos.formatado, signo: pos.signo,
             casa: houseOf(pos.lon), regente: reg, regenteCasa: calculo.planetas[reg]?.house || 1, significado
         };
     };
 
-    const cusp8Lon = norm360(ascLon + 210);
+    const alcCuspsB3 = calcAlcabitiusCusps(ascLon, calculo.angulos.mc.lon, mapa?.latitude || 0);
+    const cusp8Lon = norm360(alcCuspsB3?.[7] ?? (ascLon + 210));
     const fortunaLon = calculo.partes?.[0]?.lon ?? ascLon;
     const sanLon = calculo.sizigiaPrenatal?.lon ?? calculo.planetas.Lua.lon;
     const regSanNome = SIGNS[Math.floor(norm360(sanLon) / 30)].regente;
@@ -690,7 +746,7 @@ function calcAnaretaAndFinalLots(calculo, hylegRes, alcocoden, direcoesPre) {
     const anosCriticosLon = norm360(ascLon + regSanLon - calculo.planetas.Saturno.lon);
 
     const lotesFinais = [
-        makeLot("Lote da Morte (Pars Mortis)", "Sahm al-Mawt", parsMortisLon, "Saturno + Cúspide da Casa 8 − Lua (sem inversão)", getDictEntry(VIT_DICT.lote_morte_por_signo, parsMortisSign, "")),
+        makeLot("Lote da Morte (Pars Mortis)", "Sahm al-Mawt", parsMortisLon, "Saturno + Cúspide da Casa 8 (Alcabitius) − Lua (sem inversão)", getDictEntry(VIT_DICT.lote_morte_por_signo, parsMortisSign, "")),
         makeLot("Lote do Destruidor (Pars Anaretae)", "Sahm al-Qāṭiʿ", parsAnaretaeLon, isDiurnal ? "ASC + Lua − Regente do ASC" : "ASC + Regente do ASC − Lua", "Aponta pontos de vulnerabilidade física e testes de vitalidade."),
         makeLot("Lote de Nêmesis", "Sahm al-Qiṣāṣ", parsNemesisLon, isDiurnal ? "ASC + Fortuna − Saturno" : "ASC + Saturno − Fortuna", "Declínio físico gradual e provações estruturais que cobram cautela."),
         makeLot("Lote dos Anos Críticos", "Sahm al-Sinīn al-Ḥarija", anosCriticosLon, `ASC + Regente da SAN (${regSanNome}) − Saturno`, "Identifica anos de maior exigência física nas profecções e trânsitos.")
@@ -712,14 +768,18 @@ function calcAnaretaAndFinalLots(calculo, hylegRes, alcocoden, direcoesPre) {
 /* ==========================================================================
    BLOCO 5: HISTÓRICO BIOGRÁFICO DA SAÚDE (0 A 90 ANOS) + ANOS CLIMATÉRICOS
    ========================================================================== */
-function generateHealthBiography(calculo, mapa, hylegRes, alcocoden, anareta, direcoes, idadeAtual) {
+function generateHealthBiography(calculo, mapa, hylegRes, alcocoden, anareta, direcoes, idadeAtual, lotesFinais = []) {
     const anoNasc = Number(String(mapa.dataNascimento).slice(0, 4)) || 2000;
     const ascSignIdx = calculo.angulos.asc.signIndex;
     const hylegSignIdx = hylegRes?.encontrado ? hylegRes.eleito.signIndex : ascSignIdx;
+    const hylegLonBase = hylegRes?.encontrado ? hylegRes.eleito.lon : calculo.angulos.asc.lon;
+    const latBio = Number(mapa.latitude) || 0;
     const anaretaPl = anareta.planeta;
     const casaAnareta = anareta.casa;
     const alcNome = alcocoden?.encontrado ? alcocoden.planeta : null;
     const seita = calculo.seita || "Diurna";
+    const isDiurnalBio = seita === "Diurna";
+    let prevDivisor = null;
 
     const historico = [];
     for (let idade = 0; idade <= 90; idade++) {
@@ -738,63 +798,117 @@ function generateHealthBiography(calculo, mapa, hylegRes, alcocoden, anareta, di
         let isClimaterico = false;
         let temEscudoBenefico = false;
 
+        let ptsProtecao = 0;
+
         if ([6, 8, 12].includes(casaProf)) {
-            nivelAtencao += 25;
+            nivelAtencao += 20;
             alertas.push(`Profecção Anual na Casa ${casaProf} (${SIGNS[sigProfIdx].nome} — setor de saúde/revisão)`);
         } else if (casaProf === 1) {
+            ptsProtecao += 5;
             protecoes.push("Profecção Anual na Casa 1 (Renovação física e vitalidade)");
         }
 
         if (casaProf === casaAnareta || senhorAno === anaretaPl) {
-            nivelAtencao += 20;
+            nivelAtencao += 16;
             alertas.push(`Ativação do Anareta (${anaretaPl}) pela Profecção Anual`);
         }
         if (alcNome && (senhorAno === alcNome || fird.maior === alcNome || fird.sub === alcNome)) {
+            ptsProtecao += 6;
             protecoes.push(`Suporte constitucional do Alcocoden (${alcNome})`);
+        } else if (["Júpiter", "Vênus"].includes(fird.maior) && fird.maior !== anaretaPl) {
+            ptsProtecao += 4;
+            protecoes.push(`Firdaria benéfica (${fird.maior}/${fird.sub}) favorecendo recuperação`);
         }
 
         if ([6, 8, 12].includes(casaProfHyleg)) {
-            nivelAtencao += 15;
+            nivelAtencao += 12;
             alertas.push(`Hyleg profectado transita pela Casa ${casaProfHyleg} (${SIGNS[sigProfHylegIdx].nome})`);
         }
 
         if (fird.maior === anaretaPl || fird.sub === anaretaPl) {
-            nivelAtencao += 12;
+            nivelAtencao += 10;
             alertas.push(`Firdaria / Subfirdaria ativa o Anareta (${fird.maior}/${fird.sub})`);
         }
+
+        // Divisor (al-Qāsim / Termo Egípcio do Hyleg dirigido por Ascensão Oblíqua · Naibod)
+        const hylegDirLon = directLonByOA(hylegLonBase, idade * NAIBOD_KEY, latBio);
+        const hylegDirFmt = decomposeLon(hylegDirLon).formatado;
+        const divisorTermo = getDignityRulersAt(hylegDirLon, isDiurnalBio).termo;
+        const trocouDivisor = prevDivisor !== null && divisorTermo !== prevDivisor;
+        prevDivisor = divisorTermo;
+        if (["Saturno", "Marte"].includes(divisorTermo)) {
+            nivelAtencao += trocouDivisor ? 9 : 6;
+            if (trocouDivisor) {
+                alertas.push(`Mudança de Divisor (al-Qāsim): Hyleg dirigido (${hylegDirFmt}) entra no Termo Egípcio de ${divisorTermo} — fase de maior exigência física`);
+            }
+        } else if (["Júpiter", "Vênus"].includes(divisorTermo)) {
+            ptsProtecao += 5;
+            protecoes.push(`Divisor (al-Qāsim) benéfico: Hyleg dirigido (${hylegDirFmt}) em Termo Egípcio de ${divisorTermo}`);
+            temEscudoBenefico = true;
+        }
+
+        // Ativação dos 4 Lotes Árabes do Bloco 3 na Linha do Tempo (com teto de +20/ano)
+        const lotesBloco3Ativados = [];
+        let ptsLotesAno = 0;
+        for (const lot of (lotesFinais || [])) {
+            if (lot.signIndex === undefined) continue;
+            const hitAsc = sigProfIdx === lot.signIndex;
+            const hitHyleg = sigProfHylegIdx === lot.signIndex;
+            const lotProfIdx = (lot.signIndex + idade) % 12;
+            const hitLotToAscOrHyleg = idade > 0 && (lotProfIdx === ascSignIdx || lotProfIdx === hylegSignIdx);
+            if (hitAsc || hitHyleg || hitLotToAscOrHyleg) {
+                const vias = [];
+                if (hitAsc) vias.push("Profecção Anual (ASC)");
+                if (hitHyleg) vias.push("Hyleg Profectado");
+                if (hitLotToAscOrHyleg) vias.push(lotProfIdx === ascSignIdx ? "Lote Profectado → ASC" : "Lote Profectado → Hyleg");
+                ptsLotesAno += (hitAsc || hitHyleg) ? 10 : 8;
+                lotesBloco3Ativados.push({
+                    nome: lot.nome,
+                    arabe: lot.arabe,
+                    signo: lot.signo,
+                    casa: lot.casa,
+                    regente: lot.regente,
+                    via: vias.join(" · ")
+                });
+                alertas.push(`Lote Árabe (${lot.nome} · ${lot.signo}, C.${lot.casa}): ativado por ${vias.join(" e ")} (disp. ${lot.regente})`);
+            }
+        }
+        nivelAtencao += Math.min(20, ptsLotesAno);
 
         // Anos Climatéricos Clássicos (múltiplos de 7 e 9)
         if (idade > 0 && (idade % 7 === 0 || idade % 9 === 0)) {
             isClimaterico = true;
             if (idade === 63) {
-                nivelAtencao += 25;
+                nivelAtencao += 20;
                 alertas.push("Ano Grande Climatérico (63 anos = 7 × 9 — marco clássico de transição vital)");
             } else if ([49, 56, 70, 77, 84].includes(idade)) {
-                nivelAtencao += 15;
+                nivelAtencao += 12;
                 alertas.push(`Ano Climatérico Setenário (${idade} anos — ciclo de renovação orgânica)`);
             } else {
                 alertas.push(`Ciclo Climatérico (${idade} anos — ajuste de ritmo e rotina)`);
             }
         }
 
-        // Direções Primárias na janela de ±1 ano
+        // Direções Primárias na janela de ±1 ano (com teto de +36 maléfico e desconto global de proteção limitado a −14)
+        let ptsDirMal = 0;
         for (const dp of direcoes) {
             if (Math.abs(dp.idade - idade) <= 1.0) {
                 if (dp.natureza === "malefico") {
-                    nivelAtencao += 30;
+                    ptsDirMal += dp.interceptadoPorBenefico ? 14 : 24;
                     let msg = `Direção Primária (${dp.sentido}): ${dp.aspecto} de ${dp.promissor} (~${dp.idade} anos)`;
                     if (dp.interceptadoPorBenefico) {
                         msg += ` [🛡 Amortecido por ${dp.mitigadoPor}]`;
-                        nivelAtencao -= 12;
                         temEscudoBenefico = true;
                     }
                     alertas.push(msg);
                 } else {
+                    ptsProtecao += 6;
                     protecoes.push(`Direção Primária Protetora: ${dp.aspecto} de ${dp.promissor} (~${dp.idade} anos)`);
                     temEscudoBenefico = true;
                 }
             }
         }
+        nivelAtencao += Math.min(36, ptsDirMal) - Math.min(14, ptsProtecao);
 
         const indiceVigilancia = Math.min(100, Math.max(0, nivelAtencao));
         const statusVitalidade = indiceVigilancia >= 55
@@ -814,8 +928,12 @@ function generateHealthBiography(calculo, mapa, hylegRes, alcocoden, anareta, di
             signoProfeccao: SIGNS[sigProfIdx].nome,
             senhorAno,
             firdaria: `${fird.maior} / ${fird.sub}`,
+            divisorTermo,
+            hylegDirFmt,
+            trocouDivisor,
             isClimaterico,
             temEscudoBenefico,
+            lotesBloco3Ativados,
             statusVitalidade,
             indiceVigilancia,
             alertasPreventivos: alertas,
@@ -879,7 +997,7 @@ function buildMonthlyHealthRadar(calculo, mapa, hylegRes, alcocoden, anareta, re
                 const tCasa = ((Math.floor(tLon / 30) - ascSignIdx + 12) % 12) + 1;
                 if (day === 15 && tipoP === "mal" && [6, 8, 12].includes(tCasa)) {
                     scoreVig += 18;
-                    eventos.push({ tipo: "vigilancia", texto: `${pNome} transita pela Casa ${tCasa} natal (pede prevenção na rotina).` });
+                    eventos.push({ tipo: "vigilancia", texto: `${pNome} transita pela Casa ${tCasa} natal: ${pNome === "Saturno" ? "tende a gerar fadiga acumulada ou rigidez; priorize sono, aquecimento e exames de rotina" : "eleva o ritmo físico e o risco de desgaste por pressa; evite sobrecarga e excessos"}.` });
                 }
                 for (const pt of pontosVig) {
                     const diff = angularDiff(tLon, pt.lon);
@@ -892,10 +1010,10 @@ function buildMonthlyHealthRadar(calculo, mapa, hylegRes, alcocoden, anareta, re
                                 seen.add(k);
                                 if (tipoP === "mal") {
                                     scoreVig += 24;
-                                    eventos.push({ tipo: "vigilancia", texto: `${pNome} em ${aspN} ao ${pt.nome} (~dia ${day}).` });
+                                    eventos.push({ tipo: "vigilancia", texto: `${pNome} em ${aspN} ao ${pt.nome} (~dia ${day}): ${pNome === "Saturno" ? "cobra moderação, descanso reparador e cuidado preventivo contra cansaço crônico" : "pede calma para evitar inflamações, estresse agudo ou imprudência física"}.` });
                                 } else {
                                     scoreRec += 24;
-                                    eventos.push({ tipo: "recuperacao", texto: `${pNome} em ${aspN} ao ${pt.nome} (~dia ${day} — suporte vital).` });
+                                    eventos.push({ tipo: "recuperacao", texto: `${pNome} em ${aspN} ao ${pt.nome} (~dia ${day} — suporte vital): ${pNome === "Júpiter" ? "favorece regeneração orgânica, boa resposta a tratamentos e alívio de tensões" : "traz equilíbrio, bem-estar físico e recuperação gradual da vitalidade"}.` });
                                 }
                             }
                         }
@@ -931,10 +1049,10 @@ function calculateLongevityAnalysis(calculo, mapa, refDate = new Date()) {
     const hyleg = calcHyleg(calculo, mapa);
     const alcocoden = calcAlcocoden(calculo, hyleg);
     const direcoesPre = calcHylegPrimaryDirections(calculo, mapa, hyleg, alcocoden, null);
-    const bloco3 = calcAnaretaAndFinalLots(calculo, hyleg, alcocoden, direcoesPre);
-    const direcoes = calcHylegPrimaryDirections(calculo, mapa, hyleg, alcocoden, bloco3.anareta);
+    const bloco3 = calcAnaretaAndFinalLots(calculo, hyleg, alcocoden, direcoesPre, mapa);
+    const direcoes = calcHylegPrimaryDirections(calculo, mapa, hyleg, alcocoden, bloco3.anareta, bloco3.lotesFinais);
 
-    const historicoVitalidade = generateHealthBiography(calculo, mapa, hyleg, alcocoden, bloco3.anareta, direcoes, idadeAtual);
+    const historicoVitalidade = generateHealthBiography(calculo, mapa, hyleg, alcocoden, bloco3.anareta, direcoes, idadeAtual, bloco3.lotesFinais);
     const mapaAnatomico = buildAnatomicalMap(calculo, hyleg, bloco3.anareta);
     const radarSaude12Meses = buildMonthlyHealthRadar(calculo, mapa, hyleg, alcocoden, bloco3.anareta, refDate);
 
@@ -956,6 +1074,16 @@ function calculateLongevityAnalysis(calculo, mapa, refDate = new Date()) {
         },
         hyleg,
         alcocoden,
+        auditoriaTecnica: {
+            hylegAprovados: hyleg?.aprovadosCount ?? 0,
+            totalCandidatosHyleg: hyleg?.totalCandidatos ?? (hyleg?.auditoria?.length || 0),
+            divisorTermoHyleg: hyleg?.divisorTermoHyleg || null,
+            alcocodenBase: alcocoden?.anosBase ?? null,
+            alcocodenDelta: alcocoden?.auditoriaResumo?.deltaModificadores ?? 0,
+            alcocodenFinal: alcocoden?.anosReservaVital ?? null,
+            lotesBloco3Total: bloco3.lotesFinais?.length || 0,
+            direcoesComPars: direcoes.filter((ev) => /Pars Mortis|Pars Anaretae/i.test(ev.promissor)).length
+        },
         anareta: bloco3.anareta,
         lotesFinais: bloco3.lotesFinais,
         analiseCasa8: bloco3.analiseCasa8,

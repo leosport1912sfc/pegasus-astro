@@ -36,8 +36,10 @@ module.exports = function createModulosAvancadosRouter(db, computeFullChart) {
         try {
             const mapa = db.buscarPorId(req.params.id);
             if (!mapa) return res.status(404).json({ erro: "Mapa não encontrado." });
-            const c = computeFullChart(mapa, new Date());
-            res.json(calculateLongevityAnalysis(c, mapa));
+            const refDate = req.query.data ? new Date(`${req.query.data}T12:00:00Z`) : new Date();
+            const safeDate = Number.isNaN(refDate.getTime()) ? new Date() : refDate;
+            const c = computeFullChart(mapa, safeDate);
+            res.json(calculateLongevityAnalysis(c, mapa, safeDate));
         } catch (err) {
             res.status(500).json({ erro: "Falha ao calcular Vitalidade e Longevidade.", detalhe: err.message });
         }
