@@ -2,7 +2,8 @@ const Astronomy = require("astronomy-engine");
 const { calculateChartPositions, norm360, getPlanetLon } = require("./ephemeris");
 const { SIGNS, decomposeLon, getDignityRulersAt } = require("./traditional");
 const { angularDiff, calcPlanetaryHours } = require("./today");
-const { KAMEAS, BEHENIAN_STARS } = require("./elections");
+const { BEHENIAN_STARS } = require("./elections");
+const { KAMEAS } = require("./kameas");
 const { isPitDegree, isViaCombusta } = require("./lunar-mansions");
 
 const OBJECTIVES_CONFIG = {

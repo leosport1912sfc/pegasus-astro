@@ -226,6 +226,11 @@ window.GerenciadorMapasUI = (() => {
             </div>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
               <button type="button" class="btn btn-sm btn-primary" id="gm-btn-novo">+ Adicionar Novo Mapa</button>
+              <button type="button" class="btn btn-sm btn-ghost" id="gm-btn-export-backup">⬇ Exportar Backup (.json)</button>
+              <label class="btn btn-sm btn-ghost" style="cursor:pointer; margin:0;">
+                ⬆ Importar Backup (.json)
+                <input type="file" id="gm-inp-import-backup" accept=".json,application/json" style="display:none;" />
+              </label>
               <button type="button" class="btn btn-sm btn-ghost" id="gm-btn-voltar">← Voltar ao Mapa</button>
             </div>
           </div>
@@ -387,6 +392,13 @@ window.GerenciadorMapasUI = (() => {
         return;
       }
 
+      if (e.target.id === "gm-btn-export-backup") {
+        if (window.ComplementosUI?.exportarBackupJson) {
+          window.ComplementosUI.exportarBackupJson();
+        }
+        return;
+      }
+
       if (e.target.id === "gm-btn-voltar") {
         local.api.backToNatal();
         return;
@@ -492,6 +504,15 @@ window.GerenciadorMapasUI = (() => {
       }
     });
   }
+
+  document.addEventListener("change", (e) => {
+    if (e.target?.id === "gm-inp-import-backup") {
+      const file = e.target.files?.[0];
+      if (file && window.ComplementosUI?.importarBackupJson) {
+        window.ComplementosUI.importarBackupJson(file);
+      }
+    }
+  });
 
   function render(container, api) {
     bindOnce();

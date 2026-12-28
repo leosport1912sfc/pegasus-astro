@@ -12,50 +12,18 @@
 const { calculateChartPositions, norm360, signedDiff, toUtcDate } = require("./ephemeris");
 const { analyzeTraditionalChart, SIGNS, EGYPTIAN_TERMS, decomposeLon } = require("./traditional");
 
-const CHALDEAN_ORDER = ["Sol", "Vênus", "Mercúrio", "Lua", "Saturno", "Júpiter", "Marte"];
+const {
+    CHALDEAN_ORDER,
+    FIRDARIA_DIURNAL,
+    FIRDARIA_NOCTURNAL_ABUMASHAR,
+    FIRDARIA_NOCTURNAL_BONATTI
+} = require("./time-lords");
 
 const OBLIQUITY_DEG = 23.4392911;
 const DEG2RAD = Math.PI / 180;
 const RAD2DEG = 180 / Math.PI;
 const NAIBOD_KEY = 0.98564733; // 0° 59' 08.33" = 1 ano solar
 
-const FIRDARIA_DIURNAL = [
-    { planeta: "Sol", anos: 10, isNode: false },
-    { planeta: "Vênus", anos: 8, isNode: false },
-    { planeta: "Mercúrio", anos: 13, isNode: false },
-    { planeta: "Lua", anos: 9, isNode: false },
-    { planeta: "Saturno", anos: 11, isNode: false },
-    { planeta: "Júpiter", anos: 12, isNode: false },
-    { planeta: "Marte", anos: 7, isNode: false },
-    { planeta: "Nodo Norte", anos: 3, isNode: true },
-    { planeta: "Nodo Sul", anos: 2, isNode: true }
-];
-
-/* Padrão Abū Maʿshar / Al-Bīrūnī: Nodos sempre ao final (70–75 anos) */
-const FIRDARIA_NOCTURNAL_ABUMASHAR = [
-    { planeta: "Lua", anos: 9, isNode: false },
-    { planeta: "Saturno", anos: 11, isNode: false },
-    { planeta: "Júpiter", anos: 12, isNode: false },
-    { planeta: "Marte", anos: 7, isNode: false },
-    { planeta: "Sol", anos: 10, isNode: false },
-    { planeta: "Vênus", anos: 8, isNode: false },
-    { planeta: "Mercúrio", anos: 13, isNode: false },
-    { planeta: "Nodo Norte", anos: 3, isNode: true },
-    { planeta: "Nodo Sul", anos: 2, isNode: true }
-];
-
-/* Variante latina associada a Guido Bonatti: Nodos inseridos após Marte (39–44 anos) */
-const FIRDARIA_NOCTURNAL_BONATTI = [
-    { planeta: "Lua", anos: 9, isNode: false },
-    { planeta: "Saturno", anos: 11, isNode: false },
-    { planeta: "Júpiter", anos: 12, isNode: false },
-    { planeta: "Marte", anos: 7, isNode: false },
-    { planeta: "Nodo Norte", anos: 3, isNode: true },
-    { planeta: "Nodo Sul", anos: 2, isNode: true },
-    { planeta: "Sol", anos: 10, isNode: false },
-    { planeta: "Vênus", anos: 8, isNode: false },
-    { planeta: "Mercúrio", anos: 13, isNode: false }
-];
 
 const HOUSE_THEMES_SHORT = {
     1: "identidade pessoal, vitalidade, aparência e iniciativas próprias",

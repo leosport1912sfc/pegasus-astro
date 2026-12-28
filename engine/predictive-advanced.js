@@ -1,3 +1,4 @@
+const { getCompletedAge } = require("./time-lords");
 const Astronomy = require("astronomy-engine");
 const { norm360, getPlanetLon, calcAngles } = require("./ephemeris");
 const { SIGNS, decomposeLon, isAboveHorizon } = require("./traditional");
@@ -393,11 +394,7 @@ function calcMultiPointProfections(natalAscLon, natalPlanets, natalLots, diurnal
         birthDate.getUTCMonth() + 1,
         birthDate.getUTCDate()
     ];
-    let age = refDate.getUTCFullYear() - birthDate.getUTCFullYear();
-    if (refDate.getUTCMonth() + 1 < bMonth || (refDate.getUTCMonth() + 1 === bMonth && refDate.getUTCDate() < bDay)) {
-        age -= 1;
-    }
-    age = Math.max(0, age);
+    const age = getCompletedAge(birthDate, refDate);
     let mesOffset = (refDate.getUTCMonth() + 1 - bMonth + 12) % 12;
     if (refDate.getUTCDate() < bDay) mesOffset = (mesOffset + 11) % 12;
 

@@ -496,7 +496,7 @@ function evaluatePlanet(planet, sunLon, ascSignIndex, isDiurnal, alcabitiusCusps
         houseScore += 2;
     }
 
-    /* Condições Solares padronizadas (Al-Bīrūnī / Abū Maʿshar / Lilly):
+    /* Condições Solares padronizadas (Al-Bīrūnī / Abū Maʿshar / Guido Bonatti):
        Cazimi ≤ 17' · Combusto ≤ 8°30' (Lua ≤ 12°) · Sob os Raios ≤ 15° (17° para Lua) */
     let solarCondition = "Livre";
     if (planet.nome !== "Sol") {

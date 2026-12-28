@@ -492,11 +492,18 @@ window.EleicoesTalismasExtraUI = (() => {
     const tv = local.talValRes;
 
     const kameaHtml = f?.kamea?.matriz ? `
-      <div style="margin-top:10px;">
-        <strong>Quadrado Mágico (al-Wafq · ${f.correspondencias.ordem} · Constante ${f.correspondencias.constante}):</strong>
-        <div class="kamea-grid" style="grid-template-columns:repeat(${f.kamea.ordem}, minmax(28px, 1fr)); max-width:340px; margin-top:8px;">
+      <div style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border);">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+          <strong>Quadrado Mágico (al-Wafq · ${f.planeta} · ${f.kamea.ordem}×${f.kamea.ordem})</strong>
+          <span class="pill pill-ok">Linha/Coluna: ${f.kamea.constante} · Soma Total: ${f.kamea.somaTotal}</span>
+        </div>
+        <div class="kamea-grid" style="grid-template-columns:repeat(${f.kamea.ordem}, minmax(26px, 1fr)); max-width:${f.kamea.ordem >= 8 ? "420px" : "340px"}; margin-top:8px;">
           ${f.kamea.matriz.flat().map((n) => `<div class="kamea-cell">${n}</div>`).join("")}
         </div>
+        <p class="muted" style="font-size:0.76rem; margin-top:6px;">
+          <strong>Suporte tradicional:</strong> ${f.kamea.diaMetal || f.correspondencias.metal} ·
+          <strong>Uso:</strong> ${f.kamea.uso || ""}
+        </p>
       </div>` : "";
 
     host.innerHTML = `

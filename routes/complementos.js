@@ -16,6 +16,24 @@ function getEventsStore(db) {
   };
 }
 
+function resolveMapaStateless(req, dbProxy) {
+  const raw = req.body?.mapaJson;
+  if (raw) {
+    try {
+      return typeof raw === "string" ? JSON.parse(raw) : raw;
+    } catch (_) {
+      return null;
+    }
+  }
+  return dbProxy.buscarPorId(req.params.id);
+}
+
+function resolveRefDate(req) {
+  const dataStr = req.body?.data || req.query?.data;
+  const refDate = dataStr ? new Date(`${dataStr}T12:00:00Z`) : new Date();
+  return Number.isNaN(refDate.getTime()) ? new Date() : refDate;
+}
+
 module.exports = function createComplementosRouter(dbProxy, computeFullChart) {
   const router = express.Router();
 
@@ -65,34 +83,32 @@ module.exports = function createComplementosRouter(dbProxy, computeFullChart) {
     }
   });
 
-  /* 3. Carreira & Riqueza (al-ʿAmal wa-l-Māl) */
-  router.get("/api/mapas/:id/carreira-riqueza", (req, res) => {
+  /* 3. Carreira & Riqueza (al-ʿAmal wa-l-Māl) — Stateless (GET ou POST com mapaJson) */
+  router.all("/api/mapas/:id/carreira-riqueza", (req, res) => {
     try {
-      const mapa = dbProxy.buscarPorId(req.params.id);
+      const mapa = resolveMapaStateless(req, dbProxy);
       if (!mapa) return res.status(404).json({ ok: false, error: "Mapa não encontrado." });
-      const refDate = req.query.data ? new Date(`${req.query.data}T12:00:00Z`) : new Date();
-      const safeRef = Number.isNaN(refDate.getTime()) ? new Date() : refDate;
+      const safeRef = resolveRefDate(req);
       const calculo = computeFullChart(mapa, safeRef);
       const dados = calculateCareerAndWealth(calculo, mapa, safeRef);
       res.json({ ok: true, ...dados });
     } catch (err) {
-      console.error("[GET /api/mapas/:id/carreira-riqueza]", err);
+      console.error("[ALL /api/mapas/:id/carreira-riqueza]", err);
       res.status(500).json({ ok: false, error: err.message || "Falha ao calcular Carreira & Riqueza." });
     }
   });
 
-  /* 4. Revolução Lunar Mensal (al-Taḥwīl al-Shahrī) */
-  router.get("/api/mapas/:id/revolucao-lunar", (req, res) => {
+  /* 4. Revolução Lunar Mensal (al-Taḥwīl al-Shahrī) — Stateless (GET ou POST com mapaJson) */
+  router.all("/api/mapas/:id/revolucao-lunar", (req, res) => {
     try {
-      const mapa = dbProxy.buscarPorId(req.params.id);
+      const mapa = resolveMapaStateless(req, dbProxy);
       if (!mapa) return res.status(404).json({ ok: false, error: "Mapa não encontrado." });
-      const refDate = req.query.data ? new Date(`${req.query.data}T12:00:00Z`) : new Date();
-      const safeRef = Number.isNaN(refDate.getTime()) ? new Date() : refDate;
+      const safeRef = resolveRefDate(req);
       const calculo = computeFullChart(mapa, safeRef);
       const dados = calculateLunarReturn(calculo, mapa, safeRef);
       res.json({ ok: true, ...dados });
     } catch (err) {
-      console.error("[GET /api/mapas/:id/revolucao-lunar]", err);
+      console.error("[ALL /api/mapas/:id/revolucao-lunar]", err);
       res.status(500).json({ ok: false, error: err.message || "Falha ao calcular Revolução Lunar." });
     }
   });
@@ -137,13 +153,27 @@ module.exports = function createComplementosRouter(dbProxy, computeFullChart) {
 
   /* 6. Configuração de PDF Modular */
   router.post("/api/pdf-modular/config", (req, res) => {
-    const allowed = ["natal", "casas", "aspectos", "previsoes", "relacionamentos", "vitalidade"];
+    const allowed = [
+      "capa",
+      "natal",
+      "firdaria",
+      "profeccoes",
+      "revolucao_solar",
+      "revolucao_lunar",
+      "estrelas_fixas",
+      "relacionamentos",
+      "casas",
+      "aspectos",
+      "previsoes",
+      "vitalidade"
+    ];
     const requested = Array.isArray(req.body?.sections) ? req.body.sections : allowed;
     const sections = requested.filter((s) => allowed.includes(s));
+    const finalSections = sections.length ? sections : ["capa", "natal"];
     res.json({
       ok: true,
-      sections: sections.length ? sections : ["natal"],
-      queryParam: encodeURIComponent((sections.length ? sections : ["natal"]).join(","))
+      sections: finalSections,
+      queryParam: encodeURIComponent(finalSections.join(","))
     });
   });
 

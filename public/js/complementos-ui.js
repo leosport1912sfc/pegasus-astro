@@ -213,14 +213,23 @@ window.ComplementosUI = (() => {
     const mapas = window.State?.mapas?.length ? window.State.mapas : readLocalMapas();
     const eventos = JSON.parse(localStorage.getItem(STORAGE_KEY_EVENTOS) || "{}");
     const horarias = readLocalHorarias();
+    const retificacaoLocal = {};
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && /retific/i.test(k)) {
+        try { retificacaoLocal[k] = JSON.parse(localStorage.getItem(k)); }
+        catch (_) { retificacaoLocal[k] = localStorage.getItem(k); }
+      }
+    }
     const payload = {
       app: "Pégasus Astrologia Árabe & Medieval",
-      versao: "2.1",
+      versao: "2.2",
       exportadoEm: new Date().toISOString(),
       totalMapas: mapas.length,
       totalHorarias: horarias.length,
       mapas,
       diarioEventos: eventos,
+      retificacaoEventos: retificacaoLocal,
       cartasHorarias: horarias
     };
 
@@ -266,6 +275,12 @@ window.ComplementosUI = (() => {
         if (data.diarioEventos && typeof data.diarioEventos === "object") {
           const evAtuais = JSON.parse(localStorage.getItem(STORAGE_KEY_EVENTOS) || "{}");
           localStorage.setItem(STORAGE_KEY_EVENTOS, JSON.stringify({ ...evAtuais, ...data.diarioEventos }));
+        }
+
+        if (data.retificacaoEventos && typeof data.retificacaoEventos === "object") {
+          for (const [k, v] of Object.entries(data.retificacaoEventos)) {
+            localStorage.setItem(k, typeof v === "string" ? v : JSON.stringify(v));
+          }
         }
 
         let horAdicionadas = 0;
@@ -533,17 +548,19 @@ window.ComplementosUI = (() => {
               </div>
             </div>
             <div class="qe-card" style="background:var(--bg-elevated);">
-              <h4>Exportação PDF Modular</h4>
-              <p class="muted" style="font-size:0.8rem; margin:6px 0 8px;">Mapa ativo: <strong>${mapaAtivo ? escapeHtml(mapaAtivo.nome) : "—"}</strong>. Escolha quais blocos entram no relatório impresso:</p>
+              <h4>O que incluir neste PDF? (PDF Modular)</h4>
+              <p class="muted" style="font-size:0.8rem; margin:6px 0 8px;">Mapa ativo: <strong>${mapaAtivo ? escapeHtml(mapaAtivo.nome) : "—"}</strong>. Monte um dossiê sob medida:</p>
               <div style="display:flex; flex-direction:column; gap:5px; font-size:0.82rem;">
-                <label><input type="checkbox" name="pdf-sec" value="natal" checked /> Pilares Estruturais &amp; Planetas (Caps. 1–4)</label>
-                <label><input type="checkbox" name="pdf-sec" value="casas" checked /> As 12 Casas, Estrelas &amp; Partes (Cap. 5)</label>
-                <label><input type="checkbox" name="pdf-sec" value="aspectos" checked /> Aspectos, Recepção &amp; Contraste (Cap. 6)</label>
-                <label><input type="checkbox" name="pdf-sec" value="relacionamentos" checked /> Relacionamentos, Carreira &amp; Raízes (Cap. 7)</label>
-                <label><input type="checkbox" name="pdf-sec" value="vitalidade" checked /> Corpo Físico, Saúde &amp; Extras (Caps. 8–9)</label>
-                <label><input type="checkbox" name="pdf-sec" value="previsoes" checked /> Previsões: Firdaria, Profecções, RS &amp; 12 Meses (Caps. 10–11)</label>
+                <label><input type="checkbox" name="pdf-sec" value="capa" checked /> Capa &amp; Visão do Céu</label>
+                <label><input type="checkbox" name="pdf-sec" value="natal" checked /> Carta Natal (Pilares &amp; Planetas · Caps. 1–4)</label>
+                <label><input type="checkbox" name="pdf-sec" value="firdaria" checked /> Firdaria &amp; Retornos Planetários (Cap. 10)</label>
+                <label><input type="checkbox" name="pdf-sec" value="profeccoes" checked /> Profecções Anuais (Cap. 11)</label>
+                <label><input type="checkbox" name="pdf-sec" value="revolucao_solar" checked /> Revolução Solar (Cap. 11)</label>
+                <label><input type="checkbox" name="pdf-sec" value="revolucao_lunar" /> Revolução Lunar</label>
+                <label><input type="checkbox" name="pdf-sec" value="estrelas_fixas" checked /> Estrelas Fixas &amp; Partes Árabes (Cap. 5)</label>
+                <label><input type="checkbox" name="pdf-sec" value="relacionamentos" /> Relacionamentos, Carreira &amp; Raízes (Cap. 7)</label>
               </div>
-              <button type="button" class="btn btn-sm btn-primary" id="btn-pdf-modular-go" style="margin-top:10px;">🖨 Abrir PDF Modular</button>
+              <button type="button" class="btn btn-sm btn-primary" id="btn-pdf-modular-go" style="margin-top:10px;">🖨 Gerar PDF Modular</button>
             </div>
           </div>
         `}
@@ -663,11 +680,22 @@ window.ComplementosUI = (() => {
     // Evento: Backup & PDF Modular
     overlay.querySelector("#btn-comp-export-json")?.addEventListener("click", exportarBackupJson);
     overlay.querySelector("#inp-comp-import-json")?.addEventListener("change", (e) => importarBackupJson(e.target.files?.[0]));
-    overlay.querySelector("#btn-pdf-modular-go")?.addEventListener("click", () => {
+    overlay.querySelector("#btn-pdf-modular-go")?.addEventListener("click", async () => {
       if (!mapaAtivo) return alert("Selecione um mapa para exportar o PDF.");
-      const secs = [...overlay.querySelectorAll('input[name="pdf-sec"]:checked')].map((el) => el.value);
-      const q = encodeURIComponent((secs.length ? secs : ["natal"]).join(","));
-      window.open(`/relatorio/${encodeURIComponent(mapaAtivo.id)}?sections=${q}`, "_blank");
+      const sections = [...overlay.querySelectorAll('input[name="pdf-sec"]:checked')].map((el) => el.value);
+      if (!sections.length) return alert("Selecione ao menos uma seção para incluir no PDF.");
+      try {
+        const resp = await fetch("/api/pdf-modular/config", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sections })
+        });
+        const cfg = resp.ok ? await resp.json() : { queryParam: encodeURIComponent(sections.join(",")) };
+        window.open(`/relatorio/${encodeURIComponent(mapaAtivo.id)}?sections=${cfg.queryParam}`, "_blank");
+      } catch (_) {
+        const q = encodeURIComponent(sections.join(","));
+        window.open(`/relatorio/${encodeURIComponent(mapaAtivo.id)}?sections=${q}`, "_blank");
+      }
     });
   }
 

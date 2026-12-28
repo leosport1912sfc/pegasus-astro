@@ -1,3 +1,4 @@
+const { getFirdariaAtAge } = require("./time-lords");
 const Astronomy = require("astronomy-engine");
 const { norm360, getPlanetLon, calcAngles } = require("./ephemeris");
 const { SIGNS, TRIPLICITY, decomposeLon, getDignityRulersAt, calcTwelfthPart } = require("./traditional");
@@ -2463,25 +2464,8 @@ function calcHistoricalInterChartContacts(calcA, mapaA, calcB, mapaB, lotsA, lot
         }
     }
 
-    // Firdaria Coincidente (100% clássica árabe · Abū Maʿshar): ativações simultâneas de Vênus, Júpiter ou Regentes C7
-    const firdByAge = (ageY, seita) => {
-        const seq = seita === "Diurna"
-            ? [["Sol", 10], ["Vênus", 8], ["Mercúrio", 13], ["Lua", 9], ["Saturno", 11], ["Júpiter", 12], ["Marte", 7], ["Nodo Norte", 3], ["Nodo Sul", 2]]
-            : [["Lua", 9], ["Saturno", 11], ["Júpiter", 12], ["Marte", 7], ["Sol", 10], ["Vênus", 8], ["Mercúrio", 13], ["Nodo Norte", 3], ["Nodo Sul", 2]];
-        const ord = ["Sol", "Vênus", "Mercúrio", "Lua", "Saturno", "Júpiter", "Marte"];
-        const c = ((ageY % 75) + 75) % 75;
-        let acc = 0;
-        for (const [pM, dur] of seq) {
-            if (c >= acc && c < acc + dur) {
-                if (pM.startsWith("Nodo")) return { maior: pM, sub: pM };
-                const idxIni = ord.indexOf(pM);
-                const subIdx = Math.min(6, Math.floor((c - acc) / (dur / 7)));
-                return { maior: pM, sub: ord[(idxIni + subIdx) % 7] };
-            }
-            acc += dur;
-        }
-        return { maior: "Sol", sub: "Sol" };
-    };
+    // Firdaria Coincidente (módulo compartilhado engine/time-lords.js · Abū Maʿshar)
+    const firdByAge = (ageY, seita) => getFirdariaAtAge(ageY, seita || "Diurna", "abumashar");
 
     const sigsFirdA = new Set(["Vênus", "Júpiter", reg7A]);
     const sigsFirdB = new Set(["Vênus", "Júpiter", reg7B]);
@@ -3328,11 +3312,84 @@ function calculateSynastryAndSynchrony(calcA, mapaA, calcB, mapaB, refDate = new
 
     const rsSyncNotas = [];
     const rsA = calcA.revolucaoSolar, rsB = calcB.revolucaoSolar;
+    let revolucaoSolarComparada = null;
     if (rsA && rsB) {
+        const ANG_SET = new Set([1, 4, 7, 10]);
         const venRSA = (rsA.planetasSR || []).find((p) => p.nome === "Vênus");
         const venRSB = (rsB.planetasSR || []).find((p) => p.nome === "Vênus");
-        if (venRSA && [1, 4, 7, 10].includes(Number(venRSA.casaSR))) rsSyncNotas.push(`Vênus angular (Casa ${venRSA.casaSR}) na Revolução Solar de ${mapaA.nome}.`);
-        if (venRSB && [1, 4, 7, 10].includes(Number(venRSB.casaSR))) rsSyncNotas.push(`Vênus angular (Casa ${venRSB.casaSR}) na Revolução Solar de ${mapaB.nome}.`);
+        const r7RSA = (rsA.planetasSR || []).find((p) => p.nome === reg7A);
+        const r7RSB = (rsB.planetasSR || []).find((p) => p.nome === reg7B);
+
+        const ascSignA = rsA.ascSR?.signo || rsA.ascSigno || "";
+        const ascSignB = rsB.ascSR?.signo || rsB.ascSigno || "";
+        const destaquesRS = [];
+
+        if (ascSignA && ascSignA === ascSignB) {
+            const msg = `Mesmo Ascendente anual (${ascSignA}) na Revolução Solar vigente de ambos.`;
+            rsSyncNotas.push(msg);
+            destaquesRS.push({ tipo: "ASC_IGUAL", titulo: "Mesmo Ascendente Anual", detalhe: msg });
+        }
+
+        const venAngA = Boolean(venRSA && ANG_SET.has(Number(venRSA.casaSR)));
+        const venAngB = Boolean(venRSB && ANG_SET.has(Number(venRSB.casaSR)));
+        if (venAngA) rsSyncNotas.push(`Vênus angular (Casa ${venRSA.casaSR}) na Revolução Solar de ${mapaA.nome}.`);
+        if (venAngB) rsSyncNotas.push(`Vênus angular (Casa ${venRSB.casaSR}) na Revolução Solar de ${mapaB.nome}.`);
+        if (venAngA && venAngB) {
+            destaquesRS.push({
+                tipo: "VENUS_ANGULAR_DUPLA",
+                titulo: "Vênus Angular Simultânea",
+                detalhe: `Vênus está angular em ambos os mapas anuais (Casa ${venRSA.casaSR} em ${mapaA.nome} e Casa ${venRSB.casaSR} em ${mapaB.nome}).`
+            });
+        }
+
+        const r7AngA = Boolean(r7RSA && ANG_SET.has(Number(r7RSA.casaSR)));
+        const r7AngB = Boolean(r7RSB && ANG_SET.has(Number(r7RSB.casaSR)));
+        if (r7AngA && r7AngB) {
+            const msg = `Regentes da Casa 7 angulares simultaneamente: ${reg7A} (Casa ${r7RSA.casaSR} em ${mapaA.nome}) e ${reg7B} (Casa ${r7RSB.casaSR} em ${mapaB.nome}).`;
+            rsSyncNotas.push(msg);
+            destaquesRS.push({ tipo: "REG7_ANGULAR_DUPLO", titulo: "Regentes da Casa 7 Angulares", detalhe: msg });
+        }
+
+        const lotesRSA = rsA.lotesSR || rsA.partesSR || [];
+        const lotesRSB = rsB.lotesSR || rsB.partesSR || [];
+        for (const lA of lotesRSA) {
+            if (typeof lA.lon !== "number") continue;
+            for (const lB of lotesRSB) {
+                if (typeof lB.lon !== "number") continue;
+                const orb = angularDiff(lA.lon, lB.lon);
+                if (orb <= 3.0) {
+                    const msg = `${lA.nome} (RS ${mapaA.nome}) sobrepõe ${lB.nome} (RS ${mapaB.nome}) com orbe de ${orb.toFixed(2)}°.`;
+                    destaquesRS.push({ tipo: "LOTE_RS_SOBREPOSTO", titulo: "Sobreposição de Lotes da RS", detalhe: msg });
+                }
+            }
+        }
+
+        revolucaoSolarComparada = {
+            ano: rsA.ano || refDate.getUTCFullYear(),
+            pessoaA: {
+                nome: mapaA.nome,
+                dataBR: rsA.dataBR || "",
+                ascendente: rsA.ascSR?.formatado || ascSignA,
+                ascSigno: ascSignA,
+                venusCasaSR: venRSA?.casaSR || null,
+                venusAngular: venAngA,
+                regente7: reg7A,
+                regente7CasaSR: r7RSA?.casaSR || null,
+                regente7Angular: r7AngA
+            },
+            pessoaB: {
+                nome: mapaB.nome,
+                dataBR: rsB.dataBR || "",
+                ascendente: rsB.ascSR?.formatado || ascSignB,
+                ascSigno: ascSignB,
+                venusCasaSR: venRSB?.casaSR || null,
+                venusAngular: venAngB,
+                regente7: reg7B,
+                regente7CasaSR: r7RSB?.casaSR || null,
+                regente7Angular: r7AngB
+            },
+            destaques: destaquesRS
+        };
     }
 
     const bodyMap = { Sol: "Sun", Mercúrio: "Mercury", Vênus: "Venus", Marte: "Mars", Júpiter: "Jupiter", Saturno: "Saturn" };
@@ -3615,6 +3672,7 @@ function calculateSynastryAndSynchrony(calcA, mapaA, calcB, mapaB, refDate = new
         direcoesRomanceB: indB.direcoesRomance,
         direcoesRomanceComparativo,
         sincroniaRevolucaoSolar: rsSyncNotas,
+        revolucaoSolarComparada,
         notaGatilhoDiario: REL_DICT.sinastria_temporal_sincronia.gatilho_diario_transito,
         calendarioConvergencia,
         pilaresClassicos4: generateTraditionalSynastryReport(calcA, mapaA, calcB, mapaB, lotsA, lotsB),

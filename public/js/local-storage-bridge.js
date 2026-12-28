@@ -436,7 +436,7 @@
             return jsonResponse(lista[idx]);
         }
 
-        // 4. ROTAS DE CÁLCULO (/api/mapas/:id/...) — anexa o(s) mapa(s) no header X-Pegasus-Mapas
+        // 4. ROTAS DE CÁLCULO (/api/mapas/:id/...) — anexa o(s) mapa(s) no header e, nas rotas stateless, no body POST
         const matchCalc = path.match(/^\/api\/mapas\/([^/]+)\//);
         if (matchCalc) {
             const lista = readMapas() || [];
@@ -448,7 +448,22 @@
             if (needed.length) {
                 const headers = new Headers(init.headers || {});
                 headers.set("X-Pegasus-Mapas", encodeUtf8Base64(needed));
-                init = { ...init, headers };
+
+                const isStatelessBodyRoute = /\/(revolucao-lunar|carreira-riqueza|vitalidade)$/.test(path);
+                if (isStatelessBodyRoute) {
+                    let bodyObj = {};
+                    if (init.body && typeof init.body === "string") {
+                        try { bodyObj = JSON.parse(init.body); } catch (_) { }
+                    }
+                    if (!bodyObj.data && url.searchParams.get("data")) {
+                        bodyObj.data = url.searchParams.get("data");
+                    }
+                    bodyObj.mapaJson = bodyObj.mapaJson || needed[0];
+                    headers.set("Content-Type", "application/json");
+                    init = { ...init, method: "POST", headers, body: JSON.stringify(bodyObj) };
+                } else {
+                    init = { ...init, headers };
+                }
             }
         }
 

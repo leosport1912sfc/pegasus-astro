@@ -31,12 +31,23 @@ const { buildCeuHojeExtra } = require("../engine/ceu-hoje-extra");
 module.exports = function createModulosAvancadosRouter(db, computeFullChart) {
     const router = express.Router();
 
-    /* VITALIDADE & LONGEVIDADE */
-    router.get("/:id/vitalidade", (req, res) => {
+    /* VITALIDADE & LONGEVIDADE — Stateless (GET ou POST com mapaJson) */
+    router.all("/:id/vitalidade", (req, res) => {
         try {
-            const mapa = db.buscarPorId(req.params.id);
+            let mapa = null;
+            if (req.body?.mapaJson) {
+                try {
+                    mapa = typeof req.body.mapaJson === "string"
+                        ? JSON.parse(req.body.mapaJson)
+                        : req.body.mapaJson;
+                } catch (_) {
+                    mapa = null;
+                }
+            }
+            if (!mapa) mapa = db.buscarPorId(req.params.id);
             if (!mapa) return res.status(404).json({ erro: "Mapa não encontrado." });
-            const refDate = req.query.data ? new Date(`${req.query.data}T12:00:00Z`) : new Date();
+            const dataStr = req.body?.data || req.query?.data;
+            const refDate = dataStr ? new Date(`${dataStr}T12:00:00Z`) : new Date();
             const safeDate = Number.isNaN(refDate.getTime()) ? new Date() : refDate;
             const c = computeFullChart(mapa, safeDate);
             res.json(calculateLongevityAnalysis(c, mapa, safeDate));

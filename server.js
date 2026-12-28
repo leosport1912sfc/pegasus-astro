@@ -686,11 +686,17 @@ app.all("/relatorio/:id", (req, res) => {
   // PDF Modular: lê ?sections=natal,casas,aspectos,relacionamentos,vitalidade,previsoes
   const rawSections = String(req.query?.sections || req.body?.sections || "").trim();
   const SECTION_MAP = {
+    capa: ["sec-intro", "sec-visao"],
     natal: ["sec-intro", "sec-visao", "sec-cap1", "sec-cap2", "sec-cap3", "sec-cap4"],
     casas: ["sec-cap5"],
+    estrelas_fixas: ["sec-cap5"],
     aspectos: ["sec-cap6"],
     relacionamentos: ["sec-cap7"],
     vitalidade: ["sec-cap8", "sec-cap9"],
+    firdaria: ["sec-cap10"],
+    profeccoes: ["sec-cap11"],
+    revolucao_solar: ["sec-cap11"],
+    revolucao_lunar: ["sec-cap11"],
     previsoes: ["sec-cap10", "sec-cap11"]
   };
   let allowedSecIds = null;
