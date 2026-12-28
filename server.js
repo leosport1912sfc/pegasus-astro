@@ -217,7 +217,7 @@ function computeFullChart(mapa, refDate = new Date(), options = {}) {
    GRÁFICO HORIZONTAL DO ALMUTEN FIGURIS (SVG)
    ========================================================================== */
 function buildAlmutenChartSVG(ranking, theme = "light") {
-  const isDark = theme === "dark";
+  const isDark = theme !== "light";
   const order = ["Vênus", "Júpiter", "Lua", "Mercúrio", "Saturno", "Marte", "Sol"];
   const mapPts = Object.fromEntries((ranking || []).map((r) => [r.planeta, r.pontos]));
   const sortedTop = [...(ranking || [])].sort((a, b) => b.pontos - a.pontos);
@@ -624,19 +624,87 @@ app.all("/relatorio/:id", (req, res) => {
 
   const cParaSvg = { ...c, nomeMapa: mapa.nome, estrelasConjuncoes: estrelasFiltradas };
 
-  const theme = req.query.theme === "dark" ? "dark" : "light";
-  const isDark = theme === "dark";
-  const bgSolid = isDark ? "#1b2538" : "#efe5cc";
-  const bgViewport = isDark ? "#121a29" : "#dfd2b2";
-  const pageNumColor = isDark ? "#e2b85c" : "#7d5313";
-  const pageBorderScreen = isDark ? "rgba(226, 178, 86, 0.52)" : "rgba(154, 114, 46, 0.48)";
-  const cronoTagColor = isDark ? "#e8c16d" : "#8b5e2b";
-  const zebraBg = isDark ? "rgba(255, 255, 255, 0.03)" : "rgba(154, 114, 46, 0.045)";
-  const thBg = isDark ? "rgba(226, 178, 86, 0.14)" : "rgba(154, 114, 46, 0.12)";
-  const tableBorder = isDark ? "rgba(226, 178, 86, 0.24)" : "rgba(154, 114, 46, 0.28)";
-
-  const starStroke = isDark ? "%23e2b85c" : "%239a722e";
-  const starDot = isDark ? "%23fff6e0" : "%237d5313";
+  const PDF_THEMES = {
+    light: {
+      isDark: false, bgSolid: "#efe5cc", bgViewport: "#dfd2b2",
+      cardBg: "rgba(252, 249, 242, 0.94)", elevBg: "rgba(236, 226, 200, 0.78)",
+      blockBg: "rgba(255, 250, 238, 0.72)", monthBg: "rgba(252, 249, 242, 0.94)",
+      textPrimary: "#241d15", textMuted: "#5e4e39",
+      accent: "#a2711f", accentStrong: "#6e480c", accentSoft: "rgba(156, 108, 28, 0.12)",
+      pageNumColor: "#7d5313", pageBorderScreen: "rgba(154, 114, 46, 0.48)",
+      cronoTagColor: "#8b5e2b", zebraBg: "rgba(154, 114, 46, 0.045)",
+      thBg: "rgba(154, 114, 46, 0.13)", tableBorder: "rgba(154, 114, 46, 0.30)",
+      monthBorder: "#d5c5a3", monthHeadBorder: "#e3d6bc", monthDash: "#dfd1b6",
+      okCol: "#186b3b", warnCol: "#ad2820",
+      starStroke: "%239a722e", starDot: "%237d5313"
+    },
+    dark: {
+      isDark: true, bgSolid: "#1b2538", bgViewport: "#121a29",
+      cardBg: "rgba(33, 46, 70, 0.92)", elevBg: "rgba(42, 58, 86, 0.88)",
+      blockBg: "rgba(33, 46, 70, 0.60)", monthBg: "rgba(25, 43, 72, 0.88)",
+      textPrimary: "#f2ede2", textMuted: "#bcc8dc",
+      accent: "#d4a64e", accentStrong: "#f0d58e", accentSoft: "rgba(212, 166, 78, 0.16)",
+      pageNumColor: "#e2b85c", pageBorderScreen: "rgba(226, 178, 86, 0.52)",
+      cronoTagColor: "#e8c16d", zebraBg: "rgba(255, 255, 255, 0.03)",
+      thBg: "rgba(226, 178, 86, 0.14)", tableBorder: "rgba(226, 178, 86, 0.25)",
+      monthBorder: "rgba(226, 178, 86, 0.28)", monthHeadBorder: "rgba(226, 178, 86, 0.22)", monthDash: "rgba(226, 178, 86, 0.24)",
+      okCol: "#45dfa8", warnCol: "#f87878",
+      starStroke: "%23e2b85c", starDot: "%23fff6e0"
+    },
+    obsidian: {
+      isDark: true, bgSolid: "#090c12", bgViewport: "#05070a",
+      cardBg: "rgba(16, 20, 30, 0.95)", elevBg: "rgba(22, 28, 42, 0.92)",
+      blockBg: "rgba(18, 23, 34, 0.72)", monthBg: "rgba(16, 21, 32, 0.92)",
+      textPrimary: "#f6f2e9", textMuted: "#a8b1c4",
+      accent: "#e0a82e", accentStrong: "#f8d47a", accentSoft: "rgba(224, 168, 46, 0.17)",
+      pageNumColor: "#f8d47a", pageBorderScreen: "rgba(224, 168, 46, 0.56)",
+      cronoTagColor: "#f5cc6c", zebraBg: "rgba(255, 255, 255, 0.025)",
+      thBg: "rgba(224, 168, 46, 0.15)", tableBorder: "rgba(224, 168, 46, 0.26)",
+      monthBorder: "rgba(224, 168, 46, 0.30)", monthHeadBorder: "rgba(224, 168, 46, 0.24)", monthDash: "rgba(224, 168, 46, 0.25)",
+      okCol: "#4cc38a", warnCol: "#f07167",
+      starStroke: "%23f5d487", starDot: "%23fff6e0"
+    },
+    emerald: {
+      isDark: true, bgSolid: "#071a17", bgViewport: "#04110f",
+      cardBg: "rgba(12, 38, 33, 0.94)", elevBg: "rgba(17, 50, 44, 0.92)",
+      blockBg: "rgba(13, 40, 35, 0.68)", monthBg: "rgba(12, 36, 31, 0.90)",
+      textPrimary: "#f2f6f3", textMuted: "#9ec0b7",
+      accent: "#d8b46a", accentStrong: "#f2d99d", accentSoft: "rgba(216, 180, 106, 0.18)",
+      pageNumColor: "#f2d99d", pageBorderScreen: "rgba(216, 180, 106, 0.54)",
+      cronoTagColor: "#ead092", zebraBg: "rgba(158, 230, 207, 0.035)",
+      thBg: "rgba(216, 180, 106, 0.15)", tableBorder: "rgba(216, 180, 106, 0.26)",
+      monthBorder: "rgba(216, 180, 106, 0.30)", monthHeadBorder: "rgba(216, 180, 106, 0.24)", monthDash: "rgba(216, 180, 106, 0.25)",
+      okCol: "#52d19a", warnCol: "#ec776b",
+      starStroke: "%239ee6cf", starDot: "%23f2d99d"
+    },
+    twilight: {
+      isDark: true, bgSolid: "#120d24", bgViewport: "#0b0817",
+      cardBg: "rgba(30, 23, 56, 0.94)", elevBg: "rgba(40, 31, 74, 0.92)",
+      blockBg: "rgba(32, 24, 60, 0.68)", monthBg: "rgba(27, 21, 52, 0.90)",
+      textPrimary: "#f5f2ff", textMuted: "#bab2da",
+      accent: "#d9a86c", accentStrong: "#f3d2a4", accentSoft: "rgba(196, 181, 253, 0.18)",
+      pageNumColor: "#f3d2a4", pageBorderScreen: "rgba(196, 181, 253, 0.52)",
+      cronoTagColor: "#e6c3ff", zebraBg: "rgba(196, 181, 253, 0.04)",
+      thBg: "rgba(196, 181, 253, 0.15)", tableBorder: "rgba(196, 181, 253, 0.26)",
+      monthBorder: "rgba(196, 181, 253, 0.30)", monthHeadBorder: "rgba(196, 181, 253, 0.24)", monthDash: "rgba(196, 181, 253, 0.25)",
+      okCol: "#5cd4a2", warnCol: "#f27b7b",
+      starStroke: "%23dcd2ff", starDot: "%23f3d2a4"
+    }
+  };
+  const reqTheme = String(req.query.theme || "light").toLowerCase();
+  const theme = PDF_THEMES[reqTheme] ? reqTheme : "light";
+  const tp = PDF_THEMES[theme];
+  const isDark = tp.isDark;
+  const bgSolid = tp.bgSolid;
+  const bgViewport = tp.bgViewport;
+  const pageNumColor = tp.pageNumColor;
+  const pageBorderScreen = tp.pageBorderScreen;
+  const cronoTagColor = tp.cronoTagColor;
+  const zebraBg = tp.zebraBg;
+  const thBg = tp.thBg;
+  const tableBorder = tp.tableBorder;
+  const starStroke = tp.starStroke;
+  const starDot = tp.starDot;
   const starBgSvg = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none'%3E%3Cpath d='M24 18 L25.2 21.8 L29 23 L25.2 24.2 L24 28 L22.8 24.2 L19 23 L22.8 21.8 Z' fill='${starStroke}' fill-opacity='${isDark ? "0.18" : "0.13"}'/%3E%3Cpath d='M92 78 L93 81 L96 82 L93 83 L92 86 L91 83 L88 82 L91 81 Z' fill='${starStroke}' fill-opacity='${isDark ? "0.15" : "0.11"}'/%3E%3Ccircle cx='68' cy='28' r='1.1' fill='${starDot}' fill-opacity='${isDark ? "0.18" : "0.12"}'/%3E%3Ccircle cx='18' cy='88' r='1.0' fill='${starDot}' fill-opacity='${isDark ? "0.14" : "0.10"}'/%3E%3Ccircle cx='104' cy='24' r='0.9' fill='${starStroke}' fill-opacity='${isDark ? "0.16" : "0.10"}'/%3E%3Ccircle cx='54' cy='96' r='1.1' fill='${starDot}' fill-opacity='${isDark ? "0.14" : "0.10"}'/%3E%3C/g%3E%3C/svg%3E")`;
   const listaPlanetas = Object.values(c.planetas);
 
@@ -746,6 +814,7 @@ app.all("/relatorio/:id", (req, res) => {
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Cormorant+Garamond:ital,wght@0,500;0,700;1,500&family=EB+Garamond:ital,wght@0,400;0,600;1,400&family=Inter:wght@400;500;600;700&family=Lora:ital,wght@0,400;0,600;1,400&family=Noto+Sans+Symbols+2&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/styles.css" />
+  <link rel="stylesheet" href="/css/polish.css" />
   <style>
     :root {
       --cms-font-heading: ${st.fontHeading || "Georgia, serif"};
@@ -820,7 +889,7 @@ app.all("/relatorio/:id", (req, res) => {
     .toc-page { font-weight: 700; color: var(--accent-strong); min-width: 26px; text-align: right; }
 
     .editorial-block {
-      background: ${isDark ? "rgba(33, 46, 70, 0.56)" : "rgba(255, 250, 238, 0.68)"};
+      background: ${tp.blockBg};
       border: 1px solid ${tableBorder};
       border-left: 3.5px solid var(--accent);
       border-radius: 0 8px 8px 0;
@@ -973,10 +1042,10 @@ app.all("/relatorio/:id", (req, res) => {
       display: block;
     }
     .pdf-month-card {
-      border: 1px solid ${isDark ? "rgba(226, 178, 86, 0.28)" : "#d5c5a3"};
-      border-left: 3px solid ${isDark ? "#d4a94e" : "#9a7b4f"};
-      background: ${isDark ? "rgba(25, 43, 72, 0.88)" : "rgba(252, 249, 242, 0.94)"};
-      color: ${isDark ? "#edf2f7" : "#241d15"};
+      border: 1px solid ${tp.monthBorder};
+      border-left: 3px solid ${tp.accent};
+      background: ${tp.monthBg};
+      color: ${tp.textPrimary};
       border-radius: 6px;
       padding: 6.5px 10px;
       margin-bottom: 7.5px;
@@ -990,17 +1059,17 @@ app.all("/relatorio/:id", (req, res) => {
       justify-content: space-between;
       align-items: baseline;
       gap: 8px;
-      border-bottom: 1px solid ${isDark ? "rgba(226, 178, 86, 0.22)" : "#e3d6bc"};
+      border-bottom: 1px solid ${tp.monthHeadBorder};
       padding-bottom: 3px;
       margin-bottom: 4px;
       font-weight: 700;
       font-size: 8.8pt;
-      color: ${isDark ? "#e8c16d" : "#7c5c2e"};
+      color: ${tp.cronoTagColor};
     }
     .pdf-month-sub {
       font-weight: 600;
       font-size: 7.6pt;
-      color: ${isDark ? "#b8c7dc" : "#6b5b47"};
+      color: ${tp.textMuted};
       text-align: right;
     }
     .pdf-month-resumo {
@@ -1023,7 +1092,7 @@ app.all("/relatorio/:id", (req, res) => {
       gap: 8px;
       margin-top: 4px;
       padding-top: 4px;
-      border-top: 1px dashed ${isDark ? "rgba(226, 178, 86, 0.24)" : "#dfd1b6"};
+      border-top: 1px dashed ${tp.monthDash};
       font-size: 7.6pt;
       line-height: 1.26;
     }

@@ -254,25 +254,94 @@ window.GuiasAbasUI = (() => {
 
         const mapaMeta = document.getElementById("active-map-meta")?.textContent || "";
         const selOpt = document.getElementById("select-mapa-ativo")?.selectedOptions?.[0]?.textContent || "Mapa Ativo";
-        const theme = document.documentElement.getAttribute("data-theme") || "light";
-        const isDark = theme !== "light";
+        const PDF_THEMES = {
+    light: {
+      isDark: false, bgSolid: "#efe5cc", bgViewport: "#dfd2b2",
+      cardBg: "rgba(252, 249, 242, 0.94)", elevBg: "rgba(236, 226, 200, 0.78)",
+      blockBg: "rgba(255, 250, 238, 0.72)", monthBg: "rgba(252, 249, 242, 0.94)",
+      textPrimary: "#241d15", textMuted: "#5e4e39",
+      accent: "#a2711f", accentStrong: "#6e480c", accentSoft: "rgba(156, 108, 28, 0.12)",
+      pageNumColor: "#7d5313", pageBorderScreen: "rgba(154, 114, 46, 0.48)",
+      cronoTagColor: "#8b5e2b", zebraBg: "rgba(154, 114, 46, 0.045)",
+      thBg: "rgba(154, 114, 46, 0.13)", tableBorder: "rgba(154, 114, 46, 0.30)",
+      monthBorder: "#d5c5a3", monthHeadBorder: "#e3d6bc", monthDash: "#dfd1b6",
+      okCol: "#186b3b", warnCol: "#ad2820",
+      starStroke: "%239a722e", starDot: "%237d5313"
+    },
+    dark: {
+      isDark: true, bgSolid: "#1b2538", bgViewport: "#121a29",
+      cardBg: "rgba(33, 46, 70, 0.92)", elevBg: "rgba(42, 58, 86, 0.88)",
+      blockBg: "rgba(33, 46, 70, 0.60)", monthBg: "rgba(25, 43, 72, 0.88)",
+      textPrimary: "#f2ede2", textMuted: "#bcc8dc",
+      accent: "#d4a64e", accentStrong: "#f0d58e", accentSoft: "rgba(212, 166, 78, 0.16)",
+      pageNumColor: "#e2b85c", pageBorderScreen: "rgba(226, 178, 86, 0.52)",
+      cronoTagColor: "#e8c16d", zebraBg: "rgba(255, 255, 255, 0.03)",
+      thBg: "rgba(226, 178, 86, 0.14)", tableBorder: "rgba(226, 178, 86, 0.25)",
+      monthBorder: "rgba(226, 178, 86, 0.28)", monthHeadBorder: "rgba(226, 178, 86, 0.22)", monthDash: "rgba(226, 178, 86, 0.24)",
+      okCol: "#45dfa8", warnCol: "#f87878",
+      starStroke: "%23e2b85c", starDot: "%23fff6e0"
+    },
+    obsidian: {
+      isDark: true, bgSolid: "#090c12", bgViewport: "#05070a",
+      cardBg: "rgba(16, 20, 30, 0.95)", elevBg: "rgba(22, 28, 42, 0.92)",
+      blockBg: "rgba(18, 23, 34, 0.72)", monthBg: "rgba(16, 21, 32, 0.92)",
+      textPrimary: "#f6f2e9", textMuted: "#a8b1c4",
+      accent: "#e0a82e", accentStrong: "#f8d47a", accentSoft: "rgba(224, 168, 46, 0.17)",
+      pageNumColor: "#f8d47a", pageBorderScreen: "rgba(224, 168, 46, 0.56)",
+      cronoTagColor: "#f5cc6c", zebraBg: "rgba(255, 255, 255, 0.025)",
+      thBg: "rgba(224, 168, 46, 0.15)", tableBorder: "rgba(224, 168, 46, 0.26)",
+      monthBorder: "rgba(224, 168, 46, 0.30)", monthHeadBorder: "rgba(224, 168, 46, 0.24)", monthDash: "rgba(224, 168, 46, 0.25)",
+      okCol: "#4cc38a", warnCol: "#f07167",
+      starStroke: "%23f5d487", starDot: "%23fff6e0"
+    },
+    emerald: {
+      isDark: true, bgSolid: "#071a17", bgViewport: "#04110f",
+      cardBg: "rgba(12, 38, 33, 0.94)", elevBg: "rgba(17, 50, 44, 0.92)",
+      blockBg: "rgba(13, 40, 35, 0.68)", monthBg: "rgba(12, 36, 31, 0.90)",
+      textPrimary: "#f2f6f3", textMuted: "#9ec0b7",
+      accent: "#d8b46a", accentStrong: "#f2d99d", accentSoft: "rgba(216, 180, 106, 0.18)",
+      pageNumColor: "#f2d99d", pageBorderScreen: "rgba(216, 180, 106, 0.54)",
+      cronoTagColor: "#ead092", zebraBg: "rgba(158, 230, 207, 0.035)",
+      thBg: "rgba(216, 180, 106, 0.15)", tableBorder: "rgba(216, 180, 106, 0.26)",
+      monthBorder: "rgba(216, 180, 106, 0.30)", monthHeadBorder: "rgba(216, 180, 106, 0.24)", monthDash: "rgba(216, 180, 106, 0.25)",
+      okCol: "#52d19a", warnCol: "#ec776b",
+      starStroke: "%239ee6cf", starDot: "%23f2d99d"
+    },
+    twilight: {
+      isDark: true, bgSolid: "#120d24", bgViewport: "#0b0817",
+      cardBg: "rgba(30, 23, 56, 0.94)", elevBg: "rgba(40, 31, 74, 0.92)",
+      blockBg: "rgba(32, 24, 60, 0.68)", monthBg: "rgba(27, 21, 52, 0.90)",
+      textPrimary: "#f5f2ff", textMuted: "#bab2da",
+      accent: "#d9a86c", accentStrong: "#f3d2a4", accentSoft: "rgba(196, 181, 253, 0.18)",
+      pageNumColor: "#f3d2a4", pageBorderScreen: "rgba(196, 181, 253, 0.52)",
+      cronoTagColor: "#e6c3ff", zebraBg: "rgba(196, 181, 253, 0.04)",
+      thBg: "rgba(196, 181, 253, 0.15)", tableBorder: "rgba(196, 181, 253, 0.26)",
+      monthBorder: "rgba(196, 181, 253, 0.30)", monthHeadBorder: "rgba(196, 181, 253, 0.24)", monthDash: "rgba(196, 181, 253, 0.25)",
+      okCol: "#5cd4a2", warnCol: "#f27b7b",
+      starStroke: "%23dcd2ff", starDot: "%23f3d2a4"
+    }
+  };
+        const rawTheme = document.documentElement.getAttribute("data-theme") || "light";
+        const theme = PDF_THEMES[rawTheme] ? rawTheme : "light";
+        const tp = PDF_THEMES[theme];
+        const isDark = tp.isDark;
 
-        const bgSolid = isDark ? "#1b2538" : "#efe5cc";
-        const cardBg = isDark ? "rgba(33, 46, 70, 0.92)" : "rgba(252, 249, 242, 0.94)";
-        const elevBg = isDark ? "rgba(42, 58, 86, 0.88)" : "rgba(236, 226, 200, 0.78)";
-        const textCol = isDark ? "#f2ede2" : "#241d15";
-        const mutedCol = isDark ? "#bcc8dc" : "#5e4e39";
-        const accent = isDark ? "#d4a64e" : "#9c6c1c";
-        const accentStrong = isDark ? "#f0d58e" : "#6e480c";
-        const borderCol = isDark ? "rgba(226, 178, 86, 0.28)" : "rgba(154, 114, 46, 0.34)";
-        const pageNumColor = isDark ? "#e2b85c" : "#7d5313";
-        const okCol = isDark ? "#45dfa8" : "#186b3b";
-        const warnCol = isDark ? "#f87878" : "#ad2820";
-        const zebraBg = isDark ? "rgba(255, 255, 255, 0.03)" : "rgba(154, 114, 46, 0.05)";
-        const thBg = isDark ? "rgba(226, 178, 86, 0.15)" : "rgba(154, 114, 46, 0.13)";
+        const bgSolid = tp.bgSolid;
+        const cardBg = tp.cardBg;
+        const elevBg = tp.elevBg;
+        const textCol = tp.textPrimary;
+        const mutedCol = tp.textMuted;
+        const accent = tp.accent;
+        const accentStrong = tp.accentStrong;
+        const borderCol = tp.tableBorder;
+        const pageNumColor = tp.pageNumColor;
+        const okCol = tp.okCol;
+        const warnCol = tp.warnCol;
+        const zebraBg = tp.zebraBg;
+        const thBg = tp.thBg;
 
-        const starStroke = isDark ? "%23e2b85c" : "%239a722e";
-        const starDot = isDark ? "%23fff6e0" : "%237d5313";
+        const starStroke = tp.starStroke;
+        const starDot = tp.starDot;
         const starBgSvg = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none'%3E%3Cpath d='M24 18 L25.2 21.8 L29 23 L25.2 24.2 L24 28 L22.8 24.2 L19 23 L22.8 21.8 Z' fill='${starStroke}' fill-opacity='${isDark ? "0.18" : "0.13"}'/%3E%3Cpath d='M92 78 L93 81 L96 82 L93 83 L92 86 L91 83 L88 82 L91 81 Z' fill='${starStroke}' fill-opacity='${isDark ? "0.15" : "0.11"}'/%3E%3Ccircle cx='68' cy='28' r='1.1' fill='${starDot}' fill-opacity='${isDark ? "0.18" : "0.12"}'/%3E%3Ccircle cx='18' cy='88' r='1.0' fill='${starDot}' fill-opacity='${isDark ? "0.14" : "0.10"}'/%3E%3C/g%3E%3C/svg%3E")`;
 
         const coverArtMap = {

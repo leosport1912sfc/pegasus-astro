@@ -3275,7 +3275,7 @@ document.getElementById("form-mapa").addEventListener("submit", async (e) => {
 
 document.getElementById("btn-abrir-pdf").addEventListener("click", () => {
   if (!getActiveMap()) return;
-  document.getElementById("pdf-theme").value = State.theme === "light" ? "light" : "dark";
+  document.getElementById("pdf-theme").value = PEGASUS_THEMES[State.theme] ? State.theme : "dark";
   document.getElementById("modal-pdf").classList.remove("hidden");
 });
 

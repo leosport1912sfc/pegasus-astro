@@ -112,7 +112,8 @@ module.exports = function createModulosAvancadosRouter(db, computeFullChart) {
             const safeDate = Number.isNaN(refDate.getTime()) ? new Date() : refDate;
             const c = computeFullChart(mapa, safeDate);
             const extra = buildPrevisoesExtra(c, mapa, safeDate);
-            const theme = (req.query.theme || req.body?.theme) === "dark" ? "dark" : "light";
+            const rawTheme = String(req.query.theme || req.body?.theme || "light").toLowerCase();
+            const theme = ["light", "dark", "obsidian", "emerald", "twilight"].includes(rawTheme) ? rawTheme : "light";
             res.send(buildPredictiveBulletinHTML(mapa, c, extra, { theme }));
         } catch (err) {
             res.status(500).send(`Erro ao gerar boletim: ${err.message}`);

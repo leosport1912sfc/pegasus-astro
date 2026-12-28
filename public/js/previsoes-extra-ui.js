@@ -51,7 +51,7 @@ window.PrevisoesExtraUI = (() => {
     }
 
     try {
-      const theme = window.State?.theme === "dark" ? "dark" : "light";
+      const theme = document.documentElement.getAttribute("data-theme") || window.State?.theme || "dark";
       const url = `/api/mapas/${encodeURIComponent(mapaId)}/boletim-preditivo?data=${encodeURIComponent(dataRef)}&theme=${encodeURIComponent(theme)}`;
       const res = await fetch(url);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
