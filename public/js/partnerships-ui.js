@@ -229,8 +229,24 @@ window.PartnershipsUI = (() => {
           ${res.recepcoes?.length ? `<div style="margin-top:8px; font-size:0.79rem;">${res.recepcoes.map((r) => `<p style="margin:3px 0;">✓ ${san(r)}</p>`).join("")}</div>` : ""}
           ${res.antisciaHits?.length ? `<div style="margin-top:6px; font-size:0.79rem;">${res.antisciaHits.map((a) => `<p style="margin:3px 0;">✦ ${san(a.nota)}</p>`).join("")}</div>` : ""}
           ${res.estrelasPartis?.length ? `
-            <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">
-              ${res.estrelasPartis.map((e) => `<span class="pill pill-ok">★ ${e.estrela} ☌ ${e.alvo} (${e.orb}° · ${e.natureza})</span>`).join("")}
+            <div style="margin-top:10px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+                <strong style="font-size:0.79rem;">★ Estrelas Fixas nos Pontos Afetivos &amp; Lotes de Casamento (Orbe Corporal Estrita · Al-Ṣūfī / Behenianas)</strong>
+                <span class="muted" style="font-size:0.72rem;">A dignidade do planeta prevalece sobre a estrela</span>
+              </div>
+              <div style="display:flex; flex-direction:column; gap:6px;">
+                ${res.estrelasPartis.map((e) => `
+                  <div style="padding:8px 10px; border-radius:8px; background:var(--bg-elevated); border:1px solid var(--border); border-left:3.5px solid ${e.categoria === "harmonia" ? "var(--success)" : "var(--accent-strong)"}; font-size:0.78rem; line-height:1.45;">
+                    <div style="display:flex; align-items:center; flex-wrap:wrap; gap:5px;">
+                      <strong>★ ${e.estrela}${e.arabe ? ` (${e.arabe})` : ""}</strong>
+                      <span>☌ <strong>${e.alvo}</strong></span>
+                      <span class="pill ${e.categoria === "harmonia" ? "pill-ok" : ""}" style="font-size:0.7rem;">${e.categoriaLabel || "Estrela Fixa"}</span>
+                      <span class="muted" style="font-size:0.73rem;">${e.posicao} · orbe ${e.orb}°${e.partil ? " (Partil)" : ""} · ${e.natureza}</span>
+                    </div>
+                    ${e.efeito ? `<div style="margin-top:4px;">${san(e.efeito)}</div>` : ""}
+                    ${e.notaDignidade ? `<div class="muted" style="font-size:0.73rem; margin-top:3px;"><em>${san(e.notaDignidade)}</em></div>` : ""}
+                  </div>`).join("")}
+              </div>
             </div>` : ""}
         </div>` : ""}
 
@@ -269,8 +285,14 @@ window.PartnershipsUI = (() => {
 
         <div class="interp-item" style="margin-bottom:14px;">
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
-            <span class="kicker">6 LOTES RELACIONAIS CLÁSSICOS (AL-SIHĀM · REGRA DE DOIS EIXOS)</span>
+            <div>
+              <span class="kicker">6 LOTES RELACIONAIS CLÁSSICOS (AL-SIHĀM · REGRA DE DOIS EIXOS)</span>
+              <h4 style="margin:2px 0 0;">Casamento, Desejo (Eros), Amor e Momento do Encontro</h4>
+            </div>
             <span class="pill">Regente vê Lote → Lote vê Ascendente</span>
+          </div>
+          <div class="guide-note" style="color:var(--text-primary); margin-bottom:10px; font-size:0.81rem; line-height:1.5;">
+            <strong>Como interpretar os 6 Lotes Relacionais (Sahm):</strong> Na tradição árabe-medieval (Abū Maʿshar, Al-Bīrūnī e Valens), os <strong>Lotes de Casamento</strong> revelam estrutura, formalização e durabilidade do compromisso, enquanto <strong>Eros</strong>, <strong>Amor e Prazer</strong> e <strong>União/Encontro</strong> mostram química, namoro e o ato da aproximação. Observe sempre os <strong>dois eixos</strong>: (1) se o <strong>Dispositor</strong> enxerga o Lote (dando suporte prático) e (2) se o <strong>Lote vê o Ascendente</strong> (dando visibilidade direta na vida).
           </div>
           <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:8px;">
             ${(d.lotes || []).map((l) => `
@@ -286,25 +308,37 @@ window.PartnershipsUI = (() => {
         </div>
 
         ${zr ? `
-        <div class="interp-item" style="margin-bottom:14px; border-left:3px solid var(--accent);">
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
-            <span class="kicker">LIBERAÇÃO ZODIACAL DE EROS (VETTIUS VALENS · L1 &amp; L2)</span>
-            <span class="pill pill-ok">Eros: ${zr.erosPos}</span>
+        <div class="interp-item" style="margin-bottom:14px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+            <div>
+              <span class="kicker">LIBERAÇÃO ZODIACAL DE EROS (VETTIUS VALENS · L1 &amp; L2)</span>
+              <h4 style="margin:2px 0 0;">Capítulo Atual: ${zr.l1Ativo?.signo || "—"} (L1) / ${zr.l2Ativo?.signo || "—"} (L2) · Eros em ${zr.erosPos}</h4>
+            </div>
+            <span class="pill ${zr.l2Ativo?.isPico ? "pill-ok" : ""}">${zr.l2Ativo?.isPicoMaximo ? "★ Pico Máximo Afetivo" : zr.l2Ativo?.isPico ? "★ Período de Pico" : "Fluxo Regular"}</span>
           </div>
-          <p style="font-size:0.81rem; margin:6px 0 8px;">${san(zr.resumo)}</p>
-          <div class="table-wrap">
-            <table class="data-table">
+          <p style="font-size:0.81rem; margin:0 0 8px;">${san(zr.resumo)}</p>
+          <details style="margin-bottom:10px; font-size:0.79rem; line-height:1.48; padding:8px 10px; border-radius:8px; background:var(--bg-elevated); border-left:3px solid var(--accent);">
+            <summary style="cursor:pointer; font-weight:700; color:var(--accent-strong);">Entenda a Liberação Zodiacal de Eros (L1, L2, Picos Afetivos e Afrouxamento do Vínculo) ▾</summary>
+            <div style="margin-top:6px;">
+              <p style="margin:0 0 4px;">• <strong>Nível 1 (L1 — Grandes Capítulos):</strong> Partindo do signo do <strong>Lote de Eros (Sahm al-ʿIshq)</strong>, cada signo governa um longo ciclo de 8 a 30 anos (pelos anos menores do planeta regente), definindo o tom geral da vida amorosa naquela década.</p>
+              <p style="margin:0 0 4px;">• <strong>Nível 2 (L2 — Subcapítulos):</strong> Subdivide o capítulo L1 em fases menores (8 meses a 2,5 anos), sinalizando inícios de namoro, reencontros, noivados e mudanças de estágio na relação.</p>
+              <p style="margin:0 0 4px;">• <strong>Períodos de Pico (★):</strong> Ocorrem quando o signo ativado forma ângulo com o <strong>Lote da Fortuna</strong> ou ativa diretamente a <strong>Casa 7</strong>, a <strong>Casa 1</strong> ou o signo natal de <strong>Vênus</strong> — momentos de maior visibilidade e acontecimentos afetivos marcantes.</p>
+              <p style="margin:0;">• <strong>Afrouxamento do Vínculo (LB — ⚡):</strong> Quando um ciclo L2 completa 12 signos e salta para o signo oposto, ocorre uma virada importante de capítulo nos relacionamentos.</p>
+            </div>
+          </details>
+          <div class="table-wrap" style="max-height:240px; overflow:auto;">
+            <table class="data-table" style="font-size:0.77rem;">
               <thead>
-                <tr><th>Subcapítulo L2</th><th>Regente</th><th>Casa Natal</th><th>Período</th><th>Sinalização</th></tr>
+                <tr><th>Subcapítulo L2 (dentro de ${zr.l1Ativo?.signo || ""})</th><th>Regente</th><th>Casa Natal</th><th>Período</th><th>Status</th></tr>
               </thead>
               <tbody>
                 ${(zr.l2Lista || []).map((row) => `
                   <tr style="${row.ativo ? "background:var(--accent-soft); font-weight:700;" : ""}">
-                    <td>${row.signo}${row.ativo ? " (Ativo)" : ""}</td>
+                    <td>${row.signo}${row.isLB ? " (LB ⚡)" : ""}</td>
                     <td>${row.regente}</td>
                     <td>Casa ${row.casaNatal}</td>
-                    <td>${row.inicioBR} – ${row.fimBR}</td>
-                    <td>${row.isPicoMaximo ? "★ Pico Máximo" : row.isPico ? "★ Período de Pico" : "Fluxo Regular"}${row.isLB ? " · ⚡ LB" : ""}</td>
+                    <td style="white-space:nowrap;">${row.inicioBR} – ${row.fimBR}</td>
+                    <td>${row.isPicoMaximo ? "★ Pico Máximo" : row.isPico ? "★ Período de Pico" : "Regular"}${row.ativo ? " · ATUAL" : ""}</td>
                   </tr>`).join("")}
               </tbody>
             </table>
@@ -312,77 +346,102 @@ window.PartnershipsUI = (() => {
         </div>` : ""}
 
         ${tlFull.length ? `
-        <div class="interp-item" style="margin-bottom:14px; border-left:3.5px solid var(--accent);">
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
+        <div class="interp-item" style="margin-bottom:14px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
             <div>
-              <span class="kicker">LINHA DO TEMPO ANUAL AFETIVA DE VIDA INTEIRA (18 A 75 ANOS)</span>
-              <h4 style="margin:2px 0 0;">Grandes Ciclos de Parceria &amp; Romance (${winStart}–${Math.min(tlMaxY, winStart + local.yearWindowSpan - 1)})</h4>
+              <span class="kicker">LINHA DO TEMPO ANUAL · VISÃO INTEGRAL DE PARCERIAS (18 A 75 ANOS)</span>
+              <h4 style="margin:2px 0 0;">Ciclos Anuais de Parceria &amp; Romance (${winSlice[0]?.ano || tlMinY} – ${winSlice[winSlice.length - 1]?.ano || tlMaxY})</h4>
             </div>
             <div style="display:flex; gap:5px; flex-wrap:wrap;">
-              <button type="button" class="btn btn-xs btn-ghost" id="par-tl-prev">◀ −15 anos</button>
-              <button type="button" class="btn btn-xs btn-ghost" id="par-tl-now">Ano Atual</button>
-              <button type="button" class="btn btn-xs btn-ghost" id="par-tl-next">+15 anos ▶</button>
+              <button type="button" class="btn btn-sm btn-ghost" id="par-tl-prev">← Recuar</button>
+              <button type="button" class="btn btn-sm btn-ghost" id="par-tl-now">Fase Atual</button>
+              <button type="button" class="btn btn-sm btn-ghost" id="par-tl-next">Avançar →</button>
+              <button type="button" class="btn btn-sm ${local.yearWindowSpan >= tlFull.length ? "btn-primary" : "btn-ghost"}" id="par-tl-all">Vida Inteira</button>
             </div>
           </div>
 
-          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px; align-items:center;">
-            <span class="muted" style="font-size:0.75rem;"><strong>6 Anos de Maior Culminação Afetiva:</strong></span>
-            ${(d.linhaTempoAnual.topAnos || []).map((t) => `
-              <button type="button" class="btn btn-xs ${t.ano === local.selectedYear ? "btn-primary" : "btn-ghost"}" data-par-jump-year="${t.ano}">★ ${t.ano} (${t.idade}a · ${t.indiceGeral}%)</button>
-            `).join("")}
-          </div>
+          <p class="muted" style="font-size:0.79rem; margin:0 0 8px;">
+            Combine a visão de longo prazo com o detalhe mensal: cada barra integra <strong>Profecção Anual</strong>, <strong>Liberação Zodiacal de Eros (L1/L2)</strong>, <strong>Triplicidades de Doroteu (Casas 7 e 5)</strong> e <strong>Retornos de Júpiter/Saturno</strong>. Clique em qualquer ano para inspecionar o diagnóstico completo ou abrir o Radar de 12 Meses daquele ano.
+          </p>
+
+          ${(d.linhaTempoAnual.topAnos || []).length ? `
+            <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-bottom:8px; font-size:0.76rem;">
+              <strong>Anos de Maior Culminação na Vida:</strong>
+              ${(d.linhaTempoAnual.topAnos || []).map((t) => `<button type="button" class="pill pill-ok" data-par-jump-year="${t.ano}" style="cursor:pointer; border:none;">★ ${t.ano} (${t.idade}a · ${t.indiceGeral}%)</button>`).join("")}
+            </div>` : ""}
 
           ${buildLifetimeTimelineSVG(winSlice, local.selectedYear)}
 
           ${anoSel ? `
-          <div style="margin-top:8px; padding:10px 12px; border-radius:9px; border:1px solid var(--border-strong); background:var(--bg-elevated);">
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
-              <strong>${anoSel.ano} (${anoSel.idade} anos) · Profecção Casa ${anoSel.profCasa} (${anoSel.profSigno}, Senhor do Ano ${anoSel.senhorAno}) · ZR Eros ${anoSel.zrL1}/${anoSel.zrL2}</strong>
-              <div style="display:flex; gap:6px; align-items:center;">
-                <span class="pill pill-ok">Índice ${anoSel.indiceGeral}% (Parceria ${anoSel.scoreParceria}% · Romance ${anoSel.scoreRomance}%)</span>
-                <button type="button" class="btn btn-xs btn-primary" data-par-open-radar-year="${anoSel.ano}">Ver Radar Mensal de ${anoSel.ano}</button>
+          <div style="margin-top:10px; padding:12px; border-radius:10px; background:var(--bg-elevated); border-left:3px solid var(--accent);">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+              <div>
+                <strong>Ano ${anoSel.ano} (${anoSel.idade} anos) · Profecção Casa ${anoSel.profCasa} (${anoSel.profSigno} · Senhor do Ano: ${anoSel.senhorAno})</strong>
+                <div class="muted" style="font-size:0.77rem; margin-top:2px;">ZR Eros: ${anoSel.zrL1}/${anoSel.zrL2} · ${anoSel.faseLabel || "Ciclo de Vida"} (Triplicidade Casamento: ${anoSel.regFaseCas || "—"} | Romance: ${anoSel.regFaseRom || "—"})</div>
+              </div>
+              <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                <span class="pill pill-ok">Parceria ${anoSel.scoreParceria}% · Romance ${anoSel.scoreRomance}%</span>
+                <button type="button" class="btn btn-sm btn-primary" data-par-open-radar-year="${anoSel.ano}">Abrir Radar de 12 Meses em ${anoSel.ano}</button>
               </div>
             </div>
-            <ul style="margin:6px 0 0 18px; font-size:0.79rem; line-height:1.45;">
-              ${(anoSel.marcos || []).map((m) => `<li>${san(m)}</li>`).join("")}
-            </ul>
+            ${anoSel.leituraAno ? `<p style="font-size:0.81rem; line-height:1.48; margin:8px 0 6px;">${san(anoSel.leituraAno)}</p>` : ""}
+            ${anoSel.marcos?.length ? `
+              <div style="display:flex; gap:5px; flex-wrap:wrap;">
+                ${anoSel.marcos.map((m) => `<span class="pill">${san(m)}</span>`).join("")}
+              </div>` : ""}
           </div>` : ""}
         </div>` : ""}
 
         ${radar.length ? `
-        <div class="interp-item" style="border-left:3.5px solid var(--success);">
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
+        <div class="interp-item">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
             <div>
-              <span class="kicker">RADAR AFETIVO DE 12 MESES (VARREDURA DIÁRIA · DIA 1 AO FIM DO MÊS)</span>
-              <h4 style="margin:2px 0 0;">Gatilhos Exatos de Parceria (Dourado) &amp; Romance (Verde)</h4>
+              <span class="kicker">RADAR PREDITIVO DE 12 MESES · PARCERIA &amp; ROMANCE</span>
+              <h4 style="margin:2px 0 0;">Clique em qualquer mês para ver os gatilhos detalhados (a partir de ${local.dataRef.split("-").reverse().join("/")})</h4>
             </div>
-            <span class="pill pill-ok">Clique em um mês no gráfico</span>
+            <div style="font-size:0.75rem; display:flex; gap:10px; flex-wrap:wrap;">
+              <span><strong style="color:var(--accent);">■</strong> Parceria (C7/DSC/Casamento/União)</span>
+              <span><strong style="color:var(--success);">■</strong> Romance (C5/Vênus/Eros/Amor e Prazer)</span>
+            </div>
           </div>
+          <p class="muted" style="font-size:0.79rem; margin:0 0 8px;">
+            O índice mensal (0–100%) mede a convergência entre a <strong>Profecção Mensal</strong> (Casas 7, 4 e 1 para Parceria; Casas 5 e 11 para Romance) e os <strong>trânsitos exatos</strong> (Conjunção, Sextil e Trígono) de Vênus, Júpiter, Sol, Mercúrio, Marte, do Senhor do Ano e dos Dispositores dos 6 Lotes Relacionais sobre seus pontos natais.
+          </p>
 
           ${buildRadarSVG(radar, local.selectedMonth)}
 
           ${mes ? `
-          <div style="margin-top:10px; padding:11px 13px; border-radius:10px; border:1px solid var(--border); background:var(--bg-elevated);">
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
-              <strong>${mes.rotuloCompleto} · Profecção Mensal Casa ${mes.profMensalCasa} (${mes.regMensal}) · Senhor do Ano: ${mes.senhorAno}</strong>
-              <span class="pill pill-ok">Índice ${mes.indiceGeral}% (Parceria ${mes.scoreParceria}% · Romance ${mes.scoreRomance}%)</span>
+          <div style="margin-top:10px; padding:12px; border-radius:10px; background:var(--bg-elevated);">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+              <strong>${mes.rotuloCompleto} · Profecção Mensal Casa ${mes.profMensalCasa} (Regente: ${mes.regMensal} · Senhor do Ano: ${mes.senhorAno})</strong>
+              <span class="pill pill-ok">Parceria ${mes.scoreParceria}% · Romance ${mes.scoreRomance}%</span>
             </div>
-            ${mes.destaques?.length ? `<div style="display:flex; gap:5px; flex-wrap:wrap; margin-bottom:8px;">${mes.destaques.map((x) => `<span class="pill">${x}</span>`).join("")}</div>` : ""}
+            ${mes.destaques?.length ? `<div style="margin-top:6px; display:flex; gap:5px; flex-wrap:wrap;">${mes.destaques.map((x) => `<span class="pill">${x}</span>`).join("")}</div>` : ""}
             ${mes.gatilhos?.length ? `
-              <div style="display:flex; flex-direction:column; gap:6px;">
-                ${mes.gatilhos.map((g) => `
-                  <div style="padding:7px 10px; border-radius:8px; border:1px solid ${g.isForte ? "var(--border-strong)" : "var(--border)"}; background:var(--bg-card); font-size:0.79rem;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
-                      <span><strong>${g.dataBR}</strong> · <strong>${g.transito}</strong> em ${g.aspecto} com <strong>${g.alvo}</strong> (orbe ${g.orb}°)</span>
-                      <span>
-                        ${g.isForte ? `<span class="pill pill-ok" style="font-size:0.69rem;">★ Gatilho Forte</span>` : ""}
-                        ${g.isSenhorAno ? `<span class="pill" style="font-size:0.69rem;">Cronocrator</span>` : ""}
-                        ${g.isDispositorLote ? `<span class="pill" style="font-size:0.69rem;">Dispositor do Lote</span>` : ""}
-                      </span>
+              <div class="muted" style="font-size:0.75rem; margin-top:8px;">
+                Exibindo todos os <strong>${mes.gatilhos.length}</strong> gatilhos do mês (dia 1 ao fim do mês) · <strong>${mes.gatilhos.filter((g) => g.isForte).length}</strong> em destaque prioritário (★).
+              </div>` : ""}
+            <div style="margin-top:8px; display:flex; flex-direction:column; gap:7px; font-size:0.8rem;">
+              ${mes.gatilhos?.length
+                ? mes.gatilhos.map((g) => {
+                  const aspGlyph = g.aspecto === "Conjunção" ? "☌" : g.aspecto === "Trígono" ? "△" : "⚹";
+                  return `
+                  <div style="padding:${g.isForte ? "9px 11px" : "7px 9px"}; border-radius:8px; background:${g.isForte ? "var(--accent-soft)" : "var(--bg-card)"}; border:${g.isForte ? "1px solid var(--accent)" : "1px solid var(--border)"}; border-left:${g.isForte ? "4px" : "3px"} solid ${g.cat === "parceria" ? "var(--accent-strong)" : "var(--success)"}; line-height:1.45;">
+                    <div style="display:flex; align-items:center; flex-wrap:wrap; gap:5px;">
+                      <strong>${g.dataBR}</strong>
+                      ${g.isForte ? `<span class="pill pill-ok" style="font-weight:700;">★ Gatilho Forte</span>` : ""}
+                      <span class="pill ${g.cat === "parceria" ? "" : "pill-ok"}">${g.cat === "parceria" ? "Parceria" : "Romance"}</span>
+                      <span class="pill ${g.aspecto === "Conjunção" ? "pill-ok" : ""}">${aspGlyph} ${g.aspecto}</span>
+                      ${g.isSenhorAno ? `<span class="pill pill-ok">★ Senhor do Ano</span>` : ""}
+                      ${g.isDispositorLote ? `<span class="pill pill-ok">★ Dispositor do Lote</span>` : ""}
+                      ${(g.estrelasConjugais || []).map((st) => `<span class="pill ${st.categoria === "harmonia" ? "pill-ok" : ""}" title="Conjunção corporal (≤ 1°) com ${st.estrela} (${st.arabe} · ${st.natureza})">★ Estrela: ${st.estrela}</span>`).join("")}
+                      <span class="muted" style="font-size:0.74rem;">(orbe ${g.orb}°)</span>
                     </div>
-                    <p style="margin:4px 0 0; line-height:1.45;">${san(g.interpretacao)}</p>
-                  </div>`).join("")}
-              </div>` : `<p class="muted" style="font-size:0.8rem; margin:4px 0 0;">Sem trânsitos partís sobre os pontos afetivos neste mês; ritmo guiado pela Profecção Mensal da Casa ${mes.profMensalCasa}.</p>`}
+                    <div style="margin-top:4px; ${g.isForte ? "font-weight:500;" : ""}">${san(g.interpretacao)}</div>
+                  </div>`;
+                }).join("")
+                : `<span class="muted">Mês de manutenção regular sem trânsitos estreitos (≤ 1,2°) sobre os pontos de parceria e romance; ritmo guiado pela Profecção Mensal da Casa ${mes.profMensalCasa}.</span>`}
+            </div>
           </div>` : ""}
         </div>` : ""}
       </div>
@@ -418,11 +477,17 @@ window.PartnershipsUI = (() => {
       });
     });
 
+    el.querySelector("#par-data-ref")?.addEventListener("change", (e) => {
+      if (e.target.value) local.dataRef = e.target.value;
+    });
+
     el.querySelectorAll("[data-par-jump-year]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const y = Number(btn.dataset.parJumpYear);
         local.selectedYear = y;
-        local.yearWindowStart = y - 5;
+        if (local.yearWindowSpan < (local.dados?.linhaTempoAnual?.anos?.length || 58)) {
+          local.yearWindowStart = y - 5;
+        }
         draw();
       });
     });
@@ -436,17 +501,31 @@ window.PartnershipsUI = (() => {
     });
 
     el.querySelector("#par-tl-prev")?.addEventListener("click", () => {
-      local.yearWindowStart -= local.yearWindowSpan;
+      if (local.yearWindowSpan > 15) local.yearWindowSpan = 15;
+      local.yearWindowStart -= 10;
       draw();
     });
     el.querySelector("#par-tl-next")?.addEventListener("click", () => {
-      local.yearWindowStart += local.yearWindowSpan;
+      if (local.yearWindowSpan > 15) local.yearWindowSpan = 15;
+      local.yearWindowStart += 10;
       draw();
     });
     el.querySelector("#par-tl-now")?.addEventListener("click", () => {
       const nowY = new Date().getFullYear();
+      local.yearWindowSpan = 15;
       local.selectedYear = nowY;
       local.yearWindowStart = nowY - 5;
+      draw();
+    });
+    el.querySelector("#par-tl-all")?.addEventListener("click", () => {
+      const total = local.dados?.linhaTempoAnual?.anos?.length || 58;
+      if (local.yearWindowSpan >= total) {
+        local.yearWindowSpan = 15;
+        local.yearWindowStart = local.selectedYear - 5;
+      } else {
+        local.yearWindowSpan = total;
+        local.yearWindowStart = local.dados?.linhaTempoAnual?.anos?.[0]?.ano || 2013;
+      }
       draw();
     });
   }

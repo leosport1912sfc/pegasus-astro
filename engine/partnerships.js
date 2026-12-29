@@ -288,7 +288,100 @@ function calcLordOfUnion(calculo, mapa, erosLon, casArabeLon) {
    2. RESSONÂNCIAS OCULTAS & TESTEMUNHOS DE APOIO (RECEPÇÃO, DODECATEMÓRIA,
       ANTÍSCIA E ESTRELAS FIXAS PARTÍS NOS PONTOS AFETIVOS)
    ========================================================================== */
-function calcPartnershipResonances(calculo, mapa) {
+
+/* Catálogo Clássico de Estrelas Fixas nos Relacionamentos & Casamento (J2000 · Precessão 50,29''/ano)
+   Fontes: Al-Ṣūfī, Abū Maʿshar, Ibn Ezra e Tratados das Estrelas Behenianas */
+const CONJUGAL_FIXED_STARS = [
+    // 1. Estrelas de Harmonia, Aliança e Elevação Conjugal
+    { nome: "Spica", arabe: "Al-Simāk al-Aʿzal", lon2000: 203.8333, mag: 1, categoria: "harmonia", natureza: "Vênus e Marte (Benéfica de 1ª mag.)", efeito: "Uma das estrelas mais auspiciosas para uniões. Traz proteção ao casamento, parceria com pessoa gentil, culta ou bem-sucedida, e facilidade para resolver conflitos com diplomacia." },
+    { nome: "Alphecca", aliases: ["Gemma"], arabe: "Al-Fakka", lon2000: 222.2667, mag: 2, categoria: "harmonia", natureza: "Vênus e Mercúrio", efeito: "Associada à Coroa Boreal. Favorece lealdade, afeto refinado, reconciliações e prestígio adquirido por meio de parcerias ou do cônjuge." },
+    { nome: "Vega", arabe: "Al-Nasr al-Wāqiʿ", lon2000: 285.3167, mag: 1, categoria: "harmonia", natureza: "Vênus e Mercúrio", efeito: "Traz encanto, idealismo elevado, afinidade estética/intelectual e relações construídas com dignidade e respeito mútuo." },
+    { nome: "Altair", arabe: "Al-Nasr al-Ṭāʾir", lon2000: 301.7667, mag: 1, categoria: "harmonia", natureza: "Marte e Júpiter", efeito: "Confere coragem para assumir compromissos, parcerias dinâmicas e união com pessoas ativas, francas e determinadas." },
+    { nome: "Fomalhaut", arabe: "Fam al-Ḥūt", lon2000: 333.85, mag: 1, categoria: "harmonia", natureza: "Vênus e Mercúrio", efeito: "Favorece vínculos baseados em afinidade espiritual, empatia profunda, entrega sincera e ideais compartilhados." },
+    // 2. Estrelas de Intensidade, Testes e Exigência Relacional
+    { nome: "Algol", arabe: "Raʾs al-Ghūl", lon2000: 56.1667, mag: 2, categoria: "exigencia", natureza: "Saturno e Júpiter", efeito: "Paixões intensas, ciúme ou crises de controle nos vínculos; exige maturidade emocional e autocontrole para não transformar atração forte em desgaste." },
+    { nome: "Antares", arabe: "Qalb al-ʿAqrab", lon2000: 249.7667, mag: 1, categoria: "exigencia", natureza: "Marte e Júpiter", efeito: "Relações marcantes, intensas e transformadoras, mas sujeitas a disputas de poder ou excesso de franqueza se não houver paciência mútua." },
+    { nome: "Denebola", arabe: "Dhanab al-Asad", lon2000: 171.6167, mag: 2, categoria: "exigencia", natureza: "Saturno e Vênus", efeito: "Traz espírito crítico exigente, necessidade de independência e tendência a atrasos ou revisões afetivas até encontrar estabilidade." },
+    { nome: "Zuben Elgenubi", arabe: "Al-Kiffa al-Janūbiyya", lon2000: 225.0833, mag: 3, categoria: "exigencia", natureza: "Saturno e Marte", efeito: "Cobra retidão ética e justiça nos acordos conjugais; desfavorece relações baseadas apenas em interesse, mas recompensa compromissos íntegros." },
+    { nome: "Princeps", arabe: "Boieiro", lon2000: 213.15, mag: 3, categoria: "exigencia", natureza: "Mercúrio e Saturno", efeito: "Favorece uniões baseadas em respeito intelectual, profundidade de diálogo, rigor ético e parceria duradoura." }
+];
+
+function evaluateConjugalFixedStars(calculo, mapa, lotes = []) {
+    const [bY = 2000] = String(mapa?.dataNascimento || "2000-01-01").split("-").map(Number);
+    const precessionDeg = (bY - 2000) * (50.29 / 3600);
+    const ascSignIdx = calculo.angulos.asc.signIndex;
+    const dscLon = norm360(calculo.angulos.dsc?.lon ?? (calculo.angulos.asc.lon + 180));
+    const reg7Nome = SIGNS[(ascSignIdx + 6) % 12].regente;
+    const reg7P = calculo.planetas[reg7Nome];
+    const isFem = String(mapa?.sexo || "").toLowerCase() === "feminino";
+    const coSigNome = isFem ? "Sol" : "Lua";
+
+    const alvos = [
+        { nome: "Descendente", lon: dscLon, tipo: "angulo", planetaObj: reg7P },
+        { nome: "Vênus", lon: calculo.planetas.Vênus.lon, tipo: "planeta", planetaObj: calculo.planetas.Vênus },
+        { nome: "Lua", lon: calculo.planetas.Lua.lon, tipo: "planeta", planetaObj: calculo.planetas.Lua },
+        ...(reg7Nome !== "Vênus" && reg7Nome !== "Lua" ? [{ nome: `Regente C7 (${reg7Nome})`, rawPlaneta: reg7Nome, lon: reg7P.lon, tipo: "planeta", planetaObj: reg7P }] : []),
+        ...(coSigNome !== "Lua" && coSigNome !== reg7Nome ? [{ nome: coSigNome, lon: calculo.planetas[coSigNome].lon, tipo: "planeta", planetaObj: calculo.planetas[coSigNome] }] : []),
+        ...(lotes || []).slice(0, 4).map((l) => ({
+            nome: `Lote ${l.nome}`,
+            lon: l.lon,
+            tipo: "lote",
+            planetaObj: calculo.planetas[l.dispositor]
+        }))
+    ];
+
+    const buildDignityNote = (alvo) => {
+        const p = alvo.planetaObj;
+        if (!p) return "";
+        const digs = (p.dignidades || []).join(", ") || "Peregrino";
+        const refLabel = alvo.tipo === "planeta" ? p.nome : (alvo.tipo === "angulo" ? `o regente do Descendente (${p.nome})` : `o dispositor do lote (${p.nome})`);
+        if (digs.includes("Domicílio") || digs.includes("Exaltação")) {
+            return `Regra medieval de dignidade: como ${refLabel} possui dignidade maior (${digs}), a força do planeta prevalece sobre a estrela e canaliza seu lado mais construtivo e estável.`;
+        }
+        if (digs.includes("Exílio") || digs.includes("Queda")) {
+            return `Regra medieval de dignidade: como ${refLabel} está em condição exigente (${digs}), a estrela exige maior prudência, paciência e maturidade emocional para converter intensidade em solidez.`;
+        }
+        return `Regra medieval de dignidade: com ${refLabel} em condição ${digs}, a estrela tinge de forma nítida este ponto e recompensa escolhas conscientes e alinhadas aos valores do casal.`;
+    };
+
+    const hits = [];
+    const seenKeys = new Set();
+
+    // 1. Varredura exata do Catálogo Conjugal de 10 Estrelas (orbe estrita <= 1.2°; 1ª mag. até 1.5°; lotes <= 1.0°)
+    for (const star of CONJUGAL_FIXED_STARS) {
+        const starLon = norm360(star.lon2000 + precessionDeg);
+        const pos = decomposeLon(starLon);
+        for (const alvo of alvos) {
+            const orb = angularDiff(starLon, alvo.lon);
+            const maxOrb = alvo.tipo === "lote" ? 1.0 : (star.mag === 1 ? 1.5 : 1.15);
+            if (orb <= maxOrb) {
+                const key = `${star.nome.toLowerCase()}_${alvo.nome.toLowerCase()}`;
+                if (seenKeys.has(key)) continue;
+                seenKeys.add(key);
+                hits.push({
+                    estrela: star.nome,
+                    arabe: star.arabe,
+                    alvo: alvo.nome,
+                    alvoTipo: alvo.tipo,
+                    alvoLon: alvo.lon,
+                    lon: starLon,
+                    posicao: pos.formatado,
+                    orb: Number(orb.toFixed(2)),
+                    partil: orb <= 1.0,
+                    categoria: star.categoria,
+                    categoriaLabel: star.categoria === "harmonia" ? "Harmonia & Elevação Conjugal" : "Intensidade & Exigência Relacional",
+                    natureza: star.natureza,
+                    efeito: sanitizeTextSafe(star.efeito),
+                    notaDignidade: sanitizeTextSafe(buildDignityNote(alvo))
+                });
+            }
+        }
+    }
+
+    return hits.sort((a, b) => a.orb - b.orb).slice(0, 6);
+}
+
+function calcPartnershipResonances(calculo, mapa, lotes = []) {
     const ascSignIdx = calculo.angulos.asc.signIndex;
     const dscLon = norm360(calculo.angulos.dsc?.lon ?? (calculo.angulos.asc.lon + 180));
     const dscSignIdx = (ascSignIdx + 6) % 12;
@@ -368,18 +461,8 @@ function calcPartnershipResonances(calculo, mapa) {
         }
     }
 
-    // Estrelas Fixas Partís (<= 1°) sobre Descendente, Regente C7, Vênus e Co-significador
-    const targetsAfetivos = new Set(["Descendente", reg7Nome, "Vênus", coSigNome]);
-    const estrelasPartis = (calculo.estrelasConjuncoes || [])
-        .filter((s) => targetsAfetivos.has(s.alvo) && (Boolean(s.partil) || Number(s.orb ?? 9) <= 1.0))
-        .slice(0, 4)
-        .map((s) => ({
-            estrela: s.estrela,
-            alvo: s.alvo,
-            posicao: s.posicao,
-            orb: Number(s.orb ?? 0).toFixed(2),
-            natureza: s.natureza || ""
-        }));
+    // Estrelas Fixas Conjugais & Partís (catálogo clássico de 10 estrelas + partís natais sobre pontos e lotes afetivos)
+    const estrelasPartis = evaluateConjugalFixedStars(calculo, mapa, lotes);
 
     const nivel = (recepcoes.length > 0 || antisciaHits.length > 0 || estrelasPartis.length > 0)
         ? (recepcoes.length + antisciaHits.length + estrelasPartis.length >= 3 ? "Forte" : "Moderada")
@@ -683,7 +766,7 @@ function calcErosZodiacalReleasing(calculo, mapa, refDate, erosLon) {
 /* ==========================================================================
    6. LINHA DO TEMPO ANUAL AFETIVA DE VIDA INTEIRA (18 A 75 ANOS)
    ========================================================================== */
-function buildLifetimePartnershipTimeline(calculo, mapa, zrEros, lordOfUnion, lotes, tripCasamento) {
+function buildLifetimePartnershipTimeline(calculo, mapa, zrEros, lordOfUnion, lotes, tripCasamento, tripRomance) {
     const [bY = 1995, bM = 1, bD = 1] = String(mapa.dataNascimento || "1995-01-01").split("-").map(Number);
     const ascSignIdx = calculo.angulos.asc.signIndex;
     const reg7Nome = SIGNS[(ascSignIdx + 6) % 12].regente;
@@ -776,12 +859,21 @@ function buildLifetimePartnershipTimeline(calculo, mapa, zrEros, lordOfUnion, lo
             marcos.push(`Retorno de Saturno (${age} anos — consolidação de compromissos maduros)`);
         }
 
-        const faseBonus = age >= 38 ? (tripCasamento?.fases?.[1]?.score || 0) : (tripCasamento?.fases?.[0]?.score || 0);
+        const faseIdx = age < 28 ? 0 : (age < 56 ? 1 : 2);
+        const faseLabel = faseIdx === 0 ? "1ª Fase (Juventude)" : (faseIdx === 1 ? "2ª Fase (Maturidade)" : "3ª Fase (Consolidação)");
+        const regFaseCas = tripCasamento?.fases?.[faseIdx]?.planeta || "—";
+        const regFaseRom = tripRomance?.fases?.[faseIdx]?.planeta || "—";
+        const faseBonus = tripCasamento?.fases?.[faseIdx]?.score || 0;
         if (faseBonus >= 3) { scoreParceria += 6; scoreRomance += 4; }
 
         scoreParceria = Math.min(100, Math.max(15, scoreParceria));
         scoreRomance = Math.min(100, Math.max(15, scoreRomance));
         const indiceGeral = Math.round((scoreParceria + scoreRomance) / 2);
+
+        const temaCasa = HOUSE_PARTNERSHIP_MEANING[profCasa] || "movimentos gerais do ciclo afetivo";
+        const leituraAno = sanitizeTextSafe(
+            `Aos ${age} anos (${ano}), a Profecção Anual ativa a Casa ${profCasa} em ${profSigno} (Senhor do Ano: ${senhorAno}), voltando o foco prático das relações para ${temaCasa}. Na Liberação Zodiacal de Eros, corre o capítulo ${zr.l1Signo}/${zr.l2Signo}${zr.isPicoMaximo ? " em Pico Máximo de visibilidade, encontros e definições conjugais" : zr.isPico ? " em Período de Pico afetivo" : " em ritmo de amadurecimento gradual"}${zr.isLB ? " com Afrouxamento do Vínculo (virada de capítulo relacional)" : ""}. Na ${faseLabel}, os regentes de triplicidade de Doroteu são ${regFaseCas} (Casamento) e ${regFaseRom} (Romance).`
+        );
 
         timeline.push({
             idade: age,
@@ -795,9 +887,13 @@ function buildLifetimePartnershipTimeline(calculo, mapa, zrEros, lordOfUnion, lo
             zrPico: zr.isPico,
             zrPicoMax: zr.isPicoMaximo,
             zrLB: zr.isLB,
+            faseLabel,
+            regFaseCas,
+            regFaseRom,
             scoreParceria,
             scoreRomance,
             indiceGeral,
+            leituraAno,
             marcos: marcos.length ? marcos : [`Ciclo anual da Casa ${profCasa} (${profSigno}) sob ${senhorAno}`]
         });
     }
@@ -814,50 +910,61 @@ function buildLifetimePartnershipTimeline(calculo, mapa, zrEros, lordOfUnion, lo
         anoFinal: bY + 75,
         anoAtual: curYear,
         anos: timeline,
-        topAnos
+        topAnos,
+        topAnosVida: topAnos
     };
 }
 
-function describePartnershipTransitMeaning(pNome, aspNome, pt, isDispProprioLote, isSenhorAno) {
+function describePartnershipTransitMeaning(pNome, aspNome, pt, isDispProprioLote, isSenhorAno, estrelasConjugais = []) {
+    const aspLow = aspNome.toLowerCase();
     const modoAsp = aspNome === "Conjunção"
-        ? "une diretamente sua força ao ponto afetivo, concentrando foco e favorecendo encontros ou definições concretas"
+        ? "une diretamente sua força ao ponto afetivo ativado, concentrando foco e gerando encontros, reaproximações ou definições concretas e visíveis"
         : aspNome === "Trígono"
-            ? "abre um fluxo natural de sintonia, acolhimento e fluidez afetiva sem atritos"
-            : "cria uma janela prática de aproximação que recompensa iniciativa e diálogo franco";
+            ? "abre um fluxo natural de sintonia, acolhimento, reciprocidade e fluidez emocional sem atritos excessivos"
+            : "oferece uma janela prática de aproximação que recompensa iniciativa ativa, convites e diálogo franco";
 
     const perfilPlaneta = {
-        Vênus: "Vênus desperta encanto, harmonia, boa vontade mútua e clima favorável a encontros e reconciliações",
-        Júpiter: "Júpiter (o Grande Benéfico) traz expansão afetiva, otimismo realista, proteção ao vínculo e formalização de acordos",
-        Sol: "o Sol traz clareza de intenções, visibilidade ao relacionamento e decisões conscientes sobre compromisso",
-        Mercúrio: "Mercúrio acelera conversas decisivas, mensagens, reaproximações e alinhamento de expectativas",
-        Marte: "Marte acende magnetismo, iniciativa direta e coragem para sair da inércia afetiva",
-        Saturno: "Saturno dá seriedade, estrutura e peso de compromisso duradouro ao vínculo"
-    }[pNome] || `${pNome} ativa diretamente este ponto relacional`;
+        Vênus: "Vênus desperta encanto, harmonia, boa vontade mútua, gestos de carinho e clima especialmente favorável a encontros, namoro e reconciliações",
+        Júpiter: "Júpiter (o Grande Benéfico) traz expansão afetiva, generosidade, otimismo realista, proteção ao vínculo e abertura para formalização de acordos",
+        Sol: "o Sol ilumina o tema com clareza de intenções, visibilidade pública para a relação, sinceridade e decisões conscientes sobre compromisso",
+        Mercúrio: "Mercúrio agiliza conversas decisivas, mensagens, reencontros, convites e alinhamento transparente de expectativas a dois",
+        Marte: "Marte acende magnetismo, calor afetivo, coragem para tomar a iniciativa e decisão firme para destravar situações paradas",
+        Saturno: "Saturno traz seriedade, maturidade, estabilidade emocional e peso de compromisso duradouro ao vínculo"
+    }[pNome] || `${pNome} movimenta diretamente este ponto relacional do mapa`;
 
     const alvoLow = String(pt.nome || "").toLowerCase();
     let sentidoAlvo = pt.cat === "parceria"
         ? "o eixo de casamento, compromissos formais e parcerias duradouras"
         : "o romance, a atração mútua e a vida afetiva espontânea";
-    if (alvoLow.includes("descendente")) sentidoAlvo = "o Descendente (Casa 7 — casamento, parcerias duradouras e abertura ao outro)";
-    else if (alvoLow.includes("regente c7")) sentidoAlvo = "o Regente da Casa 7 (motor prático dos compromissos e do perfil conjugal)";
-    else if (alvoLow.includes("senhor da união")) sentidoAlvo = "o Senhor da União (principal significador afetivo desta natividade)";
-    else if (alvoLow.includes("vênus natal")) sentidoAlvo = "Vênus natal (fonte natural de afeto, harmonia e magnetismo relacional)";
-    else if (alvoLow.includes("lote de eros")) sentidoAlvo = "o Lote de Eros (Sahm al-ʿIshq — desejo, química afetiva e paixão)";
-    else if (alvoLow.includes("casamento (árabe)")) sentidoAlvo = "o Lote do Casamento Árabe (Sahm al-Tazwīj — formalização e pacto conjugal)";
-    else if (alvoLow.includes("casamento (valens)")) sentidoAlvo = "o Lote do Casamento de Valens (harmonia conjugal e suporte mútuo)";
-    else if (alvoLow.includes("união")) sentidoAlvo = "o Lote da União/Encontro (Sahm al-Ijtimāʿ — primeiro encontro marcante e aproximação)";
-    else if (alvoLow.includes("amor e prazer")) sentidoAlvo = "o Lote do Amor e Prazer (namoro, afinidade e deleite afetivo)";
+    if (alvoLow.includes("descendente")) sentidoAlvo = "o Descendente (Casa 7 — casamento, parcerias duradouras, contratos afetivos e abertura ao outro)";
+    else if (alvoLow.includes("regente c7")) sentidoAlvo = "o Regente da Casa 7 (motor prático dos compromissos, do perfil do parceiro e da convivência a dois)";
+    else if (alvoLow.includes("regente c5")) sentidoAlvo = "o Regente da Casa 5 (ritmo do namoro, do encantamento romântico e da expressão afetiva)";
+    else if (alvoLow.includes("senhor da união")) sentidoAlvo = "o Senhor da União (principal significador afetivo e eixo condutor das parcerias nesta natividade)";
+    else if (alvoLow.includes("vênus natal")) sentidoAlvo = "Vênus natal (fonte natural de afeto, harmonia, beleza, magnetismo e reciprocidade relacional)";
+    else if (alvoLow.includes("lote de eros")) sentidoAlvo = "o Lote de Eros (Sahm al-ʿIshq — desejo, química afetiva, atração mútua e escolhas do coração)";
+    else if (alvoLow.includes("casamento (árabe)")) sentidoAlvo = "o Lote do Casamento Árabe (Sahm al-Tazwīj — formalização, união estável e pacto conjugal)";
+    else if (alvoLow.includes("casamento (valens)")) sentidoAlvo = "o Lote do Casamento de Valens (Sahm al-Tazwīj · Wālīs — harmonia conjugal, benesses e suporte mútuo)";
+    else if (alvoLow.includes("casamento (homens") || alvoLow.includes("casamento (mulheres")) sentidoAlvo = "o Lote Estrutural do Casamento (Hermes / Abū Maʿshar — solidez e durabilidade do matrimônio)";
+    else if (alvoLow.includes("união")) sentidoAlvo = "o Lote da União e do Encontro (Sahm al-Ijtimāʿ — primeiro encontro marcante, aproximação e início de vínculo)";
+    else if (alvoLow.includes("amor e prazer")) sentidoAlvo = "o Lote do Amor e Prazer (Sahm al-Maḥabba wa-l-Ladhdha — namoro, afinidade romântica e alegria na convivência)";
 
     const extras = [];
     if (isDispProprioLote) {
-        extras.push("Por ser o próprio Dispositor do Lote em conjunção, destrava de forma objetiva a promessa natal desse lote");
+        extras.push("Por ser o próprio Dispositor do Lote em conjunção, o planeta 'destrava' a promessa natal desse lote com máxima objetividade");
     }
     if (isSenhorAno) {
-        extras.push("Ativado pelo Senhor do Ano vigente (Cronocrator), elevando fortemente a chance de acontecimento visível");
+        extras.push("Como atua também como Senhor do Ano da Profecção (Cronocrator), este trânsito ganha peso prioritário e alta probabilidade de produzir fatos concretos no período");
     }
+    if (Array.isArray(estrelasConjugais) && estrelasConjugais.length) {
+        for (const st of estrelasConjugais) {
+            const effClean = String(st.efeito || "").replace(/\.$/, "");
+            extras.push(`Em conjunção corporal (≤ 1°), ativa diretamente a estrela fixa conjugal ${st.estrela} (${st.arabe} · ${st.natureza}): ${effClean.charAt(0).toLowerCase() + effClean.slice(1)}`);
+        }
+    }
+    const extraTxt = extras.length ? ` ${extras.join(". ")}.` : "";
 
     return sanitizeTextSafe(
-        `${perfilPlaneta}, e em ${aspNome.toLowerCase()} ${modoAsp} sobre ${sentidoAlvo}.${extras.length ? ` ${extras.join(". ")}.` : ""}`
+        `${pNome} em ${aspLow} a ${pt.nome}: ${modoAsp}. ${perfilPlaneta}, incidindo diretamente sobre ${sentidoAlvo}.${extraTxt}`
     );
 }
 
@@ -957,7 +1064,7 @@ function calculatePartnerships(calculo, mapa, refDate = new Date()) {
     ];
 
     const lordOfUnion = calcLordOfUnion(calculo, mapa, erosLon, casArabeLon);
-    const ressonancias = calcPartnershipResonances(calculo, mapa);
+    const ressonancias = calcPartnershipResonances(calculo, mapa, lotes);
     const perfisParceria = detectPartnershipArchetypes(calculo, mapa, lordOfUnion);
     const tripCasamento = calcHouseTriplicityTrajectory(calculo, 7, "Casamento e Parcerias");
     const tripRomance = calcHouseTriplicityTrajectory(calculo, 5, "Romance e Afetos");
@@ -988,6 +1095,33 @@ function calculatePartnerships(calculo, mapa, refDate = new Date()) {
         { nome: "Lote da União / Encontro", lon: uniaoLon, cat: "romance", onlyConj: true, dispositor: lotes[5].dispositor }
     ];
     const todosAlvos = [...pontosParceria, ...pontosRomance];
+    // Estrelas fixas em trânsito são ativadas exclusivamente por conjunção corporal (≤ 1°)
+    // e apenas quando a estrela já estiver conjunta a um planeta ou ângulo natal
+    const estrelasAtivas = (ressonancias?.estrelasPartis || []).filter(
+        (st) => st.alvoTipo === "planeta" || st.alvoTipo === "angulo"
+    );
+    for (const st of estrelasAtivas) {
+        let attached = false;
+        for (const pt of todosAlvos) {
+            if (!pt.onlyConj && angularDiff(pt.lon, st.alvoLon ?? st.lon) <= 0.25) {
+                if (!pt.estrelasConjugais) pt.estrelasConjugais = [];
+                if (!pt.estrelasConjugais.some((x) => x.estrela === st.estrela)) {
+                    pt.estrelasConjugais.push(st);
+                }
+                attached = true;
+            }
+        }
+        if (!attached) {
+            todosAlvos.push({
+                nome: `${st.alvo} (★ ${st.estrela})`,
+                lon: st.lon,
+                cat: st.categoria === "harmonia" ? "romance" : "parceria",
+                onlyConj: true,
+                maxOrbCustom: 1.0,
+                estrelasConjugais: [st]
+            });
+        }
+    }
     const bodyMap = { Sol: "Sun", Mercúrio: "Mercury", Vênus: "Venus", Marte: "Mars", Júpiter: "Jupiter", Saturno: "Saturn" };
 
     const radar12Meses = [];
@@ -1034,7 +1168,7 @@ function calculatePartnerships(calculo, mapa, refDate = new Date()) {
                     const allowed = pt.onlyConj ? [0] : [0, 60, 120];
                     const isDispProprioLote = Boolean(pt.dispositor && pt.dispositor === pNome);
                     for (const deg of allowed) {
-                        const maxOrb = isDispProprioLote && deg === 0 ? 3.0 : 1.2;
+                        const maxOrb = pt.maxOrbCustom ?? (isDispProprioLote && deg === 0 ? 3.0 : 1.2);
                         const err = Math.abs(diff - deg);
                         if (err <= maxOrb) {
                             const aspNome = deg === 0 ? "Conjunção" : deg === 60 ? "Sextil" : "Trígono";
@@ -1042,8 +1176,13 @@ function calculatePartnerships(calculo, mapa, refDate = new Date()) {
                             const prev = hitsMap.get(k);
                             if (!prev || err < prev.orb) {
                                 const isSenhor = pNome === senhorAno;
-                                const isForte = deg === 0 || isSenhor || isDispProprioLote || ((pNome === "Vênus" || pNome === "Júpiter") && err <= 0.6) || err <= 0.35;
-                                const pesoGatilho = (deg === 0 ? 4 : deg === 120 ? 2 : 1) + (isSenhor ? 3 : 0) + (isDispProprioLote ? 3 : 0) + ((pNome === "Vênus" || pNome === "Júpiter") ? 2 : 0) + (err <= 0.4 ? 2 : 0);
+                                // Regra estrita: estrela fixa só ativa em conjunção corporal (deg === 0) com orbe ≤ 1° à própria estrela
+                                const estrelasHit = (deg === 0 && Array.isArray(pt.estrelasConjugais))
+                                    ? pt.estrelasConjugais.filter((st) => angularDiff(tLon, st.lon) <= 1.0)
+                                    : [];
+                                const temEstrelaConjugal = estrelasHit.length > 0;
+                                const isForte = deg === 0 || isSenhor || isDispProprioLote || temEstrelaConjugal || ((pNome === "Vênus" || pNome === "Júpiter") && err <= 0.6) || err <= 0.35;
+                                const pesoGatilho = (deg === 0 ? 4 : deg === 120 ? 2 : 1) + (isSenhor ? 3 : 0) + (isDispProprioLote ? 3 : 0) + (temEstrelaConjugal ? 2 : 0) + ((pNome === "Vênus" || pNome === "Júpiter") ? 2 : 0) + (err <= 0.4 ? 2 : 0);
                                 hitsMap.set(k, {
                                     dia: day,
                                     dataBR: `${String(day).padStart(2, "0")}/${String(m + 1).padStart(2, "0")}/${y}`,
@@ -1054,9 +1193,15 @@ function calculatePartnerships(calculo, mapa, refDate = new Date()) {
                                     orb: Number(err.toFixed(2)),
                                     isSenhorAno: isSenhor,
                                     isDispositorLote: isDispProprioLote,
+                                    estrelasConjugais: estrelasHit.map((st) => ({
+                                        estrela: st.estrela,
+                                        arabe: st.arabe,
+                                        categoria: st.categoria,
+                                        natureza: st.natureza
+                                    })),
                                     isForte,
                                     pesoGatilho,
-                                    interpretacao: describePartnershipTransitMeaning(pNome, aspNome, pt, isDispProprioLote, isSenhor)
+                                    interpretacao: describePartnershipTransitMeaning(pNome, aspNome, pt, isDispProprioLote, isSenhor, estrelasHit)
                                 });
                             }
                         }
@@ -1097,7 +1242,7 @@ function calculatePartnerships(calculo, mapa, refDate = new Date()) {
         `No eixo de parcerias de ${mapa.nome}, o Senhor da União é ${lordOfUnion.principal.planeta} (${lordOfUnion.principal.posicao}, Casa ${lordOfUnion.principal.casa}), sustentado pelo Descendente em ${SIGNS[c7SignIdx].nome} (regido por ${reg7Nome} na Casa ${reg7P.house}) e por Vênus em ${venus.signo} (Casa ${venus.house}). Na Liberação Zodiacal de Eros, o ciclo atual corre em ${zrEros.l1Ativo?.signo}/${zrEros.l2Ativo?.signo}${zrEros.l2Ativo?.isPicoMaximo ? " (★ Pico Máximo Afetivo)" : zrEros.l2Ativo?.isPico ? " (★ Período de Pico)" : ""}. Os meses de maior abertura para encontros, aproximações e acordos afetivos nos próximos 12 meses são ${topMeses.map((m) => `${m.rotuloCompleto} (${m.indiceGeral}%)`).join(", ")}.`
     );
 
-    const linhaTempoAnual = buildLifetimePartnershipTimeline(calculo, mapa, zrEros, lordOfUnion, lotes, tripCasamento);
+    const linhaTempoAnual = buildLifetimePartnershipTimeline(calculo, mapa, zrEros, lordOfUnion, lotes, tripCasamento, tripRomance);
 
     return {
         mapa: { id: mapa.id, nome: mapa.nome, seita: calculo.seita, sexo: mapa.sexo || "masculino" },
