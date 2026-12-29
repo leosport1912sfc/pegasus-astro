@@ -3106,7 +3106,7 @@ function render() {
       ${window.GuiasAbasUI?.buildGuideHTML("parcerias", { pdfTarget: "#parcerias-tab-host", pdfTitle: "Dossiê de Parcerias, Amor & Casamento" }) || ""}
       <section class="card col-12" id="parcerias-tab-host"></section>`;
     applyCmsEdits(mapa.id);
-    window.PartnershipsUI?.render(document.getElementById("parcerias-tab-host"), mapa);
+    window.PartnershipsUI?.render(document.getElementById("parcerias-tab-host"), mapa, State.mapas);
   } else if (State.activeTab === "gerenciador") {
     window.GerenciadorMapasUI.render(elContent, {
       getMapas: () => State.mapas,

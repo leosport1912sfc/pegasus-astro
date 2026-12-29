@@ -1244,9 +1244,74 @@ function calculatePartnerships(calculo, mapa, refDate = new Date()) {
 
     const linhaTempoAnual = buildLifetimePartnershipTimeline(calculo, mapa, zrEros, lordOfUnion, lotes, tripCasamento, tripRomance);
 
+    const EXALT_BY_SIGN_IDX = {
+        0: "Sol", 1: "Lua", 3: "Júpiter", 5: "Mercúrio",
+        6: "Saturno", 9: "Marte", 11: "Vênus"
+    };
+    const buildSigInfo = (p) => ({
+        planeta: p.nome,
+        signo: p.signo,
+        signIndex: p.signIndex,
+        posicao: p.formatado,
+        casa: p.house,
+        casaAlcabitius: p.houseAlcabitius || p.house,
+        dignidades: (p.dignidades || []).join(", ") || "Peregrino",
+        condicaoResumo: getPlanetConditionLabel(p, isDiurnal),
+        temaCasa: HOUSE_PARTNERSHIP_MEANING[p.house]
+    });
+
+    const ascSignObj = SIGNS[ascSignIdx];
+    const regAscP = calculo.planetas[ascSignObj.regente];
+    const significadoresNaturais = {
+        asc: {
+            signo: ascSignObj.nome,
+            posicao: decomposeLon(ascLon).formatado,
+            regente: ascSignObj.regente,
+            regenteCasa: regAscP?.house || 1,
+            regentePosicao: regAscP?.formatado || "—",
+            regenteCondicao: getPlanetConditionLabel(regAscP, isDiurnal)
+        },
+        sol: buildSigInfo(calculo.planetas.Sol),
+        lua: buildSigInfo(calculo.planetas.Lua),
+        venus: buildSigInfo(calculo.planetas.Vênus),
+        marte: buildSigInfo(calculo.planetas.Marte),
+        mercurio: buildSigInfo(calculo.planetas.Mercúrio),
+        jupiter: buildSigInfo(calculo.planetas.Júpiter)
+    };
+
+    // Recepções natais internas entre os significadores do Perfil de Parcerias (Domicílio e Exaltação)
+    const recepcoesPerfil = [];
+    const poolNatal = [...new Set(["Sol", "Lua", "Vênus", "Marte", "Mercúrio", "Júpiter", ascSignObj.regente, reg7Nome])]
+        .map((n) => calculo.planetas[n])
+        .filter(Boolean);
+    for (let i = 0; i < poolNatal.length; i++) {
+        for (let j = i + 1; j < poolNatal.length; j++) {
+            const p1 = poolNatal[i];
+            const p2 = poolNatal[j];
+            const p1InP2Dom = SIGNS[p1.signIndex].regente === p2.nome;
+            const p2InP1Dom = SIGNS[p2.signIndex].regente === p1.nome;
+            const p1InP2Ex = EXALT_BY_SIGN_IDX[p1.signIndex] === p2.nome;
+            const p2InP1Ex = EXALT_BY_SIGN_IDX[p2.signIndex] === p1.nome;
+            const dist = getSignDistance(p1.signIndex, p2.signIndex);
+            const aspectado = [0, 2, 3, 4, 6].includes(dist);
+
+            if (p1InP2Dom && p2InP1Dom) {
+                recepcoesPerfil.push(sanitizeTextSafe(`Recepção Mútua por Domicílio entre ${p1.nome} (C.${p1.house}) e ${p2.nome} (C.${p2.house}).`));
+            } else if ((p1InP2Dom || p1InP2Ex) && (p2InP1Dom || p2InP1Ex)) {
+                recepcoesPerfil.push(sanitizeTextSafe(`Recepção Mútua (Domicílio/Exaltação) entre ${p1.nome} (C.${p1.house}) e ${p2.nome} (C.${p2.house}).`));
+            } else if (aspectado && p1InP2Dom) {
+                recepcoesPerfil.push(sanitizeTextSafe(`${p2.nome} (C.${p2.house}) recebe ${p1.nome} (C.${p1.house}) por Domicílio com testemunho.`));
+            } else if (aspectado && p2InP1Dom) {
+                recepcoesPerfil.push(sanitizeTextSafe(`${p1.nome} (C.${p1.house}) recebe ${p2.nome} (C.${p2.house}) por Domicílio com testemunho.`));
+            }
+        }
+    }
+    significadoresNaturais.recepcoesNatal = recepcoesPerfil.slice(0, 6);
+
     return {
         mapa: { id: mapa.id, nome: mapa.nome, seita: calculo.seita, sexo: mapa.sexo || "masculino" },
         sinteseExecutiva,
+        significadoresNaturais,
         lordOfUnion,
         ressonancias,
         perfisParceria,
@@ -1259,4 +1324,593 @@ function calculatePartnerships(calculo, mapa, refDate = new Date()) {
     };
 }
 
-module.exports = { calculatePartnerships, calcLordOfUnion };
+
+/* ==========================================================================
+   8. COMPARATIVO DE PARCERIAS ENTRE DOIS MAPAS (A × B)
+   ========================================================================== */
+function checkPairAspectClassical(lonA, lonB, maxOrb = 5.0) {
+    const signA = Math.floor(norm360(lonA) / 30);
+    const signB = Math.floor(norm360(lonB) / 30);
+    const signDist = getSignDistance(signA, signB);
+    const diff = angularDiff(lonA, lonB);
+    const defs = [
+        { deg: 0, sDist: 0, nome: "Conjunção", glyph: "☌", tom: "harm" },
+        { deg: 60, sDist: 2, nome: "Sextil", glyph: "⚹", tom: "harm" },
+        { deg: 90, sDist: 3, nome: "Quadratura", glyph: "□", tom: "tenso" },
+        { deg: 120, sDist: 4, nome: "Trígono", glyph: "△", tom: "harm" },
+        { deg: 180, sDist: 6, nome: "Oposição", glyph: "☍", tom: "tenso" }
+    ];
+    for (const d of defs) {
+        if (signDist === d.sDist) {
+            const orb = Math.abs(diff - d.deg);
+            if (orb <= maxOrb) {
+                return { ...d, orb: Number(orb.toFixed(2)), partil: orb <= 1.0 };
+            }
+        }
+    }
+    return null;
+}
+
+function comparePartnerships(calcA, mapaA, calcB, mapaB, refDate = new Date()) {
+    const dadosA = calculatePartnerships(calcA, mapaA, refDate);
+    const dadosB = calculatePartnerships(calcB, mapaB, refDate);
+
+    const nomeA = mapaA?.nome || "Mapa A";
+    const nomeB = mapaB?.nome || "Mapa B";
+    const tempA = calcA.temperamento?.principal || calcA.temperamentoInfo?.principal || "Equilibrado";
+    const tempB = calcB.temperamento?.principal || calcB.temperamentoInfo?.principal || "Equilibrado";
+
+    const luA = dadosA.lordOfUnion.principal.planeta;
+    const luB = dadosB.lordOfUnion.principal.planeta;
+    const reg7A = dadosA.lordOfUnion.descendente.regente.planeta;
+    const reg7B = dadosB.lordOfUnion.descendente.regente.planeta;
+
+    const EXALT_BY_SIGN_CMP = {
+        0: "Sol", 1: "Lua", 3: "Júpiter", 5: "Mercúrio",
+        6: "Saturno", 9: "Marte", 11: "Vênus"
+    };
+    const regAscA = SIGNS[calcA.angulos.asc.signIndex].regente;
+    const regAscB = SIGNS[calcB.angulos.asc.signIndex].regente;
+
+    const getPointObj = (calc, key) => {
+        if (key === "ASC") {
+            const lon = norm360(calc.angulos.asc.lon);
+            return { nome: "Ascendente", lon, formatado: decomposeLon(lon).formatado, signIndex: calc.angulos.asc.signIndex, isAngle: true };
+        }
+        if (key === "DSC") {
+            const lon = norm360(calc.angulos.dsc?.lon ?? (calc.angulos.asc.lon + 180));
+            const sIdx = Math.floor(lon / 30);
+            return { nome: "Descendente", lon, formatado: decomposeLon(lon).formatado, signIndex: sIdx, isAngle: true };
+        }
+        return calc.planetas[key] || null;
+    };
+
+    // 1. Contatos Estruturais Diretos entre Eixos de Parceria (A × B) — incluindo ASC, Sol, Lua, Vênus, Marte, Mercúrio e Júpiter
+    const contatosEixo = [];
+    const pairsCheck = [
+        { pA: "ASC", labelA: `Ascendente de ${nomeA}`, pB: "ASC", labelB: `Ascendente de ${nomeB}`, orb: 5.5, peso: 15, desc: "alinha postura pessoal, presença física e ritmo imediato de convivência" },
+        { pA: regAscA, labelA: `Regente do ASC de ${nomeA} (${regAscA})`, pB: regAscB, labelB: `Regente do ASC de ${nomeB} (${regAscB})`, orb: 6.0, peso: 14, desc: "conecta os dois regentes dos Ascendentes, facilitando direção de vida comum" },
+        { pA: luA, labelA: `Senhor da União de ${nomeA} (${luA})`, pB: luB, labelB: `Senhor da União de ${nomeB} (${luB})`, orb: 6.5, peso: 16, desc: "alinha diretamente o modo como ambos conduzem vínculos e expectativas de parceria" },
+        { pA: reg7A, labelA: `Regente C7 de ${nomeA} (${reg7A})`, pB: reg7B, labelB: `Regente C7 de ${nomeB} (${reg7B})`, orb: 6.0, peso: 14, desc: "conecta os dois regentes de casamento e compromisso formal" },
+        { pA: "Sol", labelA: `Sol de ${nomeA}`, pB: "Lua", labelB: `Lua de ${nomeB}`, orb: 8.5, peso: 15, desc: "gera sintonia clássica de propósitos e convivência cotidiana (Ptolomeu IV.5)" },
+        { pA: "Lua", labelA: `Lua de ${nomeA}`, pB: "Sol", labelB: `Sol de ${nomeB}`, orb: 8.5, peso: 15, desc: "sustenta acolhimento emocional recíproco e acordo de vontades" },
+        { pA: "Sol", labelA: `Sol de ${nomeA}`, pB: "Sol", labelB: `Sol de ${nomeB}`, orb: 7.0, peso: 11, desc: "alinha valores centrais, senso de honra e visão de futuro do casal" },
+        { pA: "Lua", labelA: `Lua de ${nomeA}`, pB: "Lua", labelB: `Lua de ${nomeB}`, orb: 7.5, peso: 14, desc: "alinha o ritmo emocional cotidiano, os hábitos domésticos e a sensação de segurança a dois" },
+        { pA: "Vênus", labelA: `Vênus de ${nomeA}`, pB: "Vênus", labelB: `Vênus de ${nomeB}`, orb: 6.0, peso: 12, desc: "harmoniza a linguagem afetiva, o bom gosto e o estilo de concórdia do casal" },
+        { pA: "Vênus", labelA: `Vênus de ${nomeA}`, pB: "Lua", labelB: `Lua de ${nomeB}`, orb: 7.0, peso: 13, desc: "une encanto afetivo e acolhimento diário, trazendo doçura e conforto na convivência" },
+        { pA: "Lua", labelA: `Lua de ${nomeA}`, pB: "Vênus", labelB: `Vênus de ${nomeB}`, orb: 7.0, peso: 13, desc: "gera receptividade emocional espontânea, cuidado mútuo e simpatia natural" },
+        { pA: "Sol", labelA: `Sol de ${nomeA}`, pB: "Vênus", labelB: `Vênus de ${nomeB}`, orb: 6.5, peso: 12, desc: "desperta admiração mútua, calor humano e valorização sincera" },
+        { pA: "Vênus", labelA: `Vênus de ${nomeA}`, pB: "Sol", labelB: `Sol de ${nomeB}`, orb: 6.5, peso: 12, desc: "traz encanto recíproco, lealdade e brilho compartilhado" },
+        { pA: "Vênus", labelA: `Vênus de ${nomeA}`, pB: "Marte", labelB: `Marte de ${nomeB}`, orb: 6.0, peso: 12, desc: "ativa forte magnetismo, desejo e química afetiva mútua" },
+        { pA: "Marte", labelA: `Marte de ${nomeA}`, pB: "Vênus", labelB: `Vênus de ${nomeB}`, orb: 6.0, peso: 12, desc: "acende iniciativa romântica, atração e dinamismo na conquista" },
+        { pA: "Júpiter", labelA: `Júpiter de ${nomeA}`, pB: "Vênus", labelB: `Vênus de ${nomeB}`, orb: 6.0, peso: 13, desc: "projeta proteção, generosidade, otimismo e bênçãos sobre a vida a dois" },
+        { pA: "Vênus", labelA: `Vênus de ${nomeA}`, pB: "Júpiter", labelB: `Júpiter de ${nomeB}`, orb: 6.0, peso: 13, desc: "amplia harmonia, crescimento conjunto e prosperidade no vínculo" },
+        { pA: "Júpiter", labelA: `Júpiter de ${nomeA}`, pB: "Sol", labelB: `Sol de ${nomeB}`, orb: 6.5, peso: 11, desc: "estimula confiança ética, apoio mútuo e projetos de longo alcance" },
+        { pA: "Sol", labelA: `Sol de ${nomeA}`, pB: "Júpiter", labelB: `Júpiter de ${nomeB}`, orb: 6.5, peso: 11, desc: "fortalece respeito recíproco, entusiasmo e horizonte compartilhado" },
+        { pA: "Júpiter", labelA: `Júpiter de ${nomeA}`, pB: "Lua", labelB: `Lua de ${nomeB}`, orb: 6.5, peso: 12, desc: "protege a rotina emocional, o lar e o bem-estar cotidiano do casal" },
+        { pA: "Lua", labelA: `Lua de ${nomeA}`, pB: "Júpiter", labelB: `Júpiter de ${nomeB}`, orb: 6.5, peso: 12, desc: "cultiva acolhimento generoso, otimismo e amparo afetivo" },
+        { pA: "Mercúrio", labelA: `Mercúrio de ${nomeA}`, pB: "Mercúrio", labelB: `Mercúrio de ${nomeB}`, orb: 5.5, peso: 11, desc: "favorece clareza no diálogo, afinidade mental e acordos práticos objetivos" },
+        { pA: "Mercúrio", labelA: `Mercúrio de ${nomeA}`, pB: "Vênus", labelB: `Vênus de ${nomeB}`, orb: 5.5, peso: 10, desc: "torna a conversa afetuosa, diplomática e estimulante" },
+        { pA: "Vênus", labelA: `Vênus de ${nomeA}`, pB: "Mercúrio", labelB: `Mercúrio de ${nomeB}`, orb: 5.5, peso: 10, desc: "aproxima o casal pela gentileza verbal e troca de interesses" },
+        { pA: "Mercúrio", labelA: `Mercúrio de ${nomeA}`, pB: "Lua", labelB: `Lua de ${nomeB}`, orb: 6.0, peso: 10, desc: "facilita expressar sentimentos com clareza e compreender o ritmo emocional do outro" },
+        { pA: "Lua", labelA: `Lua de ${nomeA}`, pB: "Mercúrio", labelB: `Mercúrio de ${nomeB}`, orb: 6.0, peso: 10, desc: "conecta sensibilidade emocional e escuta lúcida no dia a dia" },
+        { pA: "Marte", labelA: `Marte de ${nomeA}`, pB: "Marte", labelB: `Marte de ${nomeB}`, orb: 5.0, peso: 9, desc: "combina ritmo de iniciativa e vigor executivo; em tensão pede calma para evitar disputas" },
+        { pA: "ASC", labelA: `Ascendente de ${nomeA}`, pB: "Vênus", labelB: `Vênus de ${nomeB}`, orb: 5.0, peso: 13, desc: "desperta simpatia imediata, encanto presencial e boa receptividade" },
+        { pA: "Vênus", labelA: `Vênus de ${nomeA}`, pB: "ASC", labelB: `Ascendente de ${nomeB}`, orb: 5.0, peso: 13, desc: "cria atração estética espontânea e cortesia natural no encontro" },
+        { pA: "ASC", labelA: `Ascendente de ${nomeA}`, pB: "Júpiter", labelB: `Júpiter de ${nomeB}`, orb: 5.0, peso: 12, desc: "traz sensação imediata de proteção, confiança e abertura de caminhos" },
+        { pA: "Júpiter", labelA: `Júpiter de ${nomeA}`, pB: "ASC", labelB: `Ascendente de ${nomeB}`, orb: 5.0, peso: 12, desc: "eleva a boa vontade, o apoio mútuo e a credibilidade da parceria" },
+        { pA: "ASC", labelA: `Ascendente de ${nomeA}`, pB: "Sol", labelB: `Sol de ${nomeB}`, orb: 5.0, peso: 12, desc: "ilumina a identidade mútua e traz reconhecimento direto" },
+        { pA: "Sol", labelA: `Sol de ${nomeA}`, pB: "ASC", labelB: `Ascendente de ${nomeB}`, orb: 5.0, peso: 12, desc: "gera admiração recíproca e clareza de propósito no encontro" },
+        { pA: "ASC", labelA: `Ascendente de ${nomeA}`, pB: "Lua", labelB: `Lua de ${nomeB}`, orb: 5.0, peso: 12, desc: "promove familiaridade espontânea e conforto imediato na presença um do outro" },
+        { pA: "Lua", labelA: `Lua de ${nomeA}`, pB: "ASC", labelB: `Ascendente de ${nomeB}`, orb: 5.0, peso: 12, desc: "fortalece acolhimento instintivo e sintonia no cotidiano" }
+    ];
+
+    const seenPairKeys = new Set();
+    let scoreEixo = tempA === tempB ? 22 : 12;
+    for (const item of pairsCheck) {
+        const key = `${item.pA}_${item.pB}`;
+        if (seenPairKeys.has(key)) continue;
+        const plA = getPointObj(calcA, item.pA);
+        const plB = getPointObj(calcB, item.pB);
+        if (!plA || !plB) continue;
+        const asp = checkPairAspectClassical(plA.lon, plB.lon, item.orb);
+        if (asp) {
+            seenPairKeys.add(key);
+            const pts = asp.tom === "harm" ? item.peso : Math.round(item.peso * 0.55);
+            scoreEixo += pts;
+            contatosEixo.push({
+                titulo: `${item.labelA} ${asp.glyph} ${item.labelB}`,
+                aspecto: asp.nome,
+                glyph: asp.glyph,
+                tom: asp.tom,
+                orb: asp.orb,
+                partil: asp.partil,
+                leitura: sanitizeTextSafe(
+                    `${item.labelA} (${plA.formatado}) forma ${asp.nome.toLowerCase()} com ${item.labelB} (${plB.formatado}, orbe ${asp.orb}°${asp.partil ? " · Partil" : ""}): ${item.desc}.`
+                )
+            });
+        }
+    }
+    contatosEixo.sort((a, b) => a.orb - b.orb);
+
+    // 1b. Recepções Cruzadas (al-Qabūl · A × B) entre os significadores do Perfil de Parcerias
+    const recepcoesCruzadas = [];
+    const sigNamesCross = [...new Set(["Sol", "Lua", "Vênus", "Marte", "Mercúrio", "Júpiter", regAscA, reg7A, regAscB, reg7B])];
+    const seenRecKeys = new Set();
+    for (const nA of sigNamesCross) {
+        const pA = calcA.planetas[nA];
+        if (!pA) continue;
+        for (const nB of sigNamesCross) {
+            const pB = calcB.planetas[nB];
+            if (!pB || nA === nB) continue;
+            const recKey = [nA, nB].sort().join("_");
+            const aInBDom = SIGNS[pA.signIndex].regente === nB;
+            const bInADom = SIGNS[pB.signIndex].regente === nA;
+            const aInBEx = EXALT_BY_SIGN_CMP[pA.signIndex] === nB;
+            const bInAEx = EXALT_BY_SIGN_CMP[pB.signIndex] === nA;
+            const dist = getSignDistance(pA.signIndex, pB.signIndex);
+            const aspectado = [0, 2, 3, 4, 6].includes(dist);
+
+            if (aInBDom && bInADom && !seenRecKeys.has(`m_${recKey}`)) {
+                seenRecKeys.add(`m_${recKey}`);
+                scoreEixo += 14;
+                recepcoesCruzadas.push({
+                    tipo: "Recepção Mútua por Domicílio",
+                    mutua: true,
+                    leitura: sanitizeTextSafe(
+                        `Recepção Mútua por Domicílio entre ${nA} de ${nomeA} (${pA.formatado}) e ${nB} de ${nomeB} (${pB.formatado}): ambos se hospedam mutuamente, criando alto grau de cooperação, perdão e suporte recíproco.`
+                    )
+                });
+            } else if ((aInBDom || aInBEx) && (bInADom || bInAEx) && !seenRecKeys.has(`mx_${recKey}`)) {
+                seenRecKeys.add(`mx_${recKey}`);
+                scoreEixo += 10;
+                recepcoesCruzadas.push({
+                    tipo: "Recepção Mútua (Domicílio/Exaltação)",
+                    mutua: true,
+                    leitura: sanitizeTextSafe(
+                        `Recepção Mútua entre ${nA} de ${nomeA} (${pA.formatado}) e ${nB} de ${nomeB} (${pB.formatado}): dignidades cruzadas favorecem admiração mútua e disposição para conciliar diferenças.`
+                    )
+                });
+            } else if (aspectado && aInBDom && !seenRecKeys.has(`u_${nA}_${nB}`)) {
+                seenRecKeys.add(`u_${nA}_${nB}`);
+                scoreEixo += 5;
+                recepcoesCruzadas.push({
+                    tipo: "Recepção por Domicílio",
+                    mutua: false,
+                    leitura: sanitizeTextSafe(
+                        `${nB} de ${nomeB} acolhe ${nA} de ${nomeA} em seu domicílio (${pA.signo}) com aspecto por signo inteiro, facilitando entendimento mesmo diante de ajustes.`
+                    )
+                });
+            } else if (aspectado && bInADom && !seenRecKeys.has(`u_${nB}_${nA}`)) {
+                seenRecKeys.add(`u_${nB}_${nA}`);
+                scoreEixo += 5;
+                recepcoesCruzadas.push({
+                    tipo: "Recepção por Domicílio",
+                    mutua: false,
+                    leitura: sanitizeTextSafe(
+                        `${nA} de ${nomeA} acolhe ${nB} de ${nomeB} em seu domicílio (${pB.signo}) com aspecto por signo inteiro, suavizando atritos e fortalecendo aliança.`
+                    )
+                });
+            }
+        }
+    }
+    recepcoesCruzadas.sort((a, b) => Number(b.mutua) - Number(a.mutua));
+
+    // 1c. Eixo 1–7 — Conexão de Eixo Identidade–Parceria (ASC/DSC por Signo Inteiro)
+    //     e 1d. Ângulo × Planeta — Conjunção Exata Ângulo–Planeta ASC/DSC (orbe corporal ≤ 3°)
+    const ascLonA = norm360(calcA.angulos.asc.lon);
+    const dscLonA = norm360(calcA.angulos.dsc?.lon ?? (ascLonA + 180));
+    const ascSignIdxA = Math.floor(ascLonA / 30);
+    const dscSignIdxA = Math.floor(dscLonA / 30);
+
+    const ascLonB = norm360(calcB.angulos.asc.lon);
+    const dscLonB = norm360(calcB.angulos.dsc?.lon ?? (ascLonB + 180));
+    const ascSignIdxB = Math.floor(ascLonB / 30);
+    const dscSignIdxB = Math.floor(dscLonB / 30);
+
+    const sobreposicaoAngulos = ascSignIdxA === ascSignIdxB
+        ? {
+            tipo: "Mesmo Eixo ASC–DSC",
+            leitura: sanitizeTextSafe(
+                `${nomeA} e ${nomeB} compartilham o mesmo eixo de signos no horizonte (${SIGNS[ascSignIdxA].nome} no Ascendente e ${SIGNS[dscSignIdxA].nome} no Descendente), criando identificação direta de postura e modelo de parceria.`
+            )
+        }
+        : ascSignIdxA === dscSignIdxB
+            ? {
+                tipo: "Inversão Direta do Eixo 1–7",
+                leitura: sanitizeTextSafe(
+                    `Inversão clássica do Eixo 1–7: o Ascendente de ${nomeA} (${SIGNS[ascSignIdxA].nome}) coincide com o Descendente de ${nomeB}, e o Descendente de ${nomeA} (${SIGNS[dscSignIdxA].nome}) coincide com o Ascendente de ${nomeB}, espelhando identidade e ideal de parceria.`
+                )
+            }
+            : null;
+
+    const getRoleTags = (pName, regAscOwner, reg7Owner, luOwner, isFemOwner) => {
+        const tags = [];
+        if (pName === luOwner) tags.push("Senhor da União");
+        if (pName === reg7Owner) tags.push("Regente C7");
+        if (pName === regAscOwner) tags.push("Regente do ASC");
+        if (pName === "Vênus" || (!isFemOwner && pName === "Lua") || (isFemOwner && (pName === "Sol" || pName === "Marte"))) {
+            tags.push("Significador Afetivo");
+        }
+        if (["Sol", "Lua", "Mercúrio", "Vênus", "Marte"].includes(pName)) tags.push("Planeta Pessoal");
+        else if (pName === "Júpiter") tags.push("Benéfico Maior");
+        return [...new Set(tags)];
+    };
+
+    const PLANET_AXIS_EFFECT = {
+        Sol: {
+            ASC: "ilumina a presença, o senso de propósito e a vitalidade, despertando admiração espontânea",
+            DSC: "encarna diretamente o ideal de parceiro visível, honra e lealdade nas alianças"
+        },
+        Lua: {
+            ASC: "gera familiaridade imediata, acolhimento cotidiano e sintonia emocional instintiva",
+            DSC: "favorece intimidade protetora, cuidado mútuo e conforto natural na convivência a dois"
+        },
+        Mercúrio: {
+            ASC: "estimula curiosidade viva, diálogo franco e leveza na troca de ideias desde o primeiro contato",
+            DSC: "sustenta a parceria pela conversa lúcida, acordos claros e afinidade intelectual"
+        },
+        Vênus: {
+            ASC: "projeta encanto estético, simpatia imediata, cortesia e afeto espontâneo sobre a presença do outro",
+            DSC: "atrai harmonia conjugal, reciprocidade afetiva e concórdia direta no eixo do casamento"
+        },
+        Marte: {
+            ASC: "ativa magnetismo intenso, iniciativa direta e dinamismo, pedindo calma para evitar disputas",
+            DSC: "traz paixão, firmeza e franqueza ao vínculo, demandando medida para equilibrar vontades"
+        },
+        Júpiter: {
+            ASC: "amplia confiança, boa vontade, proteção e crescimento pessoal na convivência",
+            DSC: "projeta generosidade, ética e estabilidade construtiva sobre o compromisso e o casamento"
+        },
+        Saturno: {
+            ASC: "impõe seriedade, senso de dever e ritmo cauteloso, amadurecendo o vínculo com constância",
+            DSC: "cobra compromisso sólido, responsabilidade e paciência estrutural nas parcerias de longo prazo"
+        }
+    };
+
+    const isFemA = String(mapaA?.sexo || "").toLowerCase() === "feminino";
+    const isFemB = String(mapaB?.sexo || "").toLowerCase() === "feminino";
+    const classPlanetas = ["Sol", "Lua", "Mercúrio", "Vênus", "Marte", "Júpiter", "Saturno"];
+
+    const eixoIdentidadeParceria = [];
+    const anguloPlanetaExato = [];
+    const seenExactKeys = new Set();
+
+    const scanAxisAndAngle = (ownerName, calcOwner, regAscOwner, reg7Owner, luOwner, isFemOwner, targetName, targetAscLon, targetDscLon) => {
+        const targetAngles = [
+            { key: "ASC", nome: "Ascendente", lon: targetAscLon, signIdx: Math.floor(targetAscLon / 30), pos: decomposeLon(targetAscLon).formatado, casaLabel: "Casa 1 · Identidade" },
+            { key: "DSC", nome: "Descendente", lon: targetDscLon, signIdx: Math.floor(targetDscLon / 30), pos: decomposeLon(targetDscLon).formatado, casaLabel: "Casa 7 · Parceria" }
+        ];
+        for (const pName of classPlanetas) {
+            const pObj = calcOwner.planetas[pName];
+            if (!pObj) continue;
+            const roleTags = getRoleTags(pName, regAscOwner, reg7Owner, luOwner, isFemOwner);
+            const ehSignif = roleTags.some((t) => ["Senhor da União", "Regente C7", "Regente do ASC", "Significador Afetivo"].includes(t));
+            const ehPessoal = ["Sol", "Lua", "Mercúrio", "Vênus", "Marte"].includes(pName);
+            const elegivelExato = ehPessoal || ehSignif || pName === "Júpiter";
+
+            for (const ang of targetAngles) {
+                const orb = Number(angularDiff(pObj.lon, ang.lon).toFixed(2));
+                const mesmoSigno = pObj.signIndex === ang.signIdx;
+                const efeitoTxt = PLANET_AXIS_EFFECT[pName]?.[ang.key] || "projeta influência marcante sobre este ângulo";
+                const papelResumo = roleTags.slice(0, 2).join(" · ") || "Planeta Clássico";
+
+                // 1c. Conexão de Eixo 1–7 por Signo Inteiro (ASC ou DSC)
+                if (mesmoSigno) {
+                    const isExactHere = elegivelExato && orb <= 3.0;
+                    eixoIdentidadeParceria.push({
+                        direcao: `${ownerName} → ${targetName}`,
+                        origemNome: ownerName,
+                        destinoNome: targetName,
+                        planeta: pName,
+                        planetaPos: pObj.formatado,
+                        planetaSigno: pObj.signo,
+                        planetaCasa: pObj.house,
+                        angulo: ang.key,
+                        anguloNome: ang.nome,
+                        anguloSigno: SIGNS[ang.signIdx].nome,
+                        anguloPos: ang.pos,
+                        casaLabel: ang.casaLabel,
+                        orbAoGrau: orb,
+                        conjuncaoExata: isExactHere,
+                        partil: isExactHere && orb <= 1.0,
+                        ehPessoal,
+                        ehSignificadorParceria: ehSignif,
+                        papeis: roleTags,
+                        papelResumo,
+                        leitura: sanitizeTextSafe(
+                            `${pName} de ${ownerName} (${pObj.formatado}, Casa ${pObj.house}${roleTags.length ? ` · ${papelResumo}` : ""}) ocupa o signo do ${ang.nome} de ${targetName} (${SIGNS[ang.signIdx].nome} · ${ang.casaLabel}): ${efeitoTxt}.${isExactHere ? ` Além do signo, está em conjunção corporal exata ao grau (orbe ${orb.toFixed(2)}°).` : ""}`
+                        )
+                    });
+                }
+
+                // 1d. Conjunção Exata Ângulo–Planeta ASC/DSC (orbe corporal ≤ 3,0°, inclusive entre signos limítrofes)
+                if (elegivelExato && orb <= 3.0) {
+                    const eKey = `${ownerName}_${pName}_${targetName}_${ang.key}`;
+                    if (!seenExactKeys.has(eKey)) {
+                        seenExactKeys.add(eKey);
+                        const partil = orb <= 1.0;
+                        const faixaOrbe = partil ? "Partil (≤ 1°)" : orb <= 2.0 ? "Exata (≤ 2°)" : "Estreita (≤ 3°)";
+                        const peso = partil ? 14 : orb <= 2.0 ? 10 : 7;
+                        anguloPlanetaExato.push({
+                            direcao: `${ownerName} → ${targetName}`,
+                            origemNome: ownerName,
+                            destinoNome: targetName,
+                            planeta: pName,
+                            planetaPos: pObj.formatado,
+                            angulo: ang.key,
+                            anguloNome: ang.nome,
+                            anguloPos: ang.pos,
+                            casaLabel: ang.casaLabel,
+                            orb,
+                            partil,
+                            faixaOrbe,
+                            mesmoSigno,
+                            papeis: roleTags,
+                            papelResumo,
+                            peso,
+                            leitura: sanitizeTextSafe(
+                                `${pName} de ${ownerName} (${pObj.formatado}${roleTags.length ? ` · ${papelResumo}` : ""}) pousa diretamente sobre o grau do ${ang.nome} de ${targetName} (${ang.pos}, orbe ${orb.toFixed(2)}° · ${faixaOrbe}${mesmoSigno ? "" : " · entre signos"}): contato angular de alto impacto (al-Awtād) que ${efeitoTxt}.`
+                            )
+                        });
+                    }
+                }
+            }
+        }
+    };
+
+    scanAxisAndAngle(nomeA, calcA, regAscA, reg7A, luA, isFemA, nomeB, ascLonB, dscLonB);
+    scanAxisAndAngle(nomeB, calcB, regAscB, reg7B, luB, isFemB, nomeA, ascLonA, dscLonA);
+
+    eixoIdentidadeParceria.sort((a, b) => Number(b.conjuncaoExata) - Number(a.conjuncaoExata) || Number(b.ehSignificadorParceria) - Number(a.ehSignificadorParceria) || a.orbAoGrau - b.orbAoGrau);
+    anguloPlanetaExato.sort((a, b) => a.orb - b.orb);
+
+    const scoreEixoRelacional = Math.min(100, scoreEixo);
+    const scoreEixo17 = Math.min(
+        100,
+        (sobreposicaoAngulos ? 22 : 0) +
+        eixoIdentidadeParceria.filter((x) => x.ehPessoal || x.ehSignificadorParceria).length * 14 +
+        eixoIdentidadeParceria.filter((x) => !x.ehPessoal && !x.ehSignificadorParceria).length * 6 +
+        anguloPlanetaExato.reduce((acc, x) => acc + x.peso * 2, 0)
+    );
+
+    // 2. Cruzamento dos 6 Lotes Relacionais (Planetas de B sobre Lotes de A e vice-versa, orbe <= 3.0°)
+    const ativacoesLotes = [];
+    const planetasChave = ["Sol", "Lua", "Vênus", "Júpiter"];
+    const scanLots = (donoNome, lotesDono, outroNome, calcOutro, reg7Outro) => {
+        const listaP = [...new Set([...planetasChave, reg7Outro])];
+        for (const lot of (lotesDono || [])) {
+            for (const pNome of listaP) {
+                const pObj = calcOutro.planetas[pNome];
+                if (!pObj) continue;
+                const asp = checkPairAspectClassical(pObj.lon, lot.lon, 3.0);
+                if (asp && asp.tom === "harm") {
+                    ativacoesLotes.push({
+                        direcao: `${outroNome} → ${donoNome}`,
+                        planeta: pNome,
+                        lote: lot.nome,
+                        loteArabe: lot.arabe,
+                        aspecto: asp.nome,
+                        glyph: asp.glyph,
+                        orb: asp.orb,
+                        partil: asp.partil,
+                        leitura: sanitizeTextSafe(
+                            `${pNome} de ${outroNome} (${pObj.formatado}) faz ${asp.nome.toLowerCase()} (${asp.orb}°${asp.partil ? " · Partil" : ""}) ao Lote ${lot.nome} (${lot.arabe}) de ${donoNome} (${lot.posicao}, C.${lot.casa}), ativando diretamente a promessa natal desse lote no vínculo.`
+                        )
+                    });
+                }
+            }
+        }
+    };
+    scanLots(nomeA, dadosA.lotes, nomeB, calcB, reg7B);
+    scanLots(nomeB, dadosB.lotes, nomeA, calcA, reg7A);
+    ativacoesLotes.sort((a, b) => a.orb - b.orb);
+
+    // 3. Estrelas Fixas Conjugais em Sinergia (conjunção corporal <= 1.0° do outro mapa sobre estrela conjugal ativa)
+    const sinergiaEstrelas = [];
+    const checkStarCross = (donoNome, estrelasDono, outroNome, calcOutro) => {
+        for (const st of (estrelasDono || [])) {
+            const alvosOutro = [
+                ...Object.values(calcOutro.planetas).map((p) => ({ nome: p.nome, lon: p.lon })),
+                { nome: "Ascendente", lon: calcOutro.angulos.asc.lon },
+                { nome: "Descendente", lon: norm360(calcOutro.angulos.dsc?.lon ?? (calcOutro.angulos.asc.lon + 180)) }
+            ];
+            for (const alv of alvosOutro) {
+                const err = angularDiff(st.lon, alv.lon);
+                if (err <= 1.0) {
+                    sinergiaEstrelas.push({
+                        estrela: st.estrela,
+                        arabe: st.arabe,
+                        categoria: st.categoria,
+                        dono: donoNome,
+                        pontoOutro: `${alv.nome} de ${outroNome}`,
+                        orb: Number(err.toFixed(2)),
+                        leitura: sanitizeTextSafe(
+                            `${alv.nome} de ${outroNome} forma conjunção corporal (${err.toFixed(2)}°) com a estrela fixa conjugal ${st.estrela} (${st.arabe}) já ativa em ${st.alvo} de ${donoNome}: ${st.efeito}`
+                        )
+                    });
+                }
+            }
+        }
+    };
+    checkStarCross(nomeA, dadosA.ressonancias?.estrelasPartis, nomeB, calcB);
+    checkStarCross(nomeB, dadosB.ressonancias?.estrelasPartis, nomeA, calcA);
+
+    // 4. Convergência da Liberação Zodiacal de Eros (Atual)
+    const zrA = dadosA.zrEros;
+    const zrB = dadosB.zrEros;
+    const ambosPicoEros = Boolean(zrA?.l2Ativo?.isPico && zrB?.l2Ativo?.isPico);
+    const resumoErosComparado = sanitizeTextSafe(
+        `${nomeA} vive o capítulo L1/L2 ${zrA?.l1Ativo?.signo || "—"}/${zrA?.l2Ativo?.signo || "—"}${zrA?.l2Ativo?.isPicoMaximo ? " (★ Pico Máximo)" : zrA?.l2Ativo?.isPico ? " (★ Pico)" : ""}, enquanto ${nomeB} percorre ${zrB?.l1Ativo?.signo || "—"}/${zrB?.l2Ativo?.signo || "—"}${zrB?.l2Ativo?.isPicoMaximo ? " (★ Pico Máximo)" : zrB?.l2Ativo?.isPico ? " (★ Pico)" : ""}.` +
+        (ambosPicoEros
+            ? " ★ Ambos encontram-se simultaneamente em Período de Pico na Liberação de Eros, criando janela rara de convergência afetiva."
+            : " Acompanhe abaixo os anos e meses em que os ciclos de ambos atingem picos simultâneos.")
+    );
+
+    // 5. Linha do Tempo Anual Comparativa (Anos sobrepostos entre A e B)
+    const mapAnosB = new Map((dadosB.linhaTempoAnual?.anos || []).map((a) => [a.ano, a]));
+    const anosComparados = [];
+    for (const aA of (dadosA.linhaTempoAnual?.anos || [])) {
+        const aB = mapAnosB.get(aA.ano);
+        if (!aB) continue;
+        const ambosPico = Boolean((aA.zrPico || aA.zrPicoMax) && (aB.zrPico || aB.zrPicoMax));
+        const ambosProfForte = [7, 5, 1, 11].includes(aA.profCasa) && [7, 5, 1, 11].includes(aB.profCasa);
+        const bonusSync = (ambosPico ? 10 : 0) + (ambosProfForte ? 8 : 0);
+        const indiceConjunto = Math.min(100, Math.round((aA.indiceGeral + aB.indiceGeral) / 2 + bonusSync));
+
+        const marcosSync = [];
+        if (ambosPico) marcosSync.push(`★ Picos simultâneos em ZR Eros (${nomeA}: ${aA.zrL1}/${aA.zrL2} · ${nomeB}: ${aB.zrL1}/${aB.zrL2})`);
+        if (ambosProfForte) marcosSync.push(`Profecções afetivas simultâneas (${nomeA}: Casa ${aA.profCasa} · ${nomeB}: Casa ${aB.profCasa})`);
+        if (aA.zrLB || aB.zrLB) marcosSync.push("⚡ Virada de capítulo (LB) em um dos mapas");
+
+        anosComparados.push({
+            ano: aA.ano,
+            idadeA: aA.idade,
+            idadeB: aB.idade,
+            scoreA: aA.indiceGeral,
+            scoreB: aB.indiceGeral,
+            indiceConjunto,
+            ambosPico,
+            profA: `C.${aA.profCasa} (${aA.profSigno}, ${aA.senhorAno})`,
+            profB: `C.${aB.profCasa} (${aB.profSigno}, ${aB.senhorAno})`,
+            zrA: `${aA.zrL1}/${aA.zrL2}`,
+            zrB: `${aB.zrL1}/${aB.zrL2}`,
+            marcosSync,
+            leituraAno: sanitizeTextSafe(
+                `Em ${aA.ano}, ${nomeA} (${aA.idade} anos) ativa a Casa ${aA.profCasa} (${aA.profSigno} · ${aA.senhorAno}) com índice ${aA.indiceGeral}%, e ${nomeB} (${aB.idade} anos) ativa a Casa ${aB.profCasa} (${aB.profSigno} · ${aB.senhorAno}) com índice ${aB.indiceGeral}%.` +
+                (marcosSync.length ? ` Convergência do ano: ${marcosSync.join("; ")}.` : " Ano de construção gradual entre os dois ciclos.")
+            )
+        });
+    }
+    const topAnosConjuntos = [...anosComparados]
+        .sort((a, b) => b.indiceConjunto - a.indiceConjunto)
+        .slice(0, 6)
+        .sort((a, b) => a.ano - b.ano);
+
+    // 6. Radar Afetivo Comparado de 12 Meses (A × B) + Janelas de Convergência Próxima (±3 dias)
+    const radarComparado12Meses = (dadosA.radar12Meses || []).map((mA, idx) => {
+        const mB = (dadosB.radar12Meses || [])[idx] || mA;
+        const janelasSync = [];
+        const fortesA = (mA.gatilhos || []).filter((g) => g.isForte);
+        const fortesB = (mB.gatilhos || []).filter((g) => g.isForte);
+        for (const gA of fortesA) {
+            for (const gB of fortesB) {
+                if (Math.abs(gA.dia - gB.dia) <= 3) {
+                    janelasSync.push({
+                        diaRef: Math.min(gA.dia, gB.dia),
+                        faixa: gA.dia === gB.dia ? gA.dataBR : `${gA.dataBR} ↔ ${gB.dataBR}`,
+                        nota: sanitizeTextSafe(
+                            `Sincronia estreita: ${nomeA} ativa ${gA.transito} em ${gA.aspecto.toLowerCase()} com ${gA.alvo} (${gA.dataBR}) enquanto ${nomeB} ativa ${gB.transito} em ${gB.aspecto.toLowerCase()} com ${gB.alvo} (${gB.dataBR}).`
+                        )
+                    });
+                }
+            }
+        }
+        const uniqueSync = janelasSync.slice(0, 5);
+        const bonusMes = uniqueSync.length ? Math.min(12, uniqueSync.length * 4) : 0;
+        const indiceConjunto = Math.min(100, Math.round((mA.indiceGeral + mB.indiceGeral) / 2 + bonusMes));
+
+        return {
+            chave: mA.chave,
+            rotuloCurto: mA.rotuloCurto,
+            rotuloCompleto: mA.rotuloCompleto,
+            scoreA: mA.indiceGeral,
+            scoreB: mB.indiceGeral,
+            indiceConjunto,
+            mesA: mA,
+            mesB: mB,
+            janelasSync: uniqueSync
+        };
+    });
+
+    const topMesesConjuntos = [...radarComparado12Meses]
+        .sort((a, b) => b.indiceConjunto - a.indiceConjunto)
+        .slice(0, 3);
+
+    // Perfis em comum (arquétipos coincidentes)
+    const idsA = new Set((dadosA.perfisParceria || []).map((p) => p.id));
+    const perfisComuns = (dadosB.perfisParceria || []).filter((p) => idsA.has(p.id)).map((p) => p.titulo);
+
+    // Cada eixo compõe até 50 pontos (0–50 pts), com bônus de sinergia quando ambos convergem fortemente
+    const pontosEixo17 = Math.round(scoreEixo17 * 0.50);
+    const pontosEixoRelacional = Math.round(scoreEixoRelacional * 0.50);
+    const sinergiaDoisEixos = (scoreEixo17 >= 70 && scoreEixoRelacional >= 70)
+        ? 8
+        : (scoreEixo17 >= 50 && scoreEixoRelacional >= 50)
+            ? 4
+            : 0;
+    const indiceCompatibilidade = Math.min(100, pontosEixo17 + pontosEixoRelacional + sinergiaDoisEixos);
+    const convergenciaDetalhe = {
+        scoreEixo17,
+        scoreEixoRelacional,
+        pontosEixo17,
+        pontosEixoRelacional,
+        sinergiaDoisEixos
+    };
+
+    const vA = dadosA.significadoresNaturais?.venus;
+    const lA = dadosA.significadoresNaturais?.lua;
+    const vB = dadosB.significadoresNaturais?.venus;
+    const lB = dadosB.significadoresNaturais?.lua;
+    const sinteseComparativa = sanitizeTextSafe(
+        `No comparativo de Parcerias entre ${nomeA} (Senhor da União: ${luA} · DSC em ${dadosA.lordOfUnion.descendente.signo} · Vênus em ${vA?.signo || "—"} C.${vA?.casa || "—"} · Lua em ${lA?.signo || "—"} C.${lA?.casa || "—"}) e ${nomeB} (Senhor da União: ${luB} · DSC em ${dadosB.lordOfUnion.descendente.signo} · Vênus em ${vB?.signo || "—"} C.${vB?.casa || "—"} · Lua em ${lB?.signo || "—"} C.${lB?.casa || "—"}), o eixo relacional reúne ${contatosEixo.length} contato(s) estrutural(is) direto(s), ${recepcoesCruzadas.length} recepção(ões) cruzada(s) (al-Qabūl), ${eixoIdentidadeParceria.length} conexão(ões) de Eixo 1–7 (ASC/DSC)${anguloPlanetaExato.length ? ` (com ${anguloPlanetaExato.length} conjunção(ões) exata(s) Ângulo–Planeta ≤ 3°)` : ""} e ${ativacoesLotes.length} ativação(ões) harmônica(s) nos 6 Lotes Relacionais` +
+        `${perfisComuns.length ? `, com afinidade direta nos arquétipos de ${perfisComuns.join(" e ")}` : ""}. ` +
+        `Nos próximos 12 meses, os meses de maior convergência simultânea para encontros e definições do par são ${topMesesConjuntos.map((m) => `${m.rotuloCompleto} (${m.indiceConjunto}%)`).join(", ")}.`
+    );
+
+    return {
+        modo: "comparativo",
+        mapaA: dadosA.mapa,
+        mapaB: dadosB.mapa,
+        indiceCompatibilidade,
+        convergenciaDetalhe,
+        sinteseComparativa,
+        temperamentos: {
+            tempA,
+            tempB,
+            iguais: tempA === tempB,
+            nota: tempA === tempB
+                ? `Ambos possuem temperamento ${tempA}, gerando sintonia natural de ritmo cotidiano e comunicação.`
+                : `${nomeA} (${tempA}) e ${nomeB} (${tempB}) combinam temperamentos complementares que pedem respeito ao ritmo de cada um.`
+        },
+        perfisComuns,
+        contatosEixo: contatosEixo.slice(0, 16),
+        recepcoesCruzadas: recepcoesCruzadas.slice(0, 10),
+        sobreposicaoAngulos,
+        eixoIdentidadeParceria,
+        anguloPlanetaExato,
+        ativacoesLotes: ativacoesLotes.slice(0, 12),
+        sinergiaEstrelas,
+        resumoErosComparado,
+        ambosPicoEros,
+        dadosA,
+        dadosB,
+        linhaTempoComparada: {
+            anos: anosComparados,
+            topAnosConjuntos
+        },
+        radarComparado12Meses
+    };
+}
+
+module.exports = { calculatePartnerships, calcLordOfUnion, comparePartnerships };

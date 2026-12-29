@@ -2,7 +2,7 @@ const express = require("express");
 const { calculateChartPositions } = require("../engine/ephemeris");
 const { analyzeHoraryQuestion, TOPIC_HOUSES } = require("../engine/horary");
 const { calculateCareerAndWealth } = require("../engine/career-wealth");
-const { calculatePartnerships } = require("../engine/partnerships");
+const { calculatePartnerships, comparePartnerships } = require("../engine/partnerships");
 const { calculateLunarReturn } = require("../engine/lunar-return");
 
 const memoryEvents = new Map();
@@ -111,6 +111,31 @@ module.exports = function createComplementosRouter(dbProxy, computeFullChart) {
     } catch (err) {
       console.error("[ALL /api/mapas/:id/parcerias]", err);
       res.status(500).json({ ok: false, error: err.message || "Falha ao calcular Parcerias." });
+    }
+  });
+
+  /* 3c. Parcerias Comparativo (A × B) — Stateless (GET ou POST com mapaJson e mapaBJson) */
+  router.all("/api/mapas/:id/parcerias/comparar/:idB", (req, res) => {
+    try {
+      const mapaA = resolveMapaStateless(req, dbProxy);
+      let mapaB = null;
+      const rawB = req.body?.mapaBJson;
+      if (rawB) {
+        try { mapaB = typeof rawB === "string" ? JSON.parse(rawB) : rawB; } catch (_) { mapaB = null; }
+      }
+      if (!mapaB) mapaB = dbProxy.buscarPorId(req.params.idB);
+
+      if (!mapaA || !mapaB) {
+        return res.status(404).json({ ok: false, error: "Um ou ambos os mapas não foram encontrados para comparação." });
+      }
+      const safeRef = resolveRefDate(req);
+      const calcA = computeFullChart(mapaA, safeRef);
+      const calcB = computeFullChart(mapaB, safeRef);
+      const dados = comparePartnerships(calcA, mapaA, calcB, mapaB, safeRef);
+      res.json({ ok: true, ...dados });
+    } catch (err) {
+      console.error("[ALL /api/mapas/:id/parcerias/comparar/:idB]", err);
+      res.status(500).json({ ok: false, error: err.message || "Falha ao comparar Parcerias." });
     }
   });
 

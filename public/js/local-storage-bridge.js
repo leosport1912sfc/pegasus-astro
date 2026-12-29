@@ -448,7 +448,7 @@
         if (matchCalc) {
             const lista = readMapas() || [];
             const id1 = decodeURIComponent(matchCalc[1]);
-            const matchSin = path.match(/\/sinastria\/([^/]+)/);
+            const matchSin = path.match(/\/(?:sinastria|parcerias\/comparar)\/([^/]+)/);
             const id2 = matchSin ? decodeURIComponent(matchSin[1]) : null;
 
             const needed = lista.filter((m) => m.id === id1 || (id2 && m.id === id2));
@@ -456,7 +456,7 @@
                 const headers = new Headers(init.headers || {});
                 headers.set("X-Pegasus-Mapas", encodeUtf8Base64(needed));
 
-                const isStatelessBodyRoute = /\/(revolucao-lunar|carreira-riqueza|parcerias|vitalidade)$/.test(path);
+                const isStatelessBodyRoute = /\/(revolucao-lunar|carreira-riqueza|parcerias|vitalidade)$/.test(path) || /\/parcerias\/comparar\/[^/]+$/.test(path);
                 if (isStatelessBodyRoute) {
                     let bodyObj = {};
                     if (init.body && typeof init.body === "string") {
@@ -465,7 +465,10 @@
                     if (!bodyObj.data && url.searchParams.get("data")) {
                         bodyObj.data = url.searchParams.get("data");
                     }
-                    bodyObj.mapaJson = bodyObj.mapaJson || needed[0];
+                    const mapaAObj = lista.find((m) => m.id === id1) || needed[0];
+                    const mapaBObj = id2 ? lista.find((m) => m.id === id2) : null;
+                    bodyObj.mapaJson = bodyObj.mapaJson || mapaAObj;
+                    if (mapaBObj && !bodyObj.mapaBJson) bodyObj.mapaBJson = mapaBObj;
                     headers.set("Content-Type", "application/json");
                     init = { ...init, method: "POST", headers, body: JSON.stringify(bodyObj) };
                 } else {
