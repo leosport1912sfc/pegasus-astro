@@ -2395,7 +2395,6 @@ window.RelacionamentosUI = (() => {
           <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px;">
             <div class="subtabs">
               <button type="button" class="btn btn-sm ${local.subMode === "direcoes_romance" ? "btn-primary" : "btn-ghost"}" data-rel-mode="direcoes_romance">Direções no Tempo para Romance</button>
-              <button type="button" class="btn btn-sm ${local.subMode === "radar" ? "btn-primary" : "btn-ghost"}" data-rel-mode="radar">Radar de Encontros &amp; Promessa Natal</button>
               <button type="button" class="btn btn-sm ${local.subMode === "sinastria" ? "btn-primary" : "btn-ghost"}" data-rel-mode="sinastria">Comparar Dois Mapas (Teste de Vínculo)</button>
             </div>
             <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
@@ -2409,11 +2408,9 @@ window.RelacionamentosUI = (() => {
 
         ${local.loading
                 ? `<section class="card col-12"><p class="muted">Calculando Direções no Tempo, Lotes, Liberação Zodiacal de Eros, Revolução Solar e sincronias...</p></section>`
-                : (local.subMode === "direcoes_romance"
-                    ? renderDirecoesRomanceHTML()
-                    : local.subMode === "radar"
-                        ? renderRadarIndividualHTML()
-                        : renderSinastriaHTML())}
+                : (local.subMode === "sinastria"
+                    ? renderSinastriaHTML()
+                    : renderDirecoesRomanceHTML())}
       </div>`;
         carregarSecao5LunarMensal();
     }

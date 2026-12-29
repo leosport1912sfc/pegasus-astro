@@ -456,7 +456,7 @@
                 const headers = new Headers(init.headers || {});
                 headers.set("X-Pegasus-Mapas", encodeUtf8Base64(needed));
 
-                const isStatelessBodyRoute = /\/(revolucao-lunar|carreira-riqueza|vitalidade)$/.test(path);
+                const isStatelessBodyRoute = /\/(revolucao-lunar|carreira-riqueza|parcerias|vitalidade)$/.test(path);
                 if (isStatelessBodyRoute) {
                     let bodyObj = {};
                     if (init.body && typeof init.body === "string") {

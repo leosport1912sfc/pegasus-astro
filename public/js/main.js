@@ -3089,7 +3089,7 @@ function render() {
     window.VitalidadeUI?.render(document.getElementById("vitalidade-tab-host"), mapa);
   } else if (State.activeTab === "relacionamentos") {
     elContent.innerHTML = `
-      ${buildTabBannerCard("relacionamentos", "Relacionamentos & Teste de Vínculo")}
+      ${buildTabBannerCard("relacionamentos", "Sincronia & Teste de Vínculo")}
       <div id="relacionamentos-tab-host" style="display:contents;"></div>`;
     applyCmsEdits(mapa.id);
     window.RelacionamentosUI?.render(document.getElementById("relacionamentos-tab-host"), mapa, State.mapas);
@@ -3100,6 +3100,13 @@ function render() {
       <section class="card col-12" id="carreira-tab-host"></section>`;
     applyCmsEdits(mapa.id);
     window.CareerWealthUI?.render(document.getElementById("carreira-tab-host"), mapa);
+  } else if (State.activeTab === "parcerias") {
+    elContent.innerHTML = `
+      ${buildTabBannerCard("relacionamentos", "Parcerias, Amor & Casamento")}
+      ${window.GuiasAbasUI?.buildGuideHTML("parcerias", { pdfTarget: "#parcerias-tab-host", pdfTitle: "Dossiê de Parcerias, Amor & Casamento" }) || ""}
+      <section class="card col-12" id="parcerias-tab-host"></section>`;
+    applyCmsEdits(mapa.id);
+    window.PartnershipsUI?.render(document.getElementById("parcerias-tab-host"), mapa);
   } else if (State.activeTab === "gerenciador") {
     window.GerenciadorMapasUI.render(elContent, {
       getMapas: () => State.mapas,

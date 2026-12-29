@@ -46,8 +46,9 @@ window.MobileCanopyUI = (() => {
 
   const EXTRA_TABS = [
     { tab: "previsoes", glyph: "⟳", label: "Previsões", sub: "Firdaria, RS & RL" },
-    { tab: "relacionamentos", glyph: "♡", label: "Relacionamentos", sub: "Vínculo & Romance" },
+    { tab: "relacionamentos", glyph: "⚖", label: "Sincronia", sub: "Vínculo & Direções" },
     { tab: "carreira", glyph: "♛", label: "Carreira", sub: "Ofício & Riqueza" },
+    { tab: "parcerias", glyph: "♡", label: "Parcerias", sub: "Amor & Casamento" },
     { tab: "vitalidade", glyph: "⚕", label: "Vitalidade", sub: "Hyleg & Saúde" },
     { tab: "retificacao", glyph: "⏱", label: "Retificação", sub: "Animodar & Arcos" },
     { tab: "filtros", glyph: "⚙", label: "Filtros do Mapa", sub: "Estrelas & Orbes" }
@@ -360,8 +361,9 @@ window.MobileCanopyUI = (() => {
       eleicoes: "ELEIÇÕES",
       talismas: "TALISMÃS",
       previsoes: "PREVISÕES",
-      relacionamentos: "RELACIONAMENTOS",
+      relacionamentos: "SINCRONIA",
       carreira: "CARREIRA",
+      parcerias: "PARCERIAS",
       vitalidade: "VITALIDADE",
       retificacao: "RETIFICAÇÃO",
       filtros: "FILTROS",

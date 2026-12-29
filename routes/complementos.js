@@ -2,6 +2,7 @@ const express = require("express");
 const { calculateChartPositions } = require("../engine/ephemeris");
 const { analyzeHoraryQuestion, TOPIC_HOUSES } = require("../engine/horary");
 const { calculateCareerAndWealth } = require("../engine/career-wealth");
+const { calculatePartnerships } = require("../engine/partnerships");
 const { calculateLunarReturn } = require("../engine/lunar-return");
 
 const memoryEvents = new Map();
@@ -95,6 +96,21 @@ module.exports = function createComplementosRouter(dbProxy, computeFullChart) {
     } catch (err) {
       console.error("[ALL /api/mapas/:id/carreira-riqueza]", err);
       res.status(500).json({ ok: false, error: err.message || "Falha ao calcular Carreira & Riqueza." });
+    }
+  });
+
+  /* 3b. Parcerias, Amor & Casamento (al-Tazwīj wa-l-Maḥabba) — Stateless (GET ou POST com mapaJson) */
+  router.all("/api/mapas/:id/parcerias", (req, res) => {
+    try {
+      const mapa = resolveMapaStateless(req, dbProxy);
+      if (!mapa) return res.status(404).json({ ok: false, error: "Mapa não encontrado." });
+      const safeRef = resolveRefDate(req);
+      const calculo = computeFullChart(mapa, safeRef);
+      const dados = calculatePartnerships(calculo, mapa, safeRef);
+      res.json({ ok: true, ...dados });
+    } catch (err) {
+      console.error("[ALL /api/mapas/:id/parcerias]", err);
+      res.status(500).json({ ok: false, error: err.message || "Falha ao calcular Parcerias." });
     }
   });
 

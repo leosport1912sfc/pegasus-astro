@@ -99,18 +99,18 @@ window.GuiasAbasUI = (() => {
                 "Cruze os anos de convergência entre Tasyīr e Valens com o Radar Mensal diário para planejar check-ups, descanso e manejo preventivo com antecedência."
         },
         relacionamentos: {
-            kicker: "GUIA COMPLETO · AL-MUWĀFAQA & PROFECÇÕES AFETIVAS (DOROTEU · VALENS · ABŪ MAʿSHAR · AL-BĪRŪNĪ · IBN EZRA)",
-            titulo: "Doutrina, Lotes Relacionais, Direções no Tempo e Sinastria Clássica",
+            kicker: "GUIA COMPLETO · SINCRONIA & AL-MUWĀFAQA (DOROTEU · VALENS · ABŪ MAʿSHAR · AL-BĪRŪNĪ · IBN EZRA)",
+            titulo: "Sincronia Temporal, Direções no Tempo para Romance e Teste de Vínculo",
             finalidade:
-                "Mapeia tanto a promessa afetiva individual (perfil do parceiro, dinâmica do vínculo e janelas de namoro ou casamento) quanto a compatibilidade estrutural e a sincronia temporal entre duas pessoas (al-Muwāfaqa).",
+                "Analisa a sincronia temporal para romance (1 Mapa ou Comparativo A × B) e a compatibilidade estrutural entre duas pessoas pelo método clássico de al-Muwāfaqa.",
             metodos:
-                "Reúne três frentes: (1) Direções no Tempo para Romance (Profecção dos 3 Lotes, Valens Casa 7, Tasyīr por OA, Liberação Zodiacal de Eros L1–L3 e Revolução Solar); (2) Promessa Natal & Radar 12 Meses (Casa 7, 6 Lotes Relacionais, Dodecatemórias e Antiscia); (3) Teste de Vínculo com Termômetro 0–100%, Sinastria pelos 4 Pilares Clássicos e Calendário de Convergência (Profecções Diárias de 60h).",
+                "Reúne duas frentes dedicadas: (1) Direções no Tempo para Romance (Profecção dos 3 Lotes, Valens Casa 7, Tasyīr por OA, Liberação Zodiacal de Eros L1–L3 e Revolução Solar); (2) Teste de Vínculo com Termômetro 0–100%, Sinastria pelos 4 Pilares Clássicos, Revolução Solar Comparada do Casal e Calendário de Convergência (Profecções Diárias de 60h).",
             passoAPasso:
-                "1) Comece em 'Direções no Tempo para Romance' para enxergar o capítulo afetivo atual (1 Mapa ou Comparativo A × B). 2) Consulte 'Radar de Encontros & Promessa Natal' para ler os 6 Lotes Árabes e datas exatas nos próximos 12 meses. 3) Em 'Teste de Vínculo (Sinastria)', compare dois mapas e gere o Dossiê de Relacionamentos em PDF.",
+                "1) Use 'Direções no Tempo para Romance' para acompanhar as ativações cronocratoras de 1 ou 2 mapas. 2) Em 'Comparar Dois Mapas (Teste de Vínculo)', avalie a compatibilidade estrutural e a convergência mensal. 3) Para estudar a promessa afetiva individual completa, acesse a aba dedicada Parcerias.",
             comoInterpretar:
-                "Distinga sempre o Lote ativado: Eros indica atração e início de namoro; Casamento indica compromisso formal e convivência duradoura; Fortuna aponta circunstâncias favoráveis. Na sinastria, as janelas mais concretas surgem quando ambos os mapas ativam o tema simultaneamente.",
+                "Na sinastria, as janelas mais concretas surgem quando ambos os mapas ativam simultaneamente os lotes ou regentes da Casa 7 e de Vênus.",
             sinteseLeitor:
-                "Sequência ideal de estudo: Promessa Natal → Direções no Tempo para Romance → Radar 12 Meses / Sinastria com Dossiê em PDF."
+                "Sequência ideal de estudo: aba Parcerias (estrutura natal individual) → aba Sincronia (Direções no Tempo e Teste de Vínculo A × B com Dossiê em PDF)."
         },
         carreira: {
             kicker: "GUIA COMPLETO · AL-ʿAMAL WA-L-MĀL (PTOLOMEU · DOROTEU · ABŪ MAʿSHAR · AL-BĪRŪNĪ)",
@@ -125,6 +125,20 @@ window.GuiasAbasUI = (() => {
                 "O Lote do Espírito mostra o que você inicia por escolha e vocação; o Lote da Fortuna e o Lote da Aquisição (Sahm al-Māl) mostram por onde o retorno financeiro se concretiza; o Lote da Vitória (Sahm al-Ghalaba) sinaliza aprovações e êxito em disputas.",
             sinteseLeitor:
                 "Quando o Radar 12 Meses destacar meses favoráveis, cruze a semana escolhida com a aba Eleições Astrológicas para definir o dia e a hora exatos de entrevistas, lançamentos ou assinaturas."
+        },
+        parcerias: {
+            kicker: "GUIA COMPLETO · AL-TAZWĪJ WA-L-MAḤABBA (PTOLOMEU · DOROTEU · VALENS · ABŪ MAʿSHAR · AL-BĪRŪNĪ)",
+            titulo: "Como Ler o Senhor da União, Perfis de Parceria, Lotes e Ciclos Afetivos",
+            finalidade:
+                "Mapeia a promessa afetiva e conjugal individual: quem comanda o eixo de parcerias no mapa, quais dinâmicas e ambientes favorecem encontros duradouros, a evolução por fases da vida e as melhores janelas anuais e diárias.",
+            metodos:
+                "Integra o Senhor da União (Regente C7, Vênus e Co-significador por Sexo em Alcabitius + SI), Descendente & Almuten C7, Ressonâncias Ocultas (Recepção, Dodecatemórias, Antíscia e Estrelas Partís), Matriz de 6 Perfis de Parceria, Triplicidades de Doroteu (Casa 7 e Casa 5), 6 Lotes Relacionais (regra de dois eixos), Liberação Zodiacal de Eros (L1/L2), Linha do Tempo Anual (18–75 anos) e Radar Afetivo de 12 Meses (varredura diária).",
+            passoAPasso:
+                "1) Leia no topo o Senhor da União, o Descendente/Almuten e as Ressonâncias Ocultas. 2) Confira os 3 Perfis de Parceria compatíveis, as Triplicidades das Casas 7 e 5 e os 6 Lotes Relacionais. 3) Navegue na Liberação Zodiacal de Eros e na Linha do Tempo Anual (18–75 anos) para saltar direto ao Radar Diário de 12 Meses. 4) Clique em '🖨 Exportar PDF' para baixar o Dossiê de Parcerias.",
+            comoInterpretar:
+                "Os Lotes de Casamento (Árabe, Valens e Hermes) mostram estrutura e formalização; Eros, Amor e Prazer e União/Encontro indicam química, namoro e o momento da aproximação. Priorize no Radar os itens marcados com ★ Gatilho Forte e Cronocrator.",
+            sinteseLeitor:
+                "Quando o Radar 12 Meses destacar janelas favoráveis, use a aba Eleições Astrológicas para escolher o melhor dia e hora para encontros ou conversas importantes, e a aba Sincronia para comparar dois mapas."
         }
     };
 
@@ -350,7 +364,8 @@ window.GuiasAbasUI = (() => {
             talismas: "/images/capitulos/talismas.jpg",
             retificacao: "/images/capitulos/retificacao.jpg",
             vitalidade: "/images/capitulos/vitalidade.jpg",
-            carreira: "/images/capitulos/carreira.jpg"
+            carreira: "/images/capitulos/carreira.jpg",
+            parcerias: "/images/capitulos/relacionamentos.jpg"
         };
         const coverArt = coverArtMap[tabKey] || "/images/capitulos/capa.jpg";
 
