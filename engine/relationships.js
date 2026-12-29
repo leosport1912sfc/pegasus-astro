@@ -3835,11 +3835,20 @@ function generateTraditionalSynastryReport(calcA, mapaA, calcB, mapaB, lotsA = [
         }
     }
 
+    const _san = (s) => {
+        try {
+            const { sanitizeAstroText } = require("./texts");
+            return typeof sanitizeAstroText === "function" ? sanitizeAstroText(s) : String(s || "");
+        } catch (_) {
+            return String(s || "");
+        }
+    };
+
     return [
-        { pilar: "1. Temperamento e Regentes dos Ascendentes", resumo: `${tempText} ${rulerText}` },
-        { pilar: "2. Aliança das Luminares (Sol & Lua)", resumo: lumNotes.length ? lumNotes.join(" · ") : "Sem aspecto ptolomaico estreito entre os luminares." },
-        { pilar: "3. Química Afetiva e Significadores", resumo: affNotes.length ? affNotes.join(" · ") : "Significadores afetivos operam de forma discreta, dependendo dos ciclos temporais." },
-        { pilar: "4. Cruzamento de Partes Árabes (≤ 3°)", resumo: lotNotes.length ? lotNotes.join(" · ") : "Sem conjunção ou aspecto harmônico estrito (≤ 3°) aos Lotes principais." }
+        { pilar: "1. Temperamento e Regentes dos Ascendentes", resumo: _san(`${tempText} ${rulerText}`) },
+        { pilar: "2. Aliança das Luminares (Sol & Lua)", resumo: _san(lumNotes.length ? lumNotes.join(" · ") : "Sem aspecto ptolomaico estreito entre os luminares.") },
+        { pilar: "3. Química Afetiva e Significadores", resumo: _san(affNotes.length ? affNotes.join(" · ") : "Significadores afetivos operam de forma discreta, dependendo dos ciclos temporais.") },
+        { pilar: "4. Cruzamento de Partes Árabes (≤ 3°)", resumo: _san(lotNotes.length ? lotNotes.join(" · ") : "Sem conjunção ou aspecto harmônico estrito (≤ 3°) aos Lotes principais.") }
     ];
 }
 

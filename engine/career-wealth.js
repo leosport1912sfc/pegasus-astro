@@ -1,3 +1,13 @@
+function sanitizeTextSafe(text) {
+    if (!text) return "";
+    try {
+        const { sanitizeAstroText } = require("./texts");
+        return typeof sanitizeAstroText === "function" ? sanitizeAstroText(text) : String(text);
+    } catch (_) {
+        return String(text);
+    }
+}
+
 /**
  * engine/career-wealth.js
  * Módulo Clássico de Carreira & Riqueza (al-ʿAmal wa-l-Māl)
@@ -727,7 +737,8 @@ function calculateCareerAndWealth(calculo, mapa, refDate = new Date()) {
 
     return {
         mapa: { id: mapa.id, nome: mapa.nome, seita: calculo.seita },
-        sinteseExecutiva,
+        sinteseExecutiva: sanitizeTextSafe(sinteseExecutiva),
+        trilhasVocacionais: Array.isArray(calculo.trilhasVocacionais) ? calculo.trilhasVocacionais : [],
         lordOfAction,
         doriforia,
         triplicidadeCarreira: tripCarreira,

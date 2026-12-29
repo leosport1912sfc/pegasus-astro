@@ -1,3 +1,13 @@
+function sanitizeTextSafe(text) {
+    if (!text) return "";
+    try {
+        const { sanitizeAstroText } = require("./texts");
+        return typeof sanitizeAstroText === "function" ? sanitizeAstroText(text) : String(text);
+    } catch (_) {
+        return String(text);
+    }
+}
+
 const Astronomy = require("astronomy-engine");
 const { calculateChartPositions, norm360, getPlanetLon } = require("./ephemeris");
 const { SIGNS, decomposeLon, getDignityRulersAt } = require("./traditional");
@@ -1353,7 +1363,7 @@ function evaluateNatalTalismanEligibility(emitter) {
         return {
             allowPermanentTalisman: false,
             mode: "Eleição Periódica Lunar (Sem Talismã Permanente)",
-            warning: `Por ${motivos.join(", ")} no mapa natal, a tradição (Picatrix / Al-Kindī) desaconselha gravar talismãs permanentes sob ${planet}. Utilize apenas eleições periódicas quando a Lua Crescente bem aspectada transitar pela ${mNum}ª Mansão.`
+            warning: sanitizeTextSafe(`Por ${motivos.join(", ")} no mapa natal, a tradição (Picatrix / Al-Kindī) bloqueia a confecção de talismãs permanentes sob ${planet}. Para uso prático cotidiano, utilize apenas eleições periódicas quando a Lua Crescente bem aspectada (fora da Via Combusta, fora de Graus de Poço e não Fora de Curso) transitar pela ${mNum}ª Mansão.`)
         };
     }
     return {

@@ -893,6 +893,8 @@ function sanitizeAstroText(text) {
         .replace(/\bunindo (\w+) e \1\b/gi, "unindo $1")
         .replace(/atua em condição neutra, moldada pelas alianças e pelo contexto da casa\s*·?\s*favorecido pela seita\s*·?\s*combusto/gi, "atua em seita diurna, porém peregrino e combusto (atuando com discrição nos bastidores)")
         .replace(/favorecido pela seita\s*·\s*combusto/gi, "em seita diurna, porém peregrino e combusto (atuando com discrição nos bastidores)")
+        .replace(/(,\s*)Sol(\s+(?:manifesta|constrói|atua|habita|orienta))/g, "$1o Sol$2")
+        .replace(/(,\s*)Lua(\s+(?:manifesta|estabiliza|atua|habita|governa))/g, "$1a Lua$2")
         // 4. Limpeza final de pontuação e espaços
         .replace(/\s{2,}/g, " ")
         .replace(/\.\./g, ".")

@@ -1,3 +1,13 @@
+function sanitizeTextSafe(text) {
+    if (!text) return "";
+    try {
+        const { sanitizeAstroText } = require("./texts");
+        return typeof sanitizeAstroText === "function" ? sanitizeAstroText(text) : String(text);
+    } catch (_) {
+        return String(text);
+    }
+}
+
 /* ==========================================================================
    ENRIQUECIMENTO DE ESTRELAS FIXAS — CATÁLOGO REVISADO (J2000)
    ========================================================================== */
@@ -328,7 +338,7 @@ function enrichStarContacts(contacts = []) {
             mag: c.mag ?? pdfInfo?.mag ?? null,
             constelacao: c.constelacao || pdfInfo?.constelacao || "",
             natureza,
-            texto: textoFinal
+            texto: sanitizeTextSafe(textoFinal)
         };
     });
 }

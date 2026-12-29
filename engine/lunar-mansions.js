@@ -393,6 +393,10 @@ function isViaCombusta(moonLon, spicaLon = 203.83) {
 function formatMansionPurpose(rawPurpose) {
     if (!rawPurpose) return "";
     let clean = String(rawPurpose).trim().replace(/\.$/, "")
+        .replace(/^clássico absoluto do Picatrix\s*(?:\([^)]*\))?\s*para\s+/i, "")
+        .replace(/^encerra o ciclo lunar com\s+(?:energia de\s+)?/i, "")
+        .replace(/^fortalece\s+(?:a\s+)?/i, "o fortalecimento de ")
+        .replace(/^favorece\s+/i, "")
         .replace(/^muito benéfica para\s+/i, "")
         .replace(/^benéfica para\s+/i, "")
         .replace(/^ideal para\s+/i, "")

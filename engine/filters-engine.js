@@ -1,4 +1,5 @@
 const { norm360 } = require("./ephemeris");
+const { buildAngleAspectText } = require("./traditional");
 const { SIGNS, decomposeLon } = require("./traditional");
 const { angularDiff } = require("./today");
 const { composeFixedStarInterpretation } = require("./fixed-stars-matrix");
@@ -212,7 +213,40 @@ function computeFilteredAspects(calculo, opts = {}) {
                         recepcao: false,
                         tituloLinha1: `${a.nome} em ${a.signo} (Casa ${a.house}, ${a.formatado.split(" ")[1] || a.formatado}) ${asp.glyph} ${b.nome} em ${b.signo} (Casa ${b.house}, ${b.formatado.split(" ")[1] || b.formatado}) — Orbe: ${orb.toFixed(2)}°`,
                         tituloLinha2: `${asp.nome} (${asp.deg}°) · ${tipo === "signo" ? "Por Signo Inteiro" : `Mediedade ${med.toFixed(1)}°`}`,
-                        texto: `Relação de ${asp.nome.toLowerCase()} entre ${a.nome} (Casa ${a.house}) e ${b.nome} (Casa ${b.house}), ligando os temas desses dois setores conforme o critério selecionado (${tipo === "signo" ? "Signo Inteiro" : tipo === "mediedade" ? "Orbe por Mediedade" : "Signo com Mediedade"}).`
+                        texto: (() => {
+                            const ANG_NAMES = ["Ascendente", "Meio do Céu", "Descendente", "Fundo do Céu"];
+                            const ANGLE_THEMES = {
+                                "Ascendente": "a identidade, o corpo físico e a iniciativa pessoal (Ascendente)",
+                                "Meio do Céu": "a carreira, a autoridade e a reputação pública (Meio do Céu)",
+                                "Descendente": "os relacionamentos, contratos e parcerias duradouras (Descendente)",
+                                "Fundo do Céu": "as raízes familiares, o lar e o patrimônio imóvel (Fundo do Céu)"
+                            };
+                            const HOUSE_SHORT_FE = {
+                                1: "identidade e iniciativa pessoal", 2: "sustento material e finanças próprias",
+                                3: "estudos práticos e comunicação", 4: "lar, raízes e patrimônio imóvel",
+                                5: "criatividade, romances e filhos", 6: "rotina técnica e saúde preventiva",
+                                7: "casamento, sociedades e contratos", 8: "recursos compartilhados e transições",
+                                9: "estudos superiores, fé e horizontes amplos", 10: "carreira, ofício e reputação pública",
+                                11: "amizades fiéis, redes e frutos da carreira", 12: "privacidade, bastidores e vida interior"
+                            };
+                            const isBAngle = ANG_NAMES.includes(b.nome);
+                            const isAAngle = ANG_NAMES.includes(a.nome);
+                            if (isBAngle || isAAngle) {
+                                const pl = isBAngle ? a : b;
+                                const ang = isBAngle ? b : a;
+                                return buildAngleAspectText({
+                                    planetName: pl.nome,
+                                    planetHouse: pl.house,
+                                    planetTheme: HOUSE_SHORT_FE[pl.house] || `Casa ${pl.house}`,
+                                    aspectName: asp.nome,
+                                    angleName: ang.nome,
+                                    angleTheme: ANGLE_THEMES[ang.nome] || ang.nome,
+                                    actualOrb: orb,
+                                    maxAllowedOrb: med
+                                });
+                            }
+                            return `Em ${asp.nome}, ${a.nome} na Casa ${a.house} (${HOUSE_SHORT_FE[a.house] || `Casa ${a.house}`}) e ${b.nome} na Casa ${b.house} (${HOUSE_SHORT_FE[b.house] || `Casa ${b.house}`}) articulam diretamente seus temas sob orbe de ${orb.toFixed(2)}°.`;
+                        })()
                     });
                 }
             }

@@ -41,10 +41,34 @@ window.sanitizeAstroText = function sanitizeAstroText(text) {
         .replace(/\bhesitação prolongada para evitar desconfortos para evitar desgastes\b/gi, "hesitação prolongada e desgastes")
         .replace(/\bevitar desconfortos para evitar desgastes\b/gi, "evitar hesitação prolongada e desgastes")
         .replace(/\bunindo (\w+) e \1\b/gi, "unindo $1")
+        .replace(/atua em condição neutra, moldada pelas alianças e pelo contexto da casa\s*·?\s*favorecido pela seita\s*·?\s*combusto/gi, "atua em seita diurna, porém peregrino e combusto (atuando com discrição nos bastidores)")
         .replace(/favorecido pela seita\s*·\s*combusto/gi, "em seita diurna, porém peregrino e combusto (atuando com discrição nos bastidores)")
+        .replace(/(,\s*)Sol(\s+(?:manifesta|constrói|atua|habita|orienta))/g, "$1o Sol$2")
+        .replace(/(,\s*)Lua(\s+(?:manifesta|estabiliza|atua|habita|governa))/g, "$1a Lua$2")
         .replace(/\s{2,}/g, " ")
         .replace(/\.\./g, ".")
         .trim();
+};
+
+window.sanitizePegasusContainer = function sanitizePegasusContainer(rootEl) {
+    if (!rootEl || typeof document === "undefined" || !window.sanitizeAstroText) return;
+    const SKIP_TAGS = new Set(["SCRIPT", "STYLE", "SVG", "INPUT", "TEXTAREA", "SELECT", "OPTION", "CODE", "PRE"]);
+    const walker = document.createTreeWalker(rootEl, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    let n;
+    while ((n = walker.nextNode())) {
+        const parent = n.parentElement;
+        if (!parent || SKIP_TAGS.has(parent.tagName) || parent.closest("svg, code, pre, script, style")) continue;
+        if (n.nodeValue && n.nodeValue.trim().length >= 4) nodes.push(n);
+    }
+    for (const node of nodes) {
+        const orig = node.nodeValue;
+        const lead = /^\s+/.test(orig) ? " " : "";
+        const trail = /\s+$/.test(orig) ? " " : "";
+        const clean = window.sanitizeAstroText(orig);
+        const next = `${lead}${clean}${trail}`;
+        if (next !== orig) node.nodeValue = next;
+    }
 };
 
 const DEFAULT_FILTROS = {
@@ -1900,7 +1924,7 @@ function render() {
                 <h2 class="serif-title" data-cms-global="title_cap7" style="margin:6px 0 12px; border-left:3.5px solid var(--accent); padding-left:12px;">Capítulo 7: Relacionamentos, Carreira e Raízes</h2>
                 <p class="muted" style="color:var(--text-primary); margin-bottom:10px;">${c.chapterIntros.cap7}</p>
                 <div class="guide-note" style="color:var(--text-primary);"><strong>Relacionamentos e Parcerias:</strong> ${c.capitulo7.relacionamentos}<p style="margin-top:5px;">${c.capitulo7.relacionamentosGuia}</p></div>
-                <div class="guide-note" style="color:var(--text-primary);"><strong>Mentalidade, Vocação e Carreira:</strong> ${c.capitulo7.carreira}</div>
+                <div class="guide-note" style="color:var(--text-primary);"><strong>Mentalidade, Vocação e Carreira:</strong> ${c.capitulo7.carreira}${Array.isArray(c.trilhasVocacionais) && c.trilhasVocacionais.length ? `<div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">${c.trilhasVocacionais.map((t) => `<span class="pill pill-ok" title="${t.areas}">✦ ${t.titulo}</span>`).join("")}</div>` : ""}</div>
                 <div class="guide-note" style="color:var(--text-primary);"><strong>Questões Familiares e Raízes:</strong> ${c.capitulo7.raizes}</div>
             </section>
 

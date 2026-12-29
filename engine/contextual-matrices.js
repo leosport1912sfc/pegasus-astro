@@ -457,18 +457,28 @@ function getPlanetConditionText(p, seita, mode = "compact", ledger = null) {
                 "enfrenta mais resistência estrutural e rende melhor com planejamento",
                 "cobra adaptação consciente e apoio de boas escolhas"
             ]);
+        } else if (digs && /Face|Termo/i.test(digs)) {
+            base = `atua com dignidade menor de ${digs}, contando com recursos discretos e apoio contextual`;
         } else {
             base = pick(`cond_mod_${p.nome}`, [
                 "responde de forma proporcional à constância e ao critério nas escolhas",
                 "entrega resultados consistentes quando guiado por método prático",
-                "atua em condição neutra, moldada pelas alianças e pelo contexto da casa"
+                "atua em condição peregrina, moldada pelas alianças e pelo contexto da casa"
             ]);
         }
         const extras = [];
-        if (emSeita === true) extras.push("favorecido pela seita");
-        else if (emSeita === false) extras.push("fora de seita, pedindo medida");
+        const isCombustOnly = p.solarCondition === "Combusto";
+        const isChariot = String(p.solarCondition || "").includes("em sua carruagem");
+        if (emSeita === true && isCombustOnly && !essForte) {
+            const seitaLabel = String(seita || "Diurna").toLowerCase();
+            extras.push(`em seita ${seitaLabel}, porém peregrino e combusto (atuando com discrição nos bastidores)`);
+        } else {
+            if (emSeita === true) extras.push("em seita");
+            else if (emSeita === false) extras.push("fora de seita, pedindo medida");
+            if (isChariot) extras.push(`${p.solarCondition.toLowerCase()} — protegido por sua dignidade maior`);
+            else if (p.solarCondition && p.solarCondition !== "Livre") extras.push(p.solarCondition.toLowerCase());
+        }
         if (p.retrograde) extras.push("retrógrado, exigindo revisão antes de concluir");
-        if (p.solarCondition && p.solarCondition !== "Livre") extras.push(p.solarCondition.toLowerCase());
         return extras.length ? `${base} · ${extras.join(" · ")}` : base;
     }
 

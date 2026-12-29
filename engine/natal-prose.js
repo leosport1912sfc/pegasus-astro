@@ -395,6 +395,10 @@ function sanitizeAstroText(text) {
 function formatMansionPurpose(rawPurpose) {
     if (!rawPurpose) return "";
     let clean = String(rawPurpose).trim().replace(/\.$/, "")
+        .replace(/^clássico absoluto do Picatrix\s*(?:\([^)]*\))?\s*para\s+/i, "")
+        .replace(/^encerra o ciclo lunar com\s+(?:energia de\s+)?/i, "")
+        .replace(/^fortalece\s+(?:a\s+)?/i, "o fortalecimento de ")
+        .replace(/^favorece\s+/i, "")
         .replace(/^muito benéfica para\s+/i, "")
         .replace(/^benéfica para\s+/i, "")
         .replace(/^ideal para\s+/i, "")
@@ -1189,7 +1193,292 @@ function buildAscendantProse(calculo) {
         ? `O regente desse signo é <strong>${regNome}</strong>, posicionado na própria <strong>Casa 1</strong> em <strong>${regP.signo}</strong>. Essa configuração reforça a autonomia pessoal: ${RULER_1_IN_HOUSE[1]}, atuando com <strong>${lReg.habilidade_pratica}</strong>.`
         : `O regente do Ascendente é <strong>${regNome}</strong>, posicionado em <strong>${regP.signo}</strong> na <strong>Casa ${regHouse}</strong>. Na prática, ${RULER_1_IN_HOUSE[regHouse] || `seus esforços convergem para ${htReg.longo}`}, conduzidos com <strong>${lReg.habilidade_pratica}</strong>.`;
 
-    return `<p>${p1}</p><p style="margin-top:10px;">${p2}</p>`;
+    const starAscHtml = buildPartileStarComplement("Ascendente", calculo, false);
+    return `<p>${p1}</p><p style="margin-top:10px;">${p2}</p>${starAscHtml}`;
+}
+
+
+function _extractConciseStarMeaning(rawTexto = "") {
+    let clean = String(rawTexto || "")
+        .replace(/Sua natureza de [^.]*atua (?:na cúspide d[oa]|sobre) [^.]+\./gi, "")
+        .replace(/Na tradição clássica \(Ptolomeu e al-Ṣūfī\), sua natureza de [^.]+\./gi, "")
+        .replace(/Essa combinação projeta sua força diretamente sobre [^.]+\./gi, "")
+        .replace(/Por estar em conjunção partil \(orbe ≤ 1°\), essa assinatura atua de forma nítida e recorrente ao longo da trajetória\./gi, "")
+        .replace(/\s{2,}/g, " ")
+        .trim();
+    // Remove prefixo redundante de natureza no início (ex: "Júpiter: ") pois já exibimos a natureza explicitamente
+    clean = clean.replace(/^[A-Za-zÁÉÍÓÚÂÊÔÃÕÇ\s\/e]+:\s*/, "").trim();
+    if (!clean) return "confere marca simbólica nítida e recorrente neste ponto do mapa.";
+    return clean.endsWith(".") ? clean : `${clean}.`;
+}
+
+function buildPartileStarComplement(alvoNome, calculo, isAngularHouse = false) {
+    const hits = (calculo.estrelasConjuncoes || [])
+        .filter((s) => s.alvo === alvoNome && (Boolean(s.partil) || (s.orb !== undefined && s.orb !== null && Number(s.orb) <= 1.0)))
+        .sort((a, b) => Number(a.orb ?? 9) - Number(b.orb ?? 9));
+    if (!hits.length) return "";
+
+    const seen = new Set();
+    const uniqueHits = [];
+    for (const h of hits) {
+        const key = String(h.estrela || h.nome || "").toLowerCase();
+        if (!key || seen.has(key)) continue;
+        seen.add(key);
+        uniqueHits.push(h);
+        if (uniqueHits.length >= 2) break;
+    }
+    if (!uniqueHits.length) return "";
+
+    const partes = uniqueHits.map((s) => {
+        const orbStr = Number(s.orb ?? 0).toFixed(2);
+        const natStr = s.natureza ? `natureza de ${s.natureza}` : "assinatura clássica de destaque";
+        const resumo = _extractConciseStarMeaning(s.texto);
+        return `<strong>${s.estrela}</strong> (${s.posicao}, orbe ${orbStr}°, ${natStr}): ${resumo}`;
+    });
+
+    const rotulo = isAngularHouse ? "Estrela Fixa na Cúspide Angular" : "Conjunção Partil com Estrela Fixa";
+    const margin = isAngularHouse ? "7px" : "8px";
+    return `<p style="margin-top:${margin};"><strong>${rotulo}:</strong> ${sanitizeAstroText(partes.join(" "))}</p>`;
+}
+
+function buildPhysicalEmitterMansionComplement(planetName, calculo) {
+    const emissores = calculo.mansoesPrioritariasCap9?.pontosPrioritarios || [];
+    const em = emissores.find((pt) => pt.nomePlaneta === planetName);
+    if (!em) return "";
+
+    const sujeito = planetName === "Sol" ? "o Sol" : planetName === "Lua" ? "a Lua" : planetName;
+    const focoLimpo = formatMansionPurpose(em.usoPratico || em.sad || "");
+    const transicaoTxt = em.emTransicao
+        ? ` (em transição direta a partir da ${em.mansaoExataNum}ª Mansão, ${em.mansaoExataNome})`
+        : "";
+    const maleficoNota = em.isMalefico
+        ? " Por se tratar de um maléfico, essa irradiação atua sobretudo como eixo de firmeza, disciplina e proteção de bases."
+        : "";
+
+    const frase = `Por enquadrar-se entre os Emissores Físicos do mapa sob a ótica dos raios de Al-Kindī (${em.papelEstrutural}), ${sujeito} opera sob a <strong>${em.mansaoNum}ª Mansão Lunar (${em.mansaoNome} — ${em.mansaoTitulo})</strong>${transicaoTxt}, direcionando sua atuação para ${focoLimpo || "a consolidação prática deste setor"}.${maleficoNota}`;
+    return `<p style="margin-top:8px;"><strong>Mansão Lunar Natal (Emissor Físico · Al-Kindī):</strong> ${sanitizeAstroText(frase)}</p>`;
+}
+
+const SPECIFIC_CAREERS_BY_PLANET = {
+    Sol: ["direção executiva, gestão institucional e políticas públicas", "coordenação de projetos estratégicos e liderança de Estado", "clínica médica de referência, direção hospitalar ou chefia técnica", "docência de prestígio, representação institucional e consultoria"],
+    Lua: ["pediatria, puericultura, saúde preventiva e cuidados clínicos", "psicologia clínica, psicopedagogia e aconselhamento humano", "serviço público social, gestão operacional e logística", "administração comunitária, curadoria de pessoas e atendimento estratégico"],
+    Mercúrio: ["análise de dados, Business Intelligence e ciência de dados", "engenharia de software, arquitetura de sistemas e TI", "pesquisa científica, docência superior e escrita técnico-analítica", "auditoria contábil, economia aplicada e consultoria em processos"],
+    Vênus: ["design de interfaces (UI/UX), design gráfico, arquitetura e estética", "diplomacia, relações públicas, comunicação estratégica e cultura", "mediação institucional, conciliação e aconselhamento relacional", "gestão cultural, curadoria artística e comércio de alto valor"],
+    Marte: ["cirurgia, medicina hospitalar de urgência e clínica intervencionista", "engenharia civil, engenharia de produção e infraestrutura crítica", "auditoria investigativa, segurança estratégica e resolução de crises", "gestão de operações complexas, esportes e liderança técnica"],
+    Júpiter: ["Direito público, magistratura, procuradoria e diplomacia", "docência universitária, pesquisa acadêmica e mentoria superior", "economia, finanças corporativas, gestão de políticas públicas e conselhos", "aconselhamento ético, relações internacionais e instituições de Estado"],
+    Saturno: ["carreiras de Estado, concursos públicos, governança e instituições", "planejamento estrutural, engenharia de infraestrutura e arquitetura de sistemas", "auditoria fiscal, controladoria, finanças e gestão patrimonial", "pesquisa metodológica de longo prazo, legislação e docência rigorosa"]
+};
+
+const SPECIFIC_STUDIES_BY_SIGN = {
+    Áries: "Engenharia, Medicina Cirúrgica/Emergência, Gestão de Projetos, Estratégia ou Esportes",
+    Touro: "Economia, Finanças Corporativas, Gestão Patrimonial, Arquitetura, Agronomia ou Design",
+    Gêmeos: "Ciência de Dados, Sistemas de Informação, Comunicação Estratégica, Letras, Jornalismo ou Docência",
+    Câncer: "Medicina (Pediatria/Puericultura), Psicologia Clínica, História, Pedagogia, Nutrição ou Serviço Público Social",
+    Leão: "Administração Pública/Executiva, Artes, Direção Criativa, Direito, Liderança ou Medicina Clínica",
+    Virgem: "Medicina Clínica e Saúde Preventiva, Estatística, Ciência de Dados, Engenharia de Software, Contabilidade ou Auditoria",
+    Libra: "Direito, Diplomacia, Relações Internacionais, Design (UI/UX/Gráfico), Arquitetura ou Mediação Relacional",
+    Escorpião: "Medicina/Cirurgia, Psicologia Clínica e Psicoterapia, Ciência de Dados, Perícia, Finanças ou Direito Penal",
+    Sagitário: "Direito Público e Magistratura, Docência Superior, Pesquisa Científica, Filosofia, Relações Internacionais ou Políticas Públicas",
+    Capricórnio: "Administração Pública e Concursos, Direito Administrativo/Tributário, Engenharia Civil/Produção, Economia, Finanças ou Controladoria",
+    Aquário: "Engenharia de Software, Arquitetura de Sistemas, Ciência de Dados, Políticas Coletivas, Pesquisa Científica ou Inovação Institucional",
+    Peixes: "Psicologia e Terapias, Medicina/Saúde Hospitalar, Artes e Produção Cultural, Humanidades ou Pesquisa Simbólica"
+};
+
+function detectSpecializedVocationalTracks(calculo, mcSign, regMcNome, almNome, ocup10, merc, casa9Sign) {
+    const planetas = calculo.planetas || {};
+    const ascIdx = Math.floor(norm360(calculo.angulos.asc.lon) / 30);
+    const signOfHouse = (h) => SIGNS[(ascIdx + h - 1) % 12]?.nome || "";
+    const casa2Sign = signOfHouse(2);
+    const casa6Sign = signOfHouse(6);
+    const casa7Sign = signOfHouse(7);
+    const casa11Sign = signOfHouse(11);
+    const casa12Sign = signOfHouse(12);
+
+    const regMc = planetas[regMcNome];
+    const lua = planetas.Lua;
+    const sol = planetas.Sol;
+    const venus = planetas.Vênus;
+    const marte = planetas.Marte;
+    const jup = planetas.Júpiter;
+    const sat = planetas.Saturno;
+    const ocup10Nomes = (ocup10 || []).map((p) => p.nome);
+    const keySet = new Set([...ocup10Nomes, regMcNome, almNome]);
+
+    const tracks = [
+        {
+            id: "medicina_saude",
+            titulo: "Medicina Clínica, Pediatria & Saúde",
+            areas: "clínica geral, pediatria, puericultura, cirurgia e medicina hospitalar",
+            score: 0,
+            motivos: []
+        },
+        {
+            id: "rede_publica_concursos",
+            titulo: "Rede Pública, Instituições & Concursos",
+            areas: "serviço público, instituições estatais, políticas coletivas e carreiras concursadas",
+            score: 0,
+            motivos: []
+        },
+        {
+            id: "engenharia_sistemas",
+            titulo: "Engenharia, Sistemas & Infraestrutura",
+            areas: "engenharia civil/produção/software, arquitetura de sistemas, ciência de dados e planejamento estrutural",
+            score: 0,
+            motivos: []
+        },
+        {
+            id: "direito_diplomacia",
+            titulo: "Direito, Magistratura & Diplomacia",
+            areas: "direito público, magistratura, procuradoria, diplomacia e mediação institucional",
+            score: 0,
+            motivos: []
+        },
+        {
+            id: "docencia_pesquisa",
+            titulo: "Docência Superior & Pesquisa Científica",
+            areas: "docência universitária, pesquisa acadêmica e produção técnico-científica",
+            score: 0,
+            motivos: []
+        },
+        {
+            id: "financas_patrimonio",
+            titulo: "Finanças, Economia & Gestão Patrimonial",
+            areas: "economia, finanças corporativas, gestão patrimonial, auditoria contábil e investimentos",
+            score: 0,
+            motivos: []
+        },
+        {
+            id: "psicologia_terapias",
+            titulo: "Psicologia, Terapias & Aconselhamento Humano",
+            areas: "psicologia clínica, psicoterapia, aconselhamento e mediação relacional",
+            score: 0,
+            motivos: []
+        },
+        {
+            id: "artes_design_comunicacao",
+            titulo: "Artes, Design, Estética & Comunicação",
+            areas: "design UI/UX/gráfico/ambientes, comunicação estratégica, produção cultural e escrita",
+            score: 0,
+            motivos: []
+        }
+    ];
+
+    const byId = Object.fromEntries(tracks.map((t) => [t.id, t]));
+    const addScore = (id, pts, motivo) => {
+        byId[id].score += pts;
+        if (motivo && !byId[id].motivos.includes(motivo)) byId[id].motivos.push(motivo);
+    };
+
+    // 1. Medicina Clínica, Pediatria & Saúde
+    if (["Virgem", "Escorpião", "Câncer", "Peixes"].includes(mcSign)) addScore("medicina_saude", 3, `Meio do Céu em ${mcSign}`);
+    if (regMc && [6, 12, 1, 8].includes(regMc.house)) addScore("medicina_saude", 3, `regente da Casa 10 na Casa ${regMc.house}`);
+    if (ocup10Nomes.some((n) => ["Lua", "Marte", "Sol"].includes(n))) addScore("medicina_saude", 2, "presença de significadores vitais na Casa 10");
+    if (lua && [1, 5, 6, 10].includes(lua.house)) addScore("medicina_saude", 2, `Lua na Casa ${lua.house}`);
+    if (marte && [1, 6, 8, 10].includes(marte.house)) addScore("medicina_saude", 2, `Marte na Casa ${marte.house}`);
+    if (["Virgem", "Câncer", "Escorpião"].includes(casa6Sign) && keySet.has(SIGNS.find((s) => s.nome === casa6Sign)?.regente)) addScore("medicina_saude", 2, "vínculo direto com a Casa 6");
+
+    // 2. Rede Pública, Instituições & Concursos
+    if (regMc && [11, 10, 9].includes(regMc.house)) addScore("rede_publica_concursos", 4, `regente da Casa 10 (${regMcNome}) na Casa ${regMc.house}`);
+    if (["Aquário", "Capricórnio", "Libra"].includes(mcSign)) addScore("rede_publica_concursos", 3, `Meio do Céu em ${mcSign}`);
+    if (keySet.has("Saturno") || keySet.has("Sol") || keySet.has("Júpiter")) addScore("rede_publica_concursos", 2, "força institucional de Saturno/Sol/Júpiter");
+    if (sat && [10, 11, 9].includes(sat.house)) addScore("rede_publica_concursos", 2, `Saturno na Casa ${sat.house}`);
+    if (sol && [10, 11, 9].includes(sol.house)) addScore("rede_publica_concursos", 2, `Sol na Casa ${sol.house}`);
+
+    // 3. Engenharia, Sistemas & Infraestrutura
+    if (["Aquário", "Capricórnio", "Virgem", "Gêmeos"].includes(mcSign)) addScore("engenharia_sistemas", 3, `Meio do Céu em ${mcSign}`);
+    if (ocup10Nomes.includes("Mercúrio") || (merc && [10, 1, 9].includes(merc.house))) addScore("engenharia_sistemas", 4, `Mercúrio em ${merc?.signo || ""} na Casa ${merc?.house || 10}`);
+    if (keySet.has("Saturno")) addScore("engenharia_sistemas", 3, "rigor estrutural de Saturno");
+    if (keySet.has("Marte") || (marte && [1, 4, 10].includes(marte.house))) addScore("engenharia_sistemas", 2, "força executiva de Marte");
+    if (["Capricórnio", "Aquário", "Virgem"].includes(casa9Sign)) addScore("engenharia_sistemas", 2, `Casa 9 em ${casa9Sign}`);
+
+    // 4. Direito, Magistratura & Diplomacia
+    if (["Libra", "Sagitário", "Capricórnio", "Aquário"].includes(mcSign)) addScore("direito_diplomacia", 3, `Meio do Céu em ${mcSign}`);
+    if (keySet.has("Júpiter") || keySet.has("Vênus")) addScore("direito_diplomacia", 3, "perfil diplomático/jurídico de Vênus ou Júpiter");
+    if (["Libra", "Sagitário", "Capricórnio"].includes(casa9Sign)) addScore("direito_diplomacia", 2, `Casa 9 em ${casa9Sign}`);
+    if (jup && [9, 10, 7, 8, 11].includes(jup.house)) addScore("direito_diplomacia", 2, `Júpiter na Casa ${jup.house}`);
+    if (["Libra", "Escorpião", "Capricórnio"].includes(casa7Sign)) addScore("direito_diplomacia", 1, `Casa 7 em ${casa7Sign}`);
+
+    // 5. Docência Superior & Pesquisa Científica
+    if (["Sagitário", "Gêmeos", "Virgem", "Aquário", "Escorpião"].includes(mcSign)) addScore("docencia_pesquisa", 2, `Meio do Céu em ${mcSign}`);
+    if (merc && [9, 10, 3, 11].includes(merc.house)) addScore("docencia_pesquisa", 3, `Mercúrio na Casa ${merc.house}`);
+    if (jup && (jup.essentialScore >= 4 || [9, 10, 11, 3].includes(jup.house))) addScore("docencia_pesquisa", 2, `Júpiter em ${jup.signo}`);
+    if (["Sagitário", "Capricórnio", "Aquário", "Virgem", "Gêmeos"].includes(casa9Sign)) addScore("docencia_pesquisa", 2, `Casa 9 em ${casa9Sign}`);
+    if (keySet.has("Saturno") && keySet.has("Mercúrio")) addScore("docencia_pesquisa", 2, "aliança analítica Mercúrio–Saturno");
+
+    // 6. Finanças, Economia & Gestão Patrimonial
+    if (["Touro", "Capricórnio", "Escorpião", "Virgem"].includes(mcSign)) addScore("financas_patrimonio", 3, `Meio do Céu em ${mcSign}`);
+    if (regMc && [2, 8, 11].includes(regMc.house)) addScore("financas_patrimonio", 3, `regente da Casa 10 na Casa ${regMc.house}`);
+    if (jup && [2, 8, 10, 11].includes(jup.house)) addScore("financas_patrimonio", 3, `Júpiter forte na Casa ${jup.house}`);
+    if (lua && lua.house === 2) addScore("financas_patrimonio", 2, "Lua na Casa 2");
+    if (["Touro", "Capricórnio", "Gêmeos", "Virgem"].includes(casa2Sign)) addScore("financas_patrimonio", 1, `Casa 2 em ${casa2Sign}`);
+
+    // 7. Psicologia, Terapias & Aconselhamento Humano
+    if (["Peixes", "Escorpião", "Câncer", "Libra"].includes(mcSign)) addScore("psicologia_terapias", 3, `Meio do Céu em ${mcSign}`);
+    if (regMc && [12, 8, 7, 4].includes(regMc.house)) addScore("psicologia_terapias", 2, `regente da Casa 10 na Casa ${regMc.house}`);
+    if ([lua, venus, sol, jup].filter((p) => p && ["Peixes", "Escorpião", "Câncer"].includes(p.signo)).length >= 2) {
+        addScore("psicologia_terapias", 3, "forte acento em signos de Água");
+    }
+    if (["Peixes", "Escorpião", "Câncer"].includes(casa12Sign) || ["Peixes", "Escorpião", "Câncer"].includes(casa11Sign)) {
+        addScore("psicologia_terapias", 1, "sensibilidade relacional e de bastidores");
+    }
+
+    // 8. Artes, Design, Estética & Comunicação
+    if (["Touro", "Libra", "Gêmeos", "Leão", "Aquário", "Peixes"].includes(mcSign)) addScore("artes_design_comunicacao", 2, `Meio do Céu em ${mcSign}`);
+    if (keySet.has("Vênus") || ocup10Nomes.includes("Vênus")) addScore("artes_design_comunicacao", 4, `destaque de Vênus (Casa ${venus?.house || 10})`);
+    if (ocup10Nomes.includes("Mercúrio") || (merc && [3, 5, 10].includes(merc.house))) addScore("artes_design_comunicacao", 3, `Mercúrio articulado na Casa ${merc?.house || 10}`);
+    if (lua && ["Gêmeos", "Libra", "Touro", "Peixes"].includes(lua.signo)) addScore("artes_design_comunicacao", 2, `Lua em ${lua.signo}`);
+
+    return tracks
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 3)
+        .map((t) => ({
+            id: t.id,
+            titulo: t.titulo,
+            areas: t.areas,
+            score: t.score,
+            motivo: t.motivos.slice(0, 2).join(" e ")
+        }));
+}
+
+function buildSpecificCareerRecommendations(calculo, mcSign, regMcNome, almNome, ocup10, merc, casa9Sign) {
+    const planetasChave = [];
+    const addUnique = (nome) => {
+        if (nome && SPECIFIC_CAREERS_BY_PLANET[nome] && !planetasChave.includes(nome)) planetasChave.push(nome);
+    };
+    for (const op of (ocup10 || [])) addUnique(op.nome);
+    addUnique(regMcNome);
+    addUnique(almNome);
+    addUnique(merc?.nome || "Mercúrio");
+
+    const profissoes = [];
+    for (const pNome of planetasChave.slice(0, 3)) {
+        const lista = SPECIFIC_CAREERS_BY_PLANET[pNome] || [];
+        for (const item of lista.slice(0, 2)) {
+            if (!profissoes.includes(item)) profissoes.push(item);
+        }
+    }
+
+    const trilhas = detectSpecializedVocationalTracks(calculo, mcSign, regMcNome, almNome, ocup10, merc, casa9Sign);
+    calculo.trilhasVocacionais = trilhas;
+
+    const trilhasTexto = trilhas.length
+        ? ` Trilhas especializadas prioritárias: ${trilhas.map((t) => `<strong>${t.titulo}</strong> (${t.areas})`).join("; ")}.`
+        : "";
+
+    const estudoMC = SPECIFIC_STUDIES_BY_SIGN[mcSign] || "Administração, Tecnologia e Gestão";
+    const estudoC9 = casa9Sign && casa9Sign !== mcSign ? SPECIFIC_STUDIES_BY_SIGN[casa9Sign] : "";
+    const blocoEstudos = estudoC9
+        ? `No campo da formação e dos estudos, destacam-se áreas como ${estudoMC}, complementadas pela Casa 9 em ${casa9Sign} (${estudoC9}).`
+        : `No campo da formação e dos estudos, destacam-se áreas como ${estudoMC}.`;
+
+    const eixosAtivos = [
+        ocup10?.length ? `ocupação da Casa 10 por ${ocup10.map((p) => p.nome).join(" e ")}` : `Meio do Céu em ${mcSign}`,
+        `regência de ${regMcNome}`,
+        almNome !== regMcNome ? `Almuten em ${almNome}` : null
+    ].filter(Boolean).join(", ");
+
+    const texto = `Cruzando ${eixosAtivos}, o perfil mostra forte compatibilidade prática com carreiras em ${profissoes.slice(0, 5).join("; ")}.${trilhasTexto} ${blocoEstudos}`;
+    return `<p style="margin-top:8px;"><strong>Exemplos de Profissões, Estudos e Carreiras Compatíveis:</strong> ${sanitizeAstroText(texto)}</p>`;
 }
 
 /* ==========================================================================
@@ -1317,9 +1606,12 @@ function buildPlanetSignAndHouseProse(p, calculo) {
 
     const detalheTecnico = `<details class="planet-tech-details" style="margin-top:6px; font-size:0.8rem;"><summary style="cursor:pointer; color:var(--accent-strong); font-weight:600;">Ver ficha técnica clássica (${p.nome} · Casa ${p.house} SI / C.${casaAlc} Alc.)</summary><p style="margin-top:4px;"><strong>Ficha técnica (${p.nome} · Casa ${p.house} SI / C.${casaAlc} Alc.):</strong> ${conds.join("; ")}.</p></details>`;
 
+    const starPlanetHtml = buildPartileStarComplement(p.nome, calculo, false);
+    const mansionEmitterHtml = buildPhysicalEmitterMansionComplement(p.nome, calculo);
+
     return {
         textoSigno: papel,
-        textoCasa: `${atuacao}${investigacao}${cadeia}${detalheTecnico}`
+        textoCasa: `${atuacao}${investigacao}${cadeia}${starPlanetHtml}${mansionEmitterHtml}${detalheTecnico}`
     };
 }
 
@@ -1521,12 +1813,17 @@ function buildTwelveHousesProse(calculo, ledger = createProseLedger("houses")) {
                 `<p style="margin-top:7px;"><strong>Diretriz prática (${regEA.label}):</strong> Sempre que precisar destravar ${htCurto}, observe como está organizando ${htRegCurto} (Casa ${regHouse}); ${regNome} ${regEA.sintese}</p>`
             ]);
 
+        const ANGULAR_TARGET_MAP = { 1: "Ascendente", 4: "Fundo do Céu", 7: "Descendente", 10: "Meio do Céu" };
+        const starAngularHtml = ANGULAR_TARGET_MAP[h]
+            ? buildPartileStarComplement(ANGULAR_TARGET_MAP[h], calculo, true)
+            : "";
+
         todasCasas.push({
             numero: h,
             titulo: ht.titulo,
             classificacao: ht.classif,
             subtitulo,
-            leitura: `${ato1}${ato2}<p style="margin-top:7px;"><strong>Regência e atuação:</strong> ${ondeRegente}</p>${ocupHtml}${chavePratica}${abuBakrNote ? `<p style="margin-top:6px; font-size:0.86em;"><strong>Critério clássico (Abū Bakr al-Khaṣībī):</strong> ${abuBakrNote}</p>` : ""}`
+            leitura: `${ato1}${ato2}<p style="margin-top:7px;"><strong>Regência e atuação:</strong> ${ondeRegente}</p>${ocupHtml}${starAngularHtml}${chavePratica}${abuBakrNote ? `<p style="margin-top:6px; font-size:0.86em;"><strong>Critério clássico (Abū Bakr al-Khaṣībī):</strong> ${abuBakrNote}</p>` : ""}`
         });
     }
     return todasCasas;
@@ -1964,7 +2261,9 @@ function enrichChapter7Prose(calculo, mapa) {
         "Assim, a estabilidade doméstica e os bens de raiz fortalecem-se conforme você integra planejamento material e serenidade nas relações familiares."
     );
 
-    const carreira = `<p style="margin-top:6px;">${carIntro}</p><p style="margin-top:9px;"><strong>Vocação, Mentalidade e Natureza do Ofício:</strong> ${aliancaVocacao}${ocup10Car}</p><p style="margin-top:8px;">${mentalidadeTxt}</p><p style="margin-top:8px;"><strong>Estudos Superiores, Horizontes e Fases da Vida:</strong> ${tripCasa9Txt}</p>`;
+    const casa9SignObj = SIGNS[(Math.floor(norm360(calculo.angulos.asc.lon) / 30) + 8) % 12];
+    const exemplosCarreiraHtml = buildSpecificCareerRecommendations(calculo, mcSign, regMcNome, almNome, ocup10, merc, casa9SignObj?.nome);
+    const carreira = `<p style="margin-top:6px;">${carIntro}</p><p style="margin-top:9px;"><strong>Vocação, Mentalidade e Natureza do Ofício:</strong> ${aliancaVocacao}${ocup10Car}</p>${exemplosCarreiraHtml}<p style="margin-top:8px;">${mentalidadeTxt}</p><p style="margin-top:8px;"><strong>Estudos Superiores, Horizontes e Fases da Vida:</strong> ${tripCasa9Txt}</p>`;
 
     /* ----------------------------------------------------------------------
        3. QUESTÕES FAMILIARES E RAÍZES
@@ -3111,6 +3410,9 @@ function applyNatalEditorialReform(calculo, mapa, refDate = new Date()) {
     enrichIntroTriadAndCap1(calculo, mapa);
     enrichGeneralArabicParts(calculo);
 
+    // Calcula Emissores Físicos (Al-Kindī) antes dos Caps. 2–4 para integrar Mansão Lunar nos planetas emissores
+    calculo.mansoesPrioritariasCap9 = buildChapter9MansionsAndTalismans(calculo, mapa);
+
     const ascIdx = Math.floor(norm360(calculo.angulos.asc.lon) / 30);
     const ascSignObj = SIGNS[ascIdx];
     calculo.ascendenteTitulo = `Ascendente em ${ascSignObj.nome} ${SIGN_GLYPHS_PROSE[ascIdx]} ${fmtDegMin(calculo.angulos.asc.lon)}`;
@@ -3137,7 +3439,6 @@ function applyNatalEditorialReform(calculo, mapa, refDate = new Date()) {
 
     enrichChapter7Prose(calculo, mapa);
 
-    calculo.mansoesPrioritariasCap9 = buildChapter9MansionsAndTalismans(calculo, mapa);
     const luaEmissorCap9 = (calculo.mansoesPrioritariasCap9?.pontosPrioritarios || []).find((pt) => pt.nomePlaneta === "Lua");
     if (luaEmissorCap9 && calculo.mansaoLunar && luaEmissorCap9.emTransicao && luaEmissorCap9.mansaoNum !== calculo.mansaoLunar.numero) {
         const activeMansionData = getLunarMansionByNumber(luaEmissorCap9.mansaoNum);

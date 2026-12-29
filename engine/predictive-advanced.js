@@ -1,3 +1,13 @@
+function sanitizeTextSafe(text) {
+    if (!text) return "";
+    try {
+        const { sanitizeAstroText } = require("./texts");
+        return typeof sanitizeAstroText === "function" ? sanitizeAstroText(text) : String(text);
+    } catch (_) {
+        return String(text);
+    }
+}
+
 const { getCompletedAge } = require("./time-lords");
 const Astronomy = require("astronomy-engine");
 const { norm360, getPlanetLon, calcAngles } = require("./ephemeris");

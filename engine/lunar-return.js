@@ -394,6 +394,15 @@ function buildLunarInternalChronology(rlDate, nextRlDate, chartRL, regAscRL, sen
     }
   }
 
+  try {
+    const { sanitizeAstroText } = require("./texts");
+    if (typeof sanitizeAstroText === "function") {
+      for (const ev of eventos) {
+        if (ev.descricao) ev.descricao = sanitizeAstroText(ev.descricao);
+        if (ev.leitura) ev.leitura = sanitizeAstroText(ev.leitura);
+      }
+    }
+  } catch (_) {}
   return eventos;
 }
 

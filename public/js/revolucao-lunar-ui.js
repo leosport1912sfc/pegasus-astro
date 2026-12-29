@@ -165,7 +165,7 @@ window.RevolucaoLunarUI = (() => {
                       <td style="white-space:nowrap;">${ev.luaPos}</td>
                       <td style="white-space:nowrap;"><strong>${ev.simbolo} ${ev.alvo}</strong></td>
                       <td><span class="pill ${ev.prioridade === "alta" ? "pill-ok" : (ev.prioridade === "cautela" ? "pill-warn" : "")}">${ev.prioridadeLabel || ev.papel}</span><div class="muted" style="font-size:0.71rem; margin-top:2px;">${ev.papel}</div></td>
-                      <td>${ev.descricao}</td>
+                      <td>${window.sanitizeAstroText ? window.sanitizeAstroText(ev.descricao) : ev.descricao}</td>
                     </tr>`).join("")}
                 </tbody>
               </table>

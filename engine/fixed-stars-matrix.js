@@ -1110,12 +1110,17 @@ function composeFixedStarInterpretation({ estrela, natureza, alvo, casa, partil 
     if (tKey && TARGET_LIFE_AREA[alvo]) {
         const combo = entry?.[tKey] ? ` Com ${alvo}: ${entry[tKey].trim().replace(/\.?$/, ".")}` : "";
         const isAngle = ["Ascendente", "Descendente", "Meio do Céu", "Fundo do Céu"].includes(alvo);
-        const prep = isAngle ? `na cúspide do ${alvo}` : `sobre ${alvo}`;
-        return `${geral}${combo} Sua natureza de ${natureza} atua ${prep} — domínio de ${TARGET_LIFE_AREA[alvo]} (Casa ${casa}${partil ? ", em conjunção partil" : ""}).`;
+        const esfera = isAngle
+            ? `${TARGET_LIFE_AREA[alvo]} (Casa ${casa})`
+            : `${TARGET_LIFE_AREA[alvo]} na Casa ${casa}`;
+        const seloPartil = partil
+            ? " Por estar em conjunção partil (orbe ≤ 1°), essa assinatura atua de forma nítida e recorrente ao longo da trajetória."
+            : "";
+        return `${geral}${combo} Essa combinação projeta sua força diretamente sobre ${esfera}.${seloPartil}`;
     }
 
     const areaCasa = HOUSE_FALLBACK_AREA[casa] || `os assuntos da Casa ${casa}`;
-    return `${geral} Sua natureza de ${natureza} projeta-se sobre ${areaCasa} (Casa ${casa}).`;
+    return `${geral} Essa combinação projeta sua força diretamente sobre ${areaCasa} (Casa ${casa}).`;
 }
 
 module.exports = {

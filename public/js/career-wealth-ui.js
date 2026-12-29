@@ -153,7 +153,7 @@ window.CareerWealthUI = (() => {
         </div>
 
         <div class="guide-note" style="color:var(--text-primary); margin-bottom:12px;">
-          <strong>Síntese Executiva:</strong> ${d.sinteseExecutiva}
+          <strong>Síntese Executiva:</strong> ${window.sanitizeAstroText ? window.sanitizeAstroText(d.sinteseExecutiva) : d.sinteseExecutiva}
         </div>
 
         <details class="interp-item" style="margin-bottom:14px; background:var(--bg-elevated); border-left:3px solid var(--accent);">
@@ -213,6 +213,22 @@ window.CareerWealthUI = (() => {
             <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">
               ${d.doriforia.escoltas.map((e) => `<span class="pill ${e.dignidade > 0 ? "pill-ok" : ""}" title="${e.motivo}">${e.planeta} → ${e.luminar} (${e.distancia}°, ${e.orientacao})</span>`).join("")}
             </div>` : ""}
+        </div>` : ""}
+
+        ${Array.isArray(d.trilhasVocacionais) && d.trilhasVocacionais.length ? `
+        <div class="interp-item" style="margin-bottom:14px; border-left:3.5px solid var(--accent-strong);">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+            <span class="kicker">TRILHAS VOCACIONAIS ESPECIALIZADAS (MATRIZ DAS 8 CARREIRAS)</span>
+            <span class="pill pill-ok">Top ${d.trilhasVocacionais.length} Compatíveis</span>
+          </div>
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:8px; margin-top:8px;">
+            ${d.trilhasVocacionais.map((t, idx) => `
+              <div style="padding:8px 10px; border-radius:9px; border:1px solid var(--border); background:var(--bg-elevated);">
+                <div style="font-weight:700; font-size:0.82rem; color:var(--accent-strong);">${idx + 1}. ${t.titulo}</div>
+                <div style="font-size:0.78rem; margin-top:3px; line-height:1.42;">${window.sanitizeAstroText ? window.sanitizeAstroText(t.areas) : t.areas}</div>
+                ${t.motivo ? `<div class="muted" style="font-size:0.73rem; margin-top:4px;">Base no mapa: ${t.motivo}</div>` : ""}
+              </div>`).join("")}
+          </div>
         </div>` : ""}
 
         <div class="qe-grid-2" style="margin-bottom:14px;">

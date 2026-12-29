@@ -282,7 +282,7 @@ function calculateFirdaria(calculo, mapa, refDate = new Date(), options = {}) {
         proximaFirdaria,
         casaFocoAtual,
         temaFocoAtual: HOUSE_THEMES_SHORT[casaFocoAtual] || "",
-        leituraAtual,
+        leituraAtual: sanitizeTextSafe(leituraAtual),
         periodos
     };
 }
@@ -529,8 +529,8 @@ function calculateSolarReturn(calculo, mapa, profecAtual, refDate = new Date()) 
         } : null,
         planetasSR,
         explicacaoTecnica,
-        sinteseIntegrada,
-        leitura: `A Revolução Solar de ${anoLocal} (${dataFormatadaLocal}) traz o Ascendente em ${chartSR.angulos.asc.formatado}, projetando os assuntos da Casa ${ascSRNoNatal} natal (${HOUSE_THEMES_SHORT[ascSRNoNatal]}). O Senhor do Ano (${senhorAnoNome}) encontra-se na Casa ${senhorNaSR?.house || 1} em ${senhorNaSR?.signo || ""} (${senhorNaSR?.dignidades?.join(", ") || "Peregrino"}).`
+        sinteseIntegrada: sanitizeTextSafe(sinteseIntegrada),
+        leitura: sanitizeTextSafe(`A Revolução Solar de ${anoLocal} (${dataFormatadaLocal}) traz o Ascendente em ${chartSR.angulos.asc.formatado}, projetando os assuntos da Casa ${ascSRNoNatal} natal (${HOUSE_THEMES_SHORT[ascSRNoNatal]}). O Senhor do Ano (${senhorAnoNome}) encontra-se na Casa ${senhorNaSR?.house || 1} em ${senhorNaSR?.signo || ""} (${senhorNaSR?.dignidades?.join(", ") || "Peregrino"}).`)
     };
 }
 
@@ -647,7 +647,7 @@ function buildIntegratedPredictiveSynthesis(calculo, firdaria, direcoes, profecc
         }`;
 
     return {
-        resumoIntegrado,
+        resumoIntegrado: sanitizeTextSafe(resumoIntegrado),
         convergenciasPlanetarias,
         convergenciasCasas
     };

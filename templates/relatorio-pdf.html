@@ -79,10 +79,15 @@
       "△": "em Trígono com",
       "□": "em Quadratura com",
       "⚹": "em Sextil com",
+      "∗": "em Sextil com",
       "☍": "em Oposição a"
     };
-    function normalizeAspectGlyphsForPrint(html) {
-      return String(html || "").replace(/([☌△□⚹☍])︎?/g, (_, sym) => ASPECT_TEXT_MAP[sym] || sym);
+    function normalizeAspectGlyphsForPrint(html, useTextFallback = true) {
+      const str = String(html || "");
+      if (useTextFallback) {
+        return str.replace(/([☌△□⚹∗☍])︎?/g, (_, sym) => ASPECT_TEXT_MAP[sym] || sym);
+      }
+      return str.replace(/([☉☽☿♀♂♃♄☊☋☌⚹∗□△☍♈♉♊♋♌♍♎♏♐♑♒♓])︎?/g, '<span class="astro-glyph" aria-hidden="true">$1&#xFE0E;</span>');
     }
     window.normalizeAspectGlyphsForPrint = normalizeAspectGlyphsForPrint;
   </script>

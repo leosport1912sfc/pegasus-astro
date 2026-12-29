@@ -1,3 +1,13 @@
+function sanitizeTextSafe(text) {
+    if (!text) return "";
+    try {
+        const { sanitizeAstroText } = require("./texts");
+        return typeof sanitizeAstroText === "function" ? sanitizeAstroText(text) : String(text);
+    } catch (_) {
+        return String(text);
+    }
+}
+
 const { norm360 } = require("./ephemeris");
 const { analyzeTraditionalChart, SIGNS, TRIPLICITY, decomposeLon, getDignityRulersAt } = require("./traditional");
 const { angularDiff, calcPlanetaryHours } = require("./today");
