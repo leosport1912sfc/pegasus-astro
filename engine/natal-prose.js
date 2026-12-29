@@ -375,6 +375,10 @@ const PLANET_GRAMMAR = {
 function sanitizeAstroText(text) {
     if (!text) return "";
     return String(text)
+        .replace(/\ba o Sol\b/g, "ao Sol")
+        .replace(/\bcabe a o Sol\b/gi, "cabe ao Sol")
+        .replace(/\bpor o Sol\b/gi, "pelo Sol")
+        .replace(/\bpor a Lua\b/gi, "pela Lua")
         .replace(/\bde Sol\b/g, "do Sol")
         .replace(/\bem Sol\b/g, "no Sol")
         .replace(/\ba Sol\b/g, "ao Sol")
@@ -382,11 +386,37 @@ function sanitizeAstroText(text) {
         .replace(/\bem Lua\b/g, "na Lua")
         .replace(/\bseu regente à Lua\b/g, "seu regente, a Lua")
         .replace(/\bEm complemento, à Lua\b/g, "Em complemento, a Lua")
-        .replace(/talismās/g, "talismãs")
+        .replace(/\b(cabe|vincula-se|liga-se|opõe-se|aplica|chega|atenta) a Lua\b/gi, "$1 à Lua")
         .replace(/\bde Ascendente\b/g, "do Ascendente")
         .replace(/\bem Ascendente\b/g, "no Ascendente")
-        .replace(/\breforça ao propósito\b/g, "reforça o propósito")
+        .replace(/\b(Na prática, )Sol\b/g, "$1o Sol")
+        .replace(/\b(Na prática, )Lua\b/g, "$1a Lua")
+        .replace(/\b(O regente d(?:este tema|esta casa) é )Sol\b/g, "$1o Sol")
+        .replace(/\b(O regente d(?:este tema|esta casa) é )Lua\b/g, "$1a Lua")
+        .replace(/\bAtivar Lua\b/g, "Ativar a Lua")
+        .replace(/(,\s*)Sol(\s+(?:manifesta|constrói|atua|habita|orienta))/g, "$1o Sol$2")
+        .replace(/(,\s*)Lua(\s+(?:manifesta|estabiliza|atua|habita|governa))/g, "$1a Lua$2")
+        .replace(/\b(Firdaria de )Lua\b/g, "$1da Lua")
+        .replace(/\bFirdaria de da Lua\b/g, "Firdaria da Lua")
+        .replace(/\bPeríodo Maior de Lua\b/g, "Período Maior da Lua")
+        .replace(/\bregência maior de Lua\b/g, "regência maior da Lua")
+        .replace(/\bcomando exclusivo de Lua\b/g, "comando exclusivo da Lua")
+        .replace(/\bonde desenvolve-se\b/gi, "onde se desenvolve")
+        .replace(/\bfase que desenvolve-se\b/gi, "fase que se desenvolve")
+        .replace(/\brespondendo coerência\b/gi, "respondendo à coerência")
+        .replace(/\breforça ao propósito\b/gi, "reforça o propósito")
+        .replace(/(:\s*)ciclo maior de Mercúrio/g, "$1O ciclo maior de Mercúrio")
+        .replace(/\bse unem\b/g, "se unam")
+        .replace(/\bse fundem\b/g, "se fundam")
+        .replace(/acordos\. este\b/g, "acordos. Este")
+        .replace(/talismās/g, "talismãs")
+        .replace(/\bfrente a contrariedades diante de pressões\b/gi, "diante de contrariedades e pressões")
         .replace(/\bdiante de contrariedades diante de pressões\b/gi, "diante de contrariedades e pressões")
+        .replace(/\bhesitação prolongada para evitar desconfortos para evitar desgastes\b/gi, "hesitação prolongada e desgastes")
+        .replace(/\bevitar desconfortos para evitar desgastes\b/gi, "evitar hesitação prolongada e desgastes")
+        .replace(/\bunindo (\w+) e \1\b/gi, "unindo $1")
+        .replace(/atua em condição neutra, moldada pelas alianças e pelo contexto da casa\s*·?\s*favorecido pela seita\s*·?\s*combusto/gi, "atua em seita diurna, porém peregrino e combusto (atuando com discrição nos bastidores)")
+        .replace(/favorecido pela seita\s*·\s*combusto/gi, "em seita diurna, porém peregrino e combusto (atuando com discrição nos bastidores)")
         .replace(/\s{2,}/g, " ")
         .replace(/\.\./g, ".")
         .trim();
@@ -394,41 +424,64 @@ function sanitizeAstroText(text) {
 
 function formatMansionPurpose(rawPurpose) {
     if (!rawPurpose) return "";
-    let clean = String(rawPurpose).trim().replace(/\.$/, "")
-        .replace(/^clássico absoluto do Picatrix\s*(?:\([^)]*\))?\s*para\s+/i, "")
-        .replace(/^encerra o ciclo lunar com\s+(?:energia de\s+)?/i, "")
-        .replace(/^fortalece\s+(?:a\s+)?/i, "o fortalecimento de ")
-        .replace(/^favorece\s+/i, "")
-        .replace(/^muito benéfica para\s+/i, "")
-        .replace(/^benéfica para\s+/i, "")
-        .replace(/^ideal para\s+/i, "")
-        .replace(/^considerada a mais auspiciosa das 28 mansões para\s+/i, "")
-        .replace(/^uma das mansões mais versáteis do Picatrix para\s+/i, "")
-        .replace(/^excelente para\s+/i, "")
-        .replace(/^ótima para\s+/i, "")
-        .replace(/^forte para\s+/i, "")
-        .replace(/^indicada para\s+/i, "")
-        .replace(/^ligada à estrela [^,]+,\s*/i, "");
+    let clean = String(rawPurpose).trim()
+        .replace(/^Mansão de natureza severa\.\s*Na prática moderna,\s*usa-se apenas para\s+/i, "")
+        .replace(/^Tradicionalmente desfavorável para inícios\.\s*Útil exclusivamente para\s+/i, "")
+        .replace(/^Situada na Via Combusta;\s*evite para novos começos\.\s*Serve para\s+/i, "")
+        .replace(/^Combina proteção e vitória com concórdia\.\s*Excelente para\s+/i, "")
+        .replace(/\.\s*O Picatrix recomenda.*$/i, "")
+        .replace(/\.$/, "")
+        .trim();
 
-    const verbToNounMap = [
-        [/^harmonizar\b/i, "a harmonização de"],
-        [/^proteger\b/i, "a proteção de"],
-        [/^equilibrar\b/i, "o equilíbrio de"],
-        [/^fortalecer\b/i, "o fortalecimento de"],
-        [/^conquistar\b/i, "a conquista de"],
-        [/^descobrir\b/i, "a descoberta de"],
-        [/^preservar\b/i, "a preservação de"],
-        [/^atrair\b/i, "a atração de"],
-        [/^abrir\b/i, "a abertura de"],
-        [/^criar\b/i, "a criação de"]
+    const prefixes = [
+        /^clássico absoluto do Picatrix\s*(?:\([^)]*\))?\s*para\s+/i,
+        /^clássico do Picatrix\s*(?:\([^)]*\))?\s*para\s+/i,
+        /^mansão benéfica de destaque no Picatrix para\s+/i,
+        /^uma das mansões mais versáteis do Picatrix para\s+/i,
+        /^considerada a mais auspiciosa das 28 mansões para\s+/i,
+        /^tradicionalmente usada para\s+/i,
+        /^muito valorizada para\s+/i,
+        /^muito benéfica para\s+/i,
+        /^muito favorável para\s+/i,
+        /^benéfica para\s+/i,
+        /^favorável para\s+/i,
+        /^excelente para\s+/i,
+        /^indicada para\s+/i,
+        /^voltada para\s+/i,
+        /^propícia para\s+/i,
+        /^ótima para\s+/i,
+        /^ideal para\s+/i,
+        /^forte para\s+/i,
+        /^útil para\s+/i,
+        /^associada à força de [^:]+:\s*confere\s+/i,
+        /^ligada à estrela [^,]+,\s*/i,
+        /^encerra o ciclo lunar com\s+(?:energia de\s+)?/i,
+        /^ajuda a\s+/i,
+        /^favorece\s+/i
     ];
-    for (const [regex, replacement] of verbToNounMap) {
-        if (regex.test(clean)) {
-            clean = clean.replace(regex, replacement);
+    for (const rx of prefixes) {
+        clean = clean.replace(rx, "").trim();
+    }
+
+    const conjToInf = [
+        [/^fortalece\b/i, "fortalecer"],
+        [/^equilibra\b/i, "equilibrar"],
+        [/^protege\b/i, "proteger"],
+        [/^harmoniza\b/i, "harmonizar"],
+        [/^desperta\b/i, "despertar"],
+        [/^atrai\b/i, "atrair"],
+        [/^abre\b/i, "abrir"],
+        [/^cria\b/i, "criar"]
+    ];
+    for (const [rx, rep] of conjToInf) {
+        if (rx.test(clean)) {
+            clean = clean.replace(rx, rep);
             break;
         }
     }
-    return clean.charAt(0).toLowerCase() + clean.slice(1);
+
+    clean = clean.trim().replace(/\.$/, "");
+    return clean ? clean.charAt(0).toLowerCase() + clean.slice(1) : "";
 }
 
 function getSignDistance(signA, signB) {
@@ -1610,8 +1663,8 @@ function buildPlanetSignAndHouseProse(p, calculo) {
     const mansionEmitterHtml = buildPhysicalEmitterMansionComplement(p.nome, calculo);
 
     return {
-        textoSigno: papel,
-        textoCasa: `${atuacao}${investigacao}${cadeia}${starPlanetHtml}${mansionEmitterHtml}${detalheTecnico}`
+        textoSigno: sanitizeAstroText(papel),
+        textoCasa: sanitizeAstroText(`${atuacao}${investigacao}${cadeia}${starPlanetHtml}${mansionEmitterHtml}${detalheTecnico}`)
     };
 }
 
@@ -1823,7 +1876,7 @@ function buildTwelveHousesProse(calculo, ledger = createProseLedger("houses")) {
             titulo: ht.titulo,
             classificacao: ht.classif,
             subtitulo,
-            leitura: `${ato1}${ato2}<p style="margin-top:7px;"><strong>Regência e atuação:</strong> ${ondeRegente}</p>${ocupHtml}${starAngularHtml}${chavePratica}${abuBakrNote ? `<p style="margin-top:6px; font-size:0.86em;"><strong>Critério clássico (Abū Bakr al-Khaṣībī):</strong> ${abuBakrNote}</p>` : ""}`
+            leitura: sanitizeAstroText(`${ato1}${ato2}<p style="margin-top:7px;"><strong>Regência e atuação:</strong> ${ondeRegente}</p>${ocupHtml}${starAngularHtml}${chavePratica}${abuBakrNote ? `<p style="margin-top:6px; font-size:0.86em;"><strong>Critério clássico (Abū Bakr al-Khaṣībī):</strong> ${abuBakrNote}</p>` : ""}`)
         });
     }
     return todasCasas;

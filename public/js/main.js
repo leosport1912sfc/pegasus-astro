@@ -677,6 +677,9 @@ function setEditorMode(enabled) {
 }
 
 function applyCmsEdits(mapId) {
+  if (typeof window.sanitizePegasusContainer === "function" && elContent) {
+    window.sanitizePegasusContainer(elContent);
+  }
   applyCmsStyles();
 
   const globalTexts = State.cms?.global || {};

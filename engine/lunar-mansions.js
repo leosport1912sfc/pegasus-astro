@@ -392,40 +392,64 @@ function isViaCombusta(moonLon, spicaLon = 203.83) {
 
 function formatMansionPurpose(rawPurpose) {
     if (!rawPurpose) return "";
-    let clean = String(rawPurpose).trim().replace(/\.$/, "")
-        .replace(/^clássico absoluto do Picatrix\s*(?:\([^)]*\))?\s*para\s+/i, "")
-        .replace(/^encerra o ciclo lunar com\s+(?:energia de\s+)?/i, "")
-        .replace(/^fortalece\s+(?:a\s+)?/i, "o fortalecimento de ")
-        .replace(/^favorece\s+/i, "")
-        .replace(/^muito benéfica para\s+/i, "")
-        .replace(/^benéfica para\s+/i, "")
-        .replace(/^ideal para\s+/i, "")
-        .replace(/^considerada a mais auspiciosa das 28 mansões para\s+/i, "")
-        .replace(/^uma das mansões mais versáteis do Picatrix para\s+/i, "")
-        .replace(/^ligada à estrela [^,]+,\s*/i, "");
+    let clean = String(rawPurpose).trim()
+        .replace(/^Mansão de natureza severa\.\s*Na prática moderna,\s*usa-se apenas para\s+/i, "")
+        .replace(/^Tradicionalmente desfavorável para inícios\.\s*Útil exclusivamente para\s+/i, "")
+        .replace(/^Situada na Via Combusta;\s*evite para novos começos\.\s*Serve para\s+/i, "")
+        .replace(/^Combina proteção e vitória com concórdia\.\s*Excelente para\s+/i, "")
+        .replace(/\.\s*O Picatrix recomenda.*$/i, "")
+        .replace(/\.$/, "")
+        .trim();
 
-    const verbToNounMap = [
-        [/^harmonizar\b/i, "a harmonização de"],
-        [/^proteger\b/i, "a proteção de"],
-        [/^equilibrar\b/i, "o equilíbrio de"],
-        [/^fortalecer\b/i, "o fortalecimento de"],
-        [/^conquistar\b/i, "a conquista de"],
-        [/^descobrir\b/i, "a descoberta de"],
-        [/^preservar\b/i, "a preservação de"],
-        [/^atrair\b/i, "a atração de"]
+    const prefixes = [
+        /^clássico absoluto do Picatrix\s*(?:\([^)]*\))?\s*para\s+/i,
+        /^clássico do Picatrix\s*(?:\([^)]*\))?\s*para\s+/i,
+        /^mansão benéfica de destaque no Picatrix para\s+/i,
+        /^uma das mansões mais versáteis do Picatrix para\s+/i,
+        /^considerada a mais auspiciosa das 28 mansões para\s+/i,
+        /^tradicionalmente usada para\s+/i,
+        /^muito valorizada para\s+/i,
+        /^muito benéfica para\s+/i,
+        /^muito favorável para\s+/i,
+        /^benéfica para\s+/i,
+        /^favorável para\s+/i,
+        /^excelente para\s+/i,
+        /^indicada para\s+/i,
+        /^voltada para\s+/i,
+        /^propícia para\s+/i,
+        /^ótima para\s+/i,
+        /^ideal para\s+/i,
+        /^forte para\s+/i,
+        /^útil para\s+/i,
+        /^associada à força de [^:]+:\s*confere\s+/i,
+        /^ligada à estrela [^,]+,\s*/i,
+        /^encerra o ciclo lunar com\s+(?:energia de\s+)?/i,
+        /^ajuda a\s+/i,
+        /^favorece\s+/i
     ];
-    for (const [regex, replacement] of verbToNounMap) {
-        if (regex.test(clean)) {
-            clean = clean.replace(regex, replacement);
+    for (const rx of prefixes) {
+        clean = clean.replace(rx, "").trim();
+    }
+
+    const conjToInf = [
+        [/^fortalece\b/i, "fortalecer"],
+        [/^equilibra\b/i, "equilibrar"],
+        [/^protege\b/i, "proteger"],
+        [/^harmoniza\b/i, "harmonizar"],
+        [/^desperta\b/i, "despertar"],
+        [/^atrai\b/i, "atrair"],
+        [/^abre\b/i, "abrir"],
+        [/^cria\b/i, "criar"]
+    ];
+    for (const [rx, rep] of conjToInf) {
+        if (rx.test(clean)) {
+            clean = clean.replace(rx, rep);
             break;
         }
     }
-    clean = clean
-        .replace(/^muito favorável para\s+/i, "")
-        .replace(/^favorável para\s+/i, "")
-        .replace(/^excelente para\s+/i, "")
-        .replace(/^propícia para\s+/i, "");
-    return clean.charAt(0).toLowerCase() + clean.slice(1);
+
+    clean = clean.trim().replace(/\.$/, "");
+    return clean ? clean.charAt(0).toLowerCase() + clean.slice(1) : "";
 }
 
 module.exports = {
